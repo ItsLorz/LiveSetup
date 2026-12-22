@@ -108,6 +108,16 @@
     Array.prototype.slice.call(box.querySelectorAll(sel)).forEach(function (e) { e.remove(); });
   }
 
+  // Une ligne d'information, pour qu'un chat vide ne ressemble jamais à une panne muette.
+  function note(text, ms) {
+    remove('.chat-note');
+    var el = document.createElement('div');
+    el.className = 'chat-note';
+    el.textContent = text;
+    box.appendChild(el);
+    if (ms) setTimeout(function () { el.remove(); }, ms);
+  }
+
   function onMessage(m) {
     if (m.command === 'PRIVMSG' && m.trailing != null) add(m.tags, m.trailing);
     else if (m.command === 'CLEARMSG' && /^[\w-]+$/.test(m.tags['target-msg-id'] || '')) remove('[data-id="' + m.tags['target-msg-id'] + '"]');
@@ -139,5 +149,10 @@
   }
 
   var channel = TW.channel();
-  if (channel) TW.connect(channel, onMessage);
+  if (!channel) return note('Chat : indique ta chaîne Twitch dans LiveSetup', 30000);
+  TW.connect(channel, onMessage, function (s) {
+    if (s === 'ok') note('Chat connecté · twitch.tv/' + channel, 10000);
+    else if (s === 'unknown') note('Chaîne introuvable : twitch.tv/' + channel, 30000);
+    else note('Chat : connexion à Twitch impossible, nouvel essai…', 30000);
+  });
 })();

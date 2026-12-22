@@ -26,7 +26,7 @@ const CHECK_ICONS = {
   warn: '<svg viewBox="0 0 24 24"><path d="M12 2l11 19H1zm1 13h-2v2h2zm0-6h-2v5h2z"/></svg>',
   fail: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm3.5 5.1L12 10.6 8.5 7.1 7.1 8.5l3.5 3.5-3.5 3.5 1.4 1.4 3.5-3.5 3.5 3.5 1.4-1.4-3.5-3.5 3.5-3.5z"/></svg>',
 };
-const OVERLAY_LABELS = { starting_soon: 'Écran Starting Soon', brb: 'Écran Pause', ending: 'Écran de fin', webcam_frame: 'Cadre webcam', info_bar: 'Bandeau infos', chat: 'Chat Twitch', alerts: 'Alertes (subs, raids, bits)', backdrop: 'Fond vertical', just_chatting: 'Décor Just Chatting' };
+const OVERLAY_LABELS = { starting_soon: 'Écran Starting Soon', brb: 'Écran Pause', ending: 'Écran de fin', webcam_frame: 'Cadre webcam', info_bar: 'Bandeau infos', chat: 'Chat Twitch', alerts: 'Alertes (follows, subs, raids, bits)', backdrop: 'Fond vertical', just_chatting: 'Décor Just Chatting' };
 const baseId = (id) => String(id ?? '').replace(/-vertical$/, '');
 // Format de l'aperçu : celui de la destination (Twitch 16:9, TikTok 9:16) ; les deux si Twitch + TikTok.
 const vertical = () => S.pvFmt === 'vertical';
@@ -200,7 +200,9 @@ async function goStep(n, force = false) {
   if (S.step === 1 || S.step === 2 || S.step === 3) {
     readBrand();
     readDevices();
+    const linked = linkChannel();
     if (!(await saveCfg())) return;
+    if (linked) toast(`Chat et alertes branchés sur twitch.tv/${linked}. Ta chaîne a un autre nom ? Change-la à l'étape 4.`, 'good');
   }
   showView(n);
   if (n === 1 && Easy.enterDest) Easy.enterDest();
@@ -244,6 +246,10 @@ function renderInstalledBanner() {
   if (!p) { b.hidden = true; return; }
   b.hidden = false;
   const fmt = /-vertical$/.test(st.installed_preset) ? ' (vertical)' : '';
+  if (st.overlays_outdated) {
+    b.innerHTML = `${CHECK_ICONS.warn}<span><b>LiveSetup a été mis à jour.</b> Va à l'étape 4 et clique sur « Préparer et lancer mon OBS » : le chat et les alertes d'OBS seront mis à jour eux aussi.</span>`;
+    return;
+  }
   b.innerHTML = `${CHECK_ICONS.ok}<span>OBS est déjà configuré avec <b>${esc(p.name)}${fmt}</b>. Change ce que tu veux, puis relance la configuration : l'ancienne version reste restaurable.</span>`;
 }
 
@@ -441,8 +447,27 @@ function pseudoAsChannel() {
   const p = (S.cfg.branding.pseudo || '').trim();
   return /^[A-Za-z0-9_]{2,25}$/.test(p) && p !== 'MonPseudo' ? p : '';
 }
-// « Zéro doublon » : le pseudo saisi au-dessus devient la chaîne Twitch en 1 clic.
+// Réseau Twitch retiré à la main : on ne le remet pas tout seul.
+const NO_CHANNEL = 'livesetup.sans-chaine';
+function noChannel(on) {
+  try {
+    if (on === undefined) return localStorage.getItem(NO_CHANNEL) === '1';
+    if (on) localStorage.setItem(NO_CHANNEL, '1'); else localStorage.removeItem(NO_CHANNEL);
+  } catch { /* stockage indisponible */ }
+  return false;
+}
+// Sans chaîne, le chat et les alertes restent vides : le pseudo sert de chaîne par défaut dès qu'on
+// streame sur Twitch (visible et modifiable aux étapes 2 et 4). Renvoie la chaîne ajoutée, sinon ''.
+function linkChannel() {
+  const other = S.cfg.branding.socials.some((x) => ['kick', 'youtube'].includes(x.network) && x.handle.trim());
+  const p = pseudoAsChannel();
+  if (S.dest === 'tiktok' || twitchChannel() || other || noChannel() || !p) return '';
+  useChannel(p);
+  return p.toLowerCase();
+}
+// « Zéro doublon » : le pseudo saisi au-dessus devient la chaîne Twitch.
 function useChannel(handle) {
+  noChannel(false);
   const list = S.cfg.branding.socials;
   const tw = list.find((x) => x.network === 'twitch');
   if (tw) tw.handle = handle; else list.unshift({ network: 'twitch', handle });
@@ -461,7 +486,7 @@ function renderChatStatus() {
   const p = pseudoAsChannel();
   el.className = 'chat-status ' + (ch ? 'ok' : 'warn');
   el.innerHTML = ch
-    ? `${CHECK_ICONS.ok}<span>Chat et alertes (subs, raids, bits) de <b>twitch.tv/${esc(ch)}</b>, en direct, sans compte à connecter.</span>`
+    ? `${CHECK_ICONS.ok}<span>Chat et alertes (subs, raids, bits) de <b>twitch.tv/${esc(ch)}</b>, en direct. Les alertes de follow se règlent à l'étape 4.</span>`
     : p
       ? `${CHECK_ICONS.warn}<span>Ta chaîne Twitch, c'est <b>${esc(p)}</b> ? <button type="button" class="btn small" id="use-pseudo">Utiliser ${esc(p)}</button></span>`
       : `${CHECK_ICONS.warn}<span>Ajoute ton <b>Twitch</b> dans « Tes réseaux » pour afficher ton chat et tes alertes en direct.</span>`;
@@ -492,8 +517,9 @@ function pvCall(method, args, only) {
     f.contentWindow && f.contentWindow.postMessage({ livesetup: { method, args } }, '*');
   });
 }
-// Alertes de démonstration : les 4 types, à tour de rôle.
+// Alertes de démonstration : les 5 types, à tour de rôle.
 const DEMO_ALERTS = [
+  { kind: 'follow', kicker: 'Nouveau follow', name: 'Lunaa', detail: 'Merci pour le follow !', test: true },
   { kind: 'sub', kicker: 'Nouvel abonné', name: 'Kaelyn', detail: 'Abonnement Tier 1', test: true },
   { kind: 'gift', kicker: 'Abonnements offerts', name: 'NoxFR', detail: '5 abonnements offerts à la commu !', test: true },
   { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !', test: true },
@@ -570,7 +596,8 @@ $('#brand-form').addEventListener('input', (e) => {
 });
 $('#socials').addEventListener('click', (e) => {
   if (e.target.dataset.del === undefined) return;
-  S.cfg.branding.socials.splice(+e.target.dataset.del, 1);
+  const [gone] = S.cfg.branding.socials.splice(+e.target.dataset.del, 1);
+  if (gone && gone.network === 'twitch') noChannel(true);
   renderSocials();
   renderChatStatus();
   pushPreview();
@@ -836,6 +863,40 @@ $('#pill-ac').addEventListener('click', () => {
 // L'adresse est écrite en dur côté Rust (easy_open_help) : la page ne transmet qu'un nom, et le lien
 // s'ouvre dans le navigateur par défaut, jamais dans la fenêtre de LiveSetup.
 $('#btn-discord').addEventListener('click', () => invoke('easy_open_help', { which: 'discord' }).catch((e) => toast(String(e), 'bad')));
+
+// ── Pied de page : mises à jour ───────────────────────────────────────────
+// GitHub n'est contacté que sur ce clic. Côté Rust : empreinte vérifiée, puis installation par-dessus.
+$('#btn-update').addEventListener('click', async () => {
+  const b = $('#btn-update'), txt = $('#upd-txt'), label = txt.textContent;
+  if (S.busy) return toast('Attends la fin de la préparation d\'OBS.', 'bad');
+  if (b.disabled) return;
+  b.disabled = true;
+  b.classList.add('busy');
+  let unlisten = null;
+  try {
+    txt.textContent = 'Vérification…';
+    const u = await invoke('update_check');
+    if (!u.newer) { toast(`Tu es à jour : LiveSetup v${u.current} est la dernière version.`, 'good'); return; }
+    const ok = u.portable
+      ? await confirmBox(`LiveSetup v${u.latest} est disponible`, `Tu as la v${u.current} en version portable (.zip). La page de téléchargement va s'ouvrir : remplace ton dossier par le nouveau.`, 'Ouvrir la page')
+      : await confirmBox(`LiveSetup v${u.latest} est disponible`, `Tu as la v${u.current}. LiveSetup télécharge la nouvelle version, se ferme, l'installe et se rouvre tout seul. Tes réglages sont gardés.`, 'Installer');
+    if (!ok || S.busy) return;
+    S.busy = true;
+    if (!u.portable) {
+      txt.textContent = 'Téléchargement…';
+      unlisten = await T.event.listen('update-progress', (e) => { txt.textContent = e.payload < 100 ? `Téléchargement ${e.payload} %` : 'Installation…'; });
+    }
+    await invoke('update_install');
+  } catch (err) {
+    toast(String(err), 'bad');
+  } finally {
+    if (unlisten) unlisten();
+    S.busy = false;
+    b.disabled = false;
+    b.classList.remove('busy');
+    txt.textContent = label;
+  }
+});
 
 // ── Démarrage ─────────────────────────────────────────────────────────────
 async function boot() {

@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.1 — 2026-12-22
+
+- **Chat corrigé** : si tu avais écrit ton pseudo sans ajouter Twitch dans tes réseaux, le chat et les alertes restaient vides, sans explication. Ton pseudo sert maintenant de chaîne Twitch, et tu peux la changer aux étapes 2 et 4.
+- **Un chat vide ne ressemble plus à une panne** : dans OBS, il affiche quelques secondes « Chat connecté », « Chaîne introuvable » ou « connexion impossible ».
+- **« Tester mon chat »** (étape 4) : ton vrai chat s'affiche dans LiveSetup avant le live.
+- **Alertes de follow**, avec leur son. Twitch demande une autorisation : tout se passe à l'étape 4.
+- **« Vérifier les mises à jour »**, en bas de la fenêtre : LiveSetup compare sa version avec GitHub, puis télécharge, vérifie et installe la nouvelle si tu acceptes.
+- **Son des alertes** : il est réveillé si le navigateur d'OBS l'avait mis en pause.
+
+**Tu as déjà LiveSetup ?** Installe cette version par-dessus, puis clique sur « Préparer et lancer mon OBS » (étape 4) : c'est ce qui met à jour le chat et les alertes dans OBS.
+
 ## v1.0.0 — 2026-12-22
 
 Première version publique.

@@ -54,15 +54,24 @@
     return new URLSearchParams(location.search).has('demo');
   };
 
-  TW.connect = function (channel, onMessage) {
-    var delay = 1000;
+  /** onStatus (facultatif) : « ok » à la connexion, « unknown » si la chaîne n'existe pas (Twitch
+   *  n'envoie alors aucun ROOMSTATE), « offline » après 3 échecs de suite. */
+  TW.connect = function (channel, onMessage, onStatus) {
+    var delay = 1000, fails = 0, state = '';
+    function status(s) {
+      if (s === state) return;
+      state = s;
+      if (onStatus) onStatus(s);
+    }
     function open() {
-      var ws, done = false, watch = 0, stable = 0, seen = Date.now();
+      var ws, done = false, watch = 0, stable = 0, joined = 0, seen = Date.now();
       function retry() {
         if (done) return;
         done = true;
         clearInterval(watch);
         clearTimeout(stable);
+        clearTimeout(joined);
+        if (++fails >= 3) status('offline');
         if (ws) ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
         setTimeout(open, delay);
         delay = Math.min(delay * 2, 60000);
@@ -81,6 +90,7 @@
         ws.send('PASS SCHMOOPIIE');
         ws.send('NICK justinfan' + (10000 + Math.floor(Math.random() * 89999)));
         ws.send('JOIN #' + channel);
+        joined = setTimeout(function () { status('unknown'); }, 10000);
       };
       watch = setInterval(function () {
         var idle = Date.now() - seen;
@@ -97,7 +107,14 @@
           if (m.command === 'PING') ws.send('PONG :' + (m.trailing || 'tmi.twitch.tv'));
           else if (m.command === 'PONG') return;
           else if (m.command === 'RECONNECT') ws.close();
-          else onMessage(m);
+          else {
+            if (m.command === 'ROOMSTATE') {
+              clearTimeout(joined);
+              fails = 0;
+              status('ok');
+            }
+            onMessage(m);
+          }
         });
       };
       ws.onclose = retry;

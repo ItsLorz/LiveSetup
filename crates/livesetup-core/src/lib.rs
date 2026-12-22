@@ -1,6 +1,6 @@
 //! # livesetup-core
 //!
-//! Cœur sans UI de LiveSetup. Aucune dépendance réseau, aucun runtime async :
+//! Cœur sans UI de LiveSetup. Réseau : WinHTTP de Windows ([http]), aucun runtime async :
 //! tout est synchrone, déterministe et testable sur un dossier OBS factice.
 //!
 //! Flux principal (voir [`inject`]) :
@@ -25,6 +25,7 @@ pub mod error;
 pub mod external;
 pub mod health;
 pub mod hotkeys;
+pub mod http;
 pub mod autobitrate;
 pub mod ini;
 pub mod inject;
@@ -41,6 +42,8 @@ pub mod profile;
 pub mod report;
 pub mod reset;
 pub mod secrets;
+pub mod twitch;
+pub mod update;
 pub mod util;
 
 pub use error::{Error, Result};

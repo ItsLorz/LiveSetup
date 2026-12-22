@@ -426,6 +426,12 @@ output { color: var(--a2); font-weight: 600; }
 }
 .discord svg { width: 15px; height: 15px; flex: none; display: block; }
 .discord:hover, .discord:focus-visible { color: var(--discord); border-color: rgba(88, 101, 242, .6); background: rgba(88, 101, 242, .16); }
+.foot-left > * { white-space: nowrap; }
+.upd { letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.upd svg { width: 13px; height: 13px; fill: currentColor; }
+.upd:hover, .upd:focus-visible { color: var(--a2); border-color: var(--a2); background: var(--fill); }
+.upd:disabled { cursor: progress; opacity: .85; }
+.upd.busy svg { animation: spin 1s linear infinite; }
 .ver { margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: var(--fill); font-size: 11.5px; }
 .nav-btns { display: flex; gap: 10px; }
 
@@ -723,6 +729,11 @@ output { color: var(--a2); font-weight: 600; }
 .ac-channel input { flex: 1; height: 38px; }
 .ac-stage { position: relative; width: min(100%, 520px); aspect-ratio: 950 / 288; overflow: hidden; border-radius: 10px; background: repeating-conic-gradient(#15151d 0 25%, #101017 0 50%) 0 0 / 18px 18px; }
 .ac-stage iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; color-scheme: normal; }
+.ac-stage.chat { width: min(100%, 420px); aspect-ratio: 500 / 309; }
+.ac-follow { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ac-follow:empty { display: none; }
+.ac-line.info svg { fill: var(--muted); }
+.ac-code { font-family: ui-monospace, Consolas, monospace; font-size: 15px; letter-spacing: .12em; user-select: text; }
 .ac-urls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ac-url { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--well); }
 .ac-url-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

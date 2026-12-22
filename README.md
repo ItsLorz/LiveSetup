@@ -61,7 +61,7 @@ Compare le résultat avec la ligne `LiveSetup-Setup.exe` du fichier `SHA256SUMS.
 
 ### Mettre à jour ou désinstaller
 
-- **Mettre à jour** : lance le nouveau `LiveSetup-Setup.exe` par-dessus. Tes réglages sont gardés.
+- **Mettre à jour** : clique sur « Vérifier les mises à jour », en bas de LiveSetup (à partir de la v1.0.1). Tu peux aussi lancer le nouveau `LiveSetup-Setup.exe` par-dessus. Tes réglages sont gardés. Clique ensuite sur « Préparer et lancer mon OBS » (étape 4) pour que les overlays d'OBS soient mis à jour eux aussi.
 - **Désinstaller** : *Paramètres Windows → Applications → LiveSetup*. Le programme, les raccourcis et le démarrage automatique sont retirés. Tes réglages, tes clés et tes sauvegardes d'OBS restent sur ton PC, sauf si tu coches « Supprimer les données de l'application ».
 - **Retrouver ton ancien OBS** : fais-le **avant** de désinstaller, avec l'Historique (l'horloge en haut à droite).
 
@@ -76,7 +76,7 @@ Compare le résultat avec la ligne `LiveSetup-Setup.exe` du fichier `SHA256SUMS.
 
 - **Scènes prêtes** : *Starting Soon*, *Jeu*, *Just Chatting*, *Pause* et *Fin du live*, avec une qualité réglée pour ta carte graphique et ta connexion.
 - **Micro nettoyé** : bruit de fond, souffle et volume.
-- **Chat et alertes Twitch** sur toutes les scènes, sans compte à connecter. Les liens StreamElements et Streamlabs marchent aussi.
+- **Chat et alertes Twitch** (abonnements, raids, bits) sur toutes les scènes, sans compte à connecter. Les **alertes de follow** se branchent à l'étape 4, car Twitch demande ton accord. Les liens StreamElements et Streamlabs marchent aussi.
 - **Mode Live** : live, micro, pause, scènes, santé du stream et délai anti stream-hack dans un seul panneau.
 - **Guide de lancement** : pas à pas, avec « Tester ma config » avant ton premier live.
 - **Mon espace** : nom, photo, mode Jour ou Nuit, et réinitialisation d'OBS ou de LiveSetup.
@@ -103,7 +103,8 @@ Tout reste sur ton PC : pas de compte, pas de publicité, pas de statistiques en
 - **Tes clés de stream** sont chiffrées avec ton compte Windows, envoyées uniquement à OBS ou au service de stream, et jamais exportées.
 - **Ton OBS** : LiveSetup ne modifie jamais `global.ini`, ni un profil ou une scène qu'il n'a pas créés, sauf si tu demandes une restauration ou une réinitialisation.
 - **Jamais en plein live** : LiveSetup ne ferme pas OBS pendant un stream ou un enregistrement.
-- **Internet** ne sert qu'à lire le chat Twitch, tester ta connexion ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
+- **Connexion Twitch** (facultative, pour les follows) : en lecture seule, ton mot de passe n'est jamais vu par LiveSetup, et l'autorisation est chiffrée sur ton PC.
+- **Internet** ne sert qu'à lire le chat et, si tu l'as autorisé, les follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
 
 Détails et risques restants : [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md). Signaler une faille : [SECURITY.md](SECURITY.md).
 
@@ -147,6 +148,8 @@ Si ta toolchain par défaut est GNU, ajoute `+stable-x86_64-pc-windows-msvc` apr
 **Travailler sans toucher à ton OBS** : `$env:LIVESETUP_OBS_CONFIG = "C:\test\obs-studio"` (copie de `%APPDATA%\obs-studio`) et `$env:LIVESETUP_HOME = "C:\test\ls"`.
 
 **Créer un look** : voir [docs/OVERLAYS.md](docs/OVERLAYS.md). **Contribuer** : voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Alertes de follow** : `crates/livesetup-core/twitch-client-id.txt` contient le *Client ID* de LiveSetup (public, ce n'est pas un secret). Si tu publies ta propre version, remplace-le par le tien : application de type *Public* sur [dev.twitch.tv](https://dev.twitch.tv/console/apps). Fichier vide : LiveSetup propose StreamElements ou Streamlabs à la place.
 
 **Publier une version** : mets à jour `version` dans `Cargo.toml` et `crates/livesetup-ui/tauri.conf.json`, ajoute la section dans `CHANGELOG.md`, lance `pre-release-check.ps1`, puis pousse le tag `vX.Y.Z`. Le workflow *Release* teste, compile et publie.
 

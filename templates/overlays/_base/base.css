@@ -119,6 +119,7 @@ html, body {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%);
 }
 .msg { flex: none; line-height: 1.34; overflow-wrap: anywhere; animation: msg-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+.chat-note { flex: none; align-self: flex-start; padding: .35em .7em; border-radius: .5em; font-size: .78em; font-weight: 600; color: var(--text, #fff); background: rgba(var(--bg-rgb), .82); animation: msg-in .35s cubic-bezier(.2, .8, .2, 1) both; }
 .msg .meta { display: inline-flex; align-items: center; gap: .28em; margin-right: .45em; vertical-align: top; }
 .msg .name { font-weight: 800; }
 .msg.me .text { font-style: italic; }

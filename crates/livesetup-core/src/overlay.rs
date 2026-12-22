@@ -454,6 +454,13 @@ pub fn theme_files(theme: &str, assets: Option<&Path>) -> Result<Vec<(String, St
     Ok(files.into_iter().collect())
 }
 
+/// Le chat ou les alertes générés dans `dir` viennent-ils d'une autre version de LiveSetup ?
+/// Dossier absent : `false` (rien d'installé).
+pub fn scripts_outdated(dir: &Path) -> bool {
+    dir.is_dir()
+        && BASE.iter().filter(|(n, _)| NETWORK_SCRIPTS.contains(n) || *n == "overlay-api.js").any(|(n, s)| fs::read_to_string(dir.join(n)).map(|t| t != *s).unwrap_or(true))
+}
+
 /// Rend en mémoire le thème pour les `elements` demandés → (nom de fichier, contenu).
 pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option<&Path>) -> Result<Vec<(String, String)>> {
     let theme = canonical_theme(theme).unwrap_or(theme);
@@ -606,6 +613,19 @@ mod tests {
         let brb = &files.iter().find(|(n, _)| n == "brb.html").unwrap().1;
         assert!(!brb.contains("<script>alert"));
         assert!(brb.contains("&lt;script&gt;"));
+    }
+
+    /// Après une mise à jour de LiveSetup, les overlays déjà dans OBS sont signalés comme anciens.
+    #[test]
+    fn old_overlays_are_detected_after_an_update() {
+        let d = std::env::temp_dir().join(format!("ls-old-{}", util::short_id()));
+        assert!(!scripts_outdated(&d), "rien d'installé");
+        let el: Vec<String> = ["chat", "alerts"].iter().map(|s| s.to_string()).collect();
+        write_set(&d, &render_set("tryhard", &el, &Branding::default(), None).unwrap()).unwrap();
+        assert!(!scripts_outdated(&d), "à jour");
+        fs::write(d.join("chat.js"), "// v1.0.0").unwrap();
+        assert!(scripts_outdated(&d));
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

@@ -6,6 +6,7 @@ Dans une issue, une pull request ou une capture d'écran, **ne montre jamais** :
 
 - ta clé de stream (Twitch, TikTok, YouTube, Kick…) ;
 - le mot de passe du serveur WebSocket d'OBS ;
+- le fichier `twitch-login.dpapi`, s'il existe ;
 - une adresse de widget StreamElements ou Streamlabs : elle contient un jeton ;
 - les fichiers `service.json`, `basic.ini`, `config.toml`, ou le contenu de `%LOCALAPPDATA%\LiveSetup`.
 

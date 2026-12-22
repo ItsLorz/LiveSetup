@@ -1,7 +1,7 @@
 /* LiveSetup — alertes Twitch en overlay, sans compte ni service tiers : abonnements,
    réabonnements, abonnements offerts, raids et bits, lus sur l'IRC Twitch (twitch.js).
-   Les follows ne transitent pas par l'IRC : pour eux, colle l'URL d'un widget
-   StreamElements / Streamlabs dans LiveSetup (option « Widget d'alertes externe »).
+   Les follows ne transitent pas par l'IRC : le programme de fond de LiveSetup les envoie ici
+   (triggerAlert) une fois Twitch connecté ; sinon, widget StreamElements / Streamlabs.
    File d'attente : une alerte à la fois (7 s), petit carillon WebAudio (volume réglable dans OBS).
    ?demo : alertes fictives · ?mute : sans son · ?channel=xxx : autre chaîne. */
 (function () {
@@ -13,6 +13,7 @@
   var muted = q.has('mute') || q.has('demo');
   var SHOW_MS = 7000, GAP_MS = 700;
   var ICONS = {
+    follow: '<svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.4-8.5-11.6A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 8.5 3.2C20.5 15.6 12 21 12 21z"/></svg>',
     sub: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>',
     gift: '<svg viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 4a3 3 0 0 0-5.8 3H4a1 1 0 0 0-1 1v3h18V8a1 1 0 0 0-1-1zM9 7a1 1 0 1 1 1-1v1zm5 0V6a1 1 0 1 1 1 1zM4 13v7a1 1 0 0 0 1 1h6v-8zm9 8h6a1 1 0 0 0 1-1v-7h-7z"/></svg>',
     raid: '<svg viewBox="0 0 24 24"><path d="M3 21l3.5-9.5L3 3l18 9zM8.2 12.8L6.6 17.2 16.4 12 6.6 6.8l1.6 4.4H13v1.6z"/></svg>',
@@ -27,7 +28,9 @@
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       var ctx = chime.ctx || (chime.ctx = new AC());
-      var notes = kind === 'raid' ? [392, 523.3, 659.3, 784] : kind === 'bits' ? [659.3, 880, 1174.7] : [523.3, 659.3, 784, 1046.5];
+      // Le navigateur d'OBS peut suspendre le son d'une page jamais cliquée : on le réveille.
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      var notes = kind === 'follow' ? [587.3, 880] : kind === 'raid' ? [392, 523.3, 659.3, 784] : kind === 'bits' ? [659.3, 880, 1174.7] : [523.3, 659.3, 784, 1046.5];
       notes.forEach(function (f, i) {
         var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.11;
         o.type = 'triangle';

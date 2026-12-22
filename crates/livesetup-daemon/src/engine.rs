@@ -35,6 +35,10 @@ pub enum Event {
     Reload,
     /// Raccourci global pressé (WM_HOTKEY reçu par le thread principal).
     Hotkey(Action),
+    /// Nouveau follow Twitch (thread `follows`) : pseudo affiché.
+    Follow(String),
+    /// Ligne de journal d'un autre thread.
+    Note(String),
     Quit,
 }
 
@@ -681,6 +685,8 @@ impl<F: Fn(Ui)> Engine<F> {
                 Ok(Event::Hotkey(a)) => {
                     self.hotkey(a);
                 }
+                Ok(Event::Follow(name)) => self.overlay("triggerAlert", livesetup_core::twitch::alert(&name)),
+                Ok(Event::Note(line)) => (self.log)(&line),
                 Err(RecvTimeoutError::Timeout) => {}
             }
             // Avant toute action : le mode choisi dans l'interface ou le menu de l'icône.
@@ -746,6 +752,10 @@ mod tests {
                     }
                     "GetSceneCollectionList" => data = json!({ "currentSceneCollectionName": "LiveSetup" }),
                     "GetCurrentProgramScene" => data = json!({ "currentProgramSceneName": log.lock().unwrap().last().cloned().unwrap_or_else(|| "Discussion".into()) }),
+                    "CallVendorRequest" => {
+                        let ev = &r["d"]["requestData"]["requestData"]["event_data"];
+                        log.lock().unwrap().push(format!("{}:{}:{}", ev["method"], ev["args"][0]["kind"], ev["args"][0]["name"]).replace('"', ""));
+                    }
                     "SetCurrentProgramScene" => log.lock().unwrap().push(r["d"]["requestData"]["sceneName"].as_str().unwrap().into()),
                     _ => {}
                 }
@@ -803,6 +813,19 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Un follow vu par le thread `follows` devient une alerte dans OBS.
+    #[test]
+    fn a_follow_reaches_the_overlays() {
+        let (mut e, dir) = engine();
+        let (port, seen) = fake_obs(0, "-");
+        e.client = connect(port);
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Event::Follow("ItsLorz".into())).unwrap();
+        tx.send(Event::Quit).unwrap();
+        e.run(rx);
+        assert!(seen.lock().unwrap().iter().any(|x| x == "triggerAlert:follow:ItsLorz"), "{:?}", seen.lock().unwrap());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     /// La scène choisie à la main n'est jamais remplacée, et rien n'est forcé au démarrage.
     #[test]
     fn manual_scene_choices_are_respected() {

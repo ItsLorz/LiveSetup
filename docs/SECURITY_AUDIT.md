@@ -41,6 +41,20 @@ Cet audit complète `AUDIT_V1.md` : seuls les défauts trouvés cette fois sont 
 | Fichier verrouillé en cours de route | Tout est d'abord mis de côté ; au premier échec, tout est remis en place. | `nothing_changes_while_obs_is_open_or_when_a_step_fails` |
 | Lien ou jonction dans un dossier effacé | Le lien est retiré, sa cible n'est jamais suivie. | `deletion_never_leaves_its_folders` |
 
+## Connexion Twitch (v1.0.1)
+
+- Facultative, une seule permission en lecture (`moderator:read:followers`). Autorisation par code : ni mot de passe, ni secret d'application.
+- Jetons chiffrés (DPAPI), jamais dans `config.toml`, un preset, un fichier `.livesetup`, un journal ou la page de l'application.
+- Envoyés seulement à `id.twitch.tv` et `api.twitch.tv`, en HTTPS (WinHTTP), sans suivre de redirection.
+- « Déconnecter Twitch » efface les jetons du PC et les révoque chez Twitch.
+
+## Mises à jour (v1.0.1)
+
+- GitHub n'est contacté que sur un clic, et rien ne s'installe sans confirmation.
+- Téléchargement en HTTPS, seulement depuis `github.com` et `*.githubusercontent.com`, redirections comprises.
+- L'installateur n'est lancé que si son SHA-256 est celui de `SHA256SUMS.txt`. Cela écarte un fichier abîmé, pas un compte GitHub piraté : les deux fichiers viennent de la même Release.
+- Jamais de retour à une version plus ancienne, ni de mise à jour pendant un live, un enregistrement ou un multistream.
+
 ## Risques restants
 
 - **Effacer n'est pas broyer** : la réinitialisation supprime les fichiers comme le ferait la Corbeille vidée. Un outil de récupération peut en retrouver des morceaux ; les clés, elles, y restent chiffrées. En cas de doute, régénère ta clé Twitch.

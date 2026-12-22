@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod follows;
 mod foreground;
 mod rules;
 use livesetup_core::obsws as ws;
@@ -341,6 +342,7 @@ fn main() {
     let target = hwnd.0 as isize; // HWND n'est pas Send ; PostMessageW s'appelle de tout thread
     let keys_file = app.state_dir.join("hotkeys.json");
     let mode_app = app.clone();
+    let follow_app = app.clone();
 
     let engine_thread = std::thread::Builder::new()
         .name("engine".into())
@@ -399,6 +401,7 @@ fn main() {
     })));
 
     foreground::install(tx.clone());
+    follows::spawn(follow_app, tx.clone());
 
     shell::install(shell::Shell {
         hwnd,

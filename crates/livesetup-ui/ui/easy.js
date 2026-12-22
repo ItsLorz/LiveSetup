@@ -606,6 +606,7 @@
     const dest = S.dest;
     S.cfg.destination = dest;
     S.cfg.format = dest === 'tiktok' ? 'vertical' : 'horizontal';
+    linkChannel();
     if (!(await saveCfg())) { S.busy = false; return; }
     showView('run');
     $('#run-steps').innerHTML = RUN_STEPS.map(([k, label]) => {
@@ -686,6 +687,7 @@
       else steps.push(['Connecte TikTok dans le panneau « Vertical » d\'OBS', 'Panneau « Vertical » → ⚙ (paramètres) → colle l\'URL du serveur puis la clé. Boutons de copie :', 'copy']);
       if (dual && dual.error) steps.push(['Le format vertical n\'est pas prêt', 'Laisse OBS ouvert, puis vérifie à nouveau : LiveSetup le recrée.', 'recheck']);
     }
+    if (dest !== 'tiktok' && twitchChannel()) steps.push(['Vérifie ton chat', `Écris un message sur twitch.tv/${twitchChannel()} : il doit apparaître dans OBS. Les commandes « ! » et les bots sont masqués.`]);
     steps.push(['Vérifie ta webcam', 'Dans la scène « Jeu » : si l\'image est noire, ferme l\'appli qui l\'utilise, puis double-clic sur « Webcam ».']);
     steps.push(dest === 'both'
       ? ['Lance ton live', '« Démarrer le streaming » d\'OBS pour Twitch, puis le bouton de diffusion du panneau « Vertical » pour TikTok.']

@@ -168,7 +168,7 @@
       if (!p || typeof p !== 'object') return;
       var s = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
       emit('alert', {
-        kind: ['sub', 'gift', 'raid', 'bits'].indexOf(p.kind) >= 0 ? p.kind : 'sub',
+        kind: ['follow', 'sub', 'gift', 'raid', 'bits'].indexOf(p.kind) >= 0 ? p.kind : 'sub',
         kicker: s(p.kicker || 'Alerte', 40), name: s(p.name || '?', 40), detail: s(p.detail, 80), msg: s(p.msg, 160),
         // Alerte de test (boutons de LiveSetup) : affichée, mais jamais retenue comme vraie alerte.
         test: p.test === true,

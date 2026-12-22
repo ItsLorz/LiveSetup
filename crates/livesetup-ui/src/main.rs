@@ -18,6 +18,8 @@ mod guide;
 mod live;
 mod multistream;
 mod space;
+mod twitch;
+mod update;
 
 use livesetup_core::backup::{self, Manifest, SnapshotStore};
 use livesetup_core::config::UserConfig;
@@ -140,6 +142,8 @@ struct Status {
     /// Dernière configuration injectée (lue dans auto_context.json).
     installed_preset: Option<String>,
     installed_profile: Option<String>,
+    /// LiveSetup mis à jour depuis : le chat et les alertes d'OBS sont encore ceux d'avant.
+    overlays_outdated: bool,
 }
 
 #[tauri::command]
@@ -160,6 +164,7 @@ async fn status() -> R<Status> {
             daemon_running: !process::daemon_pids().is_empty(),
             scenes_manual: livesetup_core::live::scenes_manual(&app),
             autostart: daemon_exe().map(|p| autostart::is_enabled_for(&p)).unwrap_or(false),
+            overlays_outdated: ac.as_ref().is_some_and(|a| overlay::scripts_outdated(&app.overlays_dir().join(&a.preset_id))),
             installed_preset: ac.as_ref().map(|a| a.preset_id.clone()),
             installed_profile: ac.map(|a| a.profile),
         })
@@ -562,6 +567,9 @@ fn main() {
     }
     space::purge_at_startup();
     repair_at_startup();
+    if let Ok(app) = AppPaths::detect() {
+        livesetup_core::update::clean(&app);
+    }
     let run = tauri::Builder::default()
         .setup(|app| Ok(space::open_window(app)?))
         .manage(PreviewBranding(Mutex::new(Branding::default())))
@@ -606,6 +614,13 @@ fn main() {
             easy::easy_install_vertical,
             easy::easy_open_help,
             easy::easy_explain,
+            update::update_check,
+            update::update_install,
+            twitch::twitch_state,
+            twitch::twitch_start,
+            twitch::twitch_poll,
+            twitch::twitch_cancel,
+            twitch::twitch_disconnect,
             extras::easy_alerts_state,
             extras::easy_overlay_link,
             extras::easy_export_config,

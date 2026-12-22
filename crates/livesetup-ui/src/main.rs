@@ -619,6 +619,7 @@ fn main() {
             twitch::twitch_state,
             twitch::twitch_start,
             twitch::twitch_poll,
+            twitch::twitch_reopen,
             twitch::twitch_cancel,
             twitch::twitch_disconnect,
             extras::easy_alerts_state,

@@ -44,12 +44,46 @@ pub fn is_safe_url(url: &str) -> bool {
 }
 
 /// Ouvre une adresse dans le navigateur par défaut de l'utilisateur (jamais dans la fenêtre de
-/// LiveSetup).
+/// LiveSetup). Pas par `explorer.exe` : une adresse qui contient `=` (page d'autorisation de Twitch)
+/// lui fait ouvrir le dossier Documents.
 pub fn open_url(url: &str) -> io::Result<()> {
     if !is_safe_url(url) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "adresse refusée"));
     }
-    explorer().arg(url).spawn().map(|_| ())
+    shell_open(url)
+}
+
+/// `ShellExecuteExW` (verbe « open ») sur une adresse déjà contrôlée par [`is_safe_url`].
+#[cfg(windows)]
+fn shell_open(url: &str) -> io::Result<()> {
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let file = HSTRING::from(url);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        // NOASYNC : le fil d'exécution peut se terminer juste après l'appel.
+        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpVerb: w!("open"),
+        lpFile: PCWSTR(file.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY : appels Win32 documentés ; `file` et `info` vivent jusqu'à la fin de l'appel, et COM
+    // n'est libéré que si cet appel l'a initialisé.
+    unsafe {
+        let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
+        let r = ShellExecuteExW(&mut info);
+        if com {
+            CoUninitialize();
+        }
+        r.map_err(|_| io::Error::other("aucun navigateur n'a pu ouvrir la page"))
+    }
+}
+#[cfg(not(windows))]
+fn shell_open(_: &str) -> io::Result<()> {
+    Err(io::Error::new(io::ErrorKind::Unsupported, "disponible sous Windows uniquement"))
 }
 
 /// Ouvre un dossier existant dans l'Explorateur. Refuse tout ce qui n'est pas un dossier :
@@ -105,6 +139,14 @@ mod tests {
         let d = windows_dir();
         assert!(d.is_absolute() && d.join("explorer.exe").is_file(), "{}", d.display());
         assert!(system32("cmd.exe").is_file());
+    }
+
+    /// Ouvre vraiment une page (`cargo test -- --ignored real_browser`, adresse dans `LIVESETUP_TEST_URL`).
+    #[test]
+    #[ignore = "ouvre le navigateur"]
+    fn real_browser_opens_an_address_with_parameters() {
+        let url = std::env::var("LIVESETUP_TEST_URL").unwrap_or("https://www.twitch.tv/activate?public=true&device-code=TESTTEST".into());
+        std::thread::spawn(move || open_url(&url).unwrap()).join().unwrap();
     }
 
     #[test]

@@ -9,8 +9,8 @@ use livesetup_core::{external, process, util};
 use serde::Serialize;
 use std::sync::Mutex;
 
-/// Demande en cours : code secret de l'appareil, gardé côté Rust.
-static PENDING: Mutex<Option<String>> = Mutex::new(None);
+/// Demande en cours : code secret de l'appareil, gardé côté Rust, et page d'autorisation.
+static PENDING: Mutex<Option<(String, String)>> = Mutex::new(None);
 
 #[derive(Serialize)]
 pub struct FollowState {
@@ -53,9 +53,19 @@ pub async fn twitch_start() -> R<Code> {
     blocking(|| {
         let api = twitch::api().ok_or("La connexion Twitch n'est pas disponible dans cette version.")?;
         let d = api.start().map_err(e)?;
-        *PENDING.lock().map_err(e)? = Some(d.device_code);
+        *PENDING.lock().map_err(e)? = Some((d.device_code, d.url.clone()));
         external::open_url(&d.url).map_err(e)?;
         Ok(Code { code: d.user_code, interval: d.interval, expires_in: d.expires_in })
+    })
+    .await
+}
+
+/// Rouvre la page d'autorisation de la demande en cours (onglet fermé, mauvais navigateur…).
+#[tauri::command]
+pub async fn twitch_reopen() -> R<()> {
+    blocking(|| {
+        let url = PENDING.lock().map_err(e)?.as_ref().map(|(_, u)| u.clone()).ok_or("Demande annulée.")?;
+        external::open_url(&url).map_err(e)
     })
     .await
 }
@@ -65,10 +75,10 @@ pub async fn twitch_start() -> R<Code> {
 pub async fn twitch_poll() -> R<Option<String>> {
     blocking(|| {
         let api = twitch::api().ok_or("indisponible")?;
-        let code = PENDING.lock().map_err(e)?.clone().ok_or("Demande annulée.")?;
+        let code = PENDING.lock().map_err(e)?.as_ref().map(|(c, _)| c.clone()).ok_or("Demande annulée.")?;
         let Poll::Done(s) = api.poll(&code).map_err(e)? else { return Ok(None) };
         // Annulé pendant l'appel : on ne garde rien.
-        if PENDING.lock().map_err(e)?.take().as_deref() != Some(code.as_str()) {
+        if PENDING.lock().map_err(e)?.take().map(|(c, _)| c) != Some(code) {
             api.revoke(&s);
             return Err("Demande annulée.".into());
         }

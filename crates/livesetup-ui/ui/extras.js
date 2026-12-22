@@ -64,7 +64,7 @@
     if (!el) return;
     if (!f) { el.innerHTML = ''; return; }
     const line = (kind, html, buttons) => { el.innerHTML = `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span></div><div class="row start">${buttons}</div>`; };
-    if (code) return line('info', `Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(code)}</b>, puis clique sur « Autoriser ».`, '<button type="button" class="btn small ghost" data-x="tw-cancel">Annuler</button>');
+    if (code) return line('info', `Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(code)}</b>, puis clique sur « Autoriser ».`, '<button type="button" class="btn small" data-x="tw-reopen">Rouvrir la page Twitch</button><button type="button" class="btn small ghost" data-x="tw-cancel">Annuler</button>');
     if (!f.available) return line('info', '<b>Alertes de follow</b> : Twitch ne les envoie pas sans autorisation. Pour les avoir, passe par StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Brancher StreamElements ou Streamlabs</button>');
     if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord. LiveSetup verra seulement la liste de tes followers, jamais ton mot de passe.', '<button type="button" class="btn small primary" data-x="tw-connect">Connecter Twitch</button>');
     if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small primary" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Déconnecter</button>');
@@ -264,6 +264,7 @@
     switch (x) {
       case 'live-chat': return liveChat();
       case 'tw-connect': b.disabled = true; return connectTwitch();
+      case 'tw-reopen': return invoke('twitch_reopen').catch((err) => toast(String(err), 'bad'));
       case 'tw-cancel': asking = 0; invoke('twitch_cancel'); return paintFollows();
       case 'tw-links': AC.mode = 'custom'; paint(); { const g = $('.ac-guide'); if (g) g.open = true; } return;
       case 'tw-off':

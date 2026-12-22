@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- LiveSetup — FPS Tryhard · « Match Briefing » (Starting Soon) · 100 % local, aucune requête réseau.
+     Grille 12 colonnes : texte + compte à rebours sur 1-7, carte de briefing sur 9-12.
+     Télémétrie : uniquement des valeurs réelles (heure, date, cadence de rendu, durée de session). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Match Briefing — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr scr-starting th" data-element="starting_soon">
+  <div class="fx" aria-hidden="true">
+    <div class="fx-bg"></div>
+    <div class="fx-grid"></div>
+    <div class="fx-mark">{{pseudo}}</div>
+    <div class="fx-scan"></div>
+    <div class="fx-ruler top" data-ruler="x"></div><div class="fx-ruler left" data-ruler="y"></div>
+  </div>
+
+  <header class="th-top">
+    <div class="tag" style="--i:0"><span class="dot"></span><span>Match briefing</span></div>
+    <i class="hazard" aria-hidden="true" style="--i:1"></i>
+    <span class="micro th-path" style="--i:1">// {{kicker}}</span>
+    <div class="th-meta" style="--i:2">
+      <span class="micro"><b>Local</b><span><span data-clock>--:--</span>:<span data-clock-s>00</span></span></span>
+      <span class="micro m-date"><b>Date</b><span data-date>--.--.----</span></span>
+      <span class="micro m-fps"><b>Rendu</b><span><span data-fps>--</span> fps</span></span>
+    </div>
+  </header>
+
+  <main class="th-main">
+    <section class="th-copy">
+      <div class="th-kicker micro" style="--i:2"><i></i><span>Pré-match</span></div>
+      <h1 class="title" style="--i:3"><span>{{title}}</span></h1>
+      <p class="subtitle" style="--i:4">{{subtitle}}</p>
+      <div class="th-count" style="--i:5">
+        <div class="cnt-head micro"><span>Live dans</span><span class="acc">T-minus</span></div>
+        <div class="timer" data-countdown="{{countdown}}">
+          <span class="t-min">00</span><span class="t-sep">:</span><span class="t-sec">00</span><span class="t-done">Go live</span>
+        </div>
+        <div class="progress"><i data-progress></i></div>
+        <div class="cnt-scale micro" aria-hidden="true"><span>000</span><span>025</span><span>050</span><span>075</span><span>100</span></div>
+      </div>
+    </section>
+    <aside class="th-card" style="--i:4">
+      <div class="card-head"><span class="micro">Briefing</span><span class="micro acc">01 / 03</span></div>
+      <dl class="rows">
+        <div class="row"><dt class="micro">Joueur</dt><dd class="brand">{{pseudo}}</dd></div>
+        <div class="row"><dt class="micro">Statut</dt><dd class="st st-standby"><i></i>Standby</dd></div>
+        <div class="row"><dt class="micro">Heure locale</dt><dd data-clock>--:--</dd></div>
+      </dl>
+      <div class="card-sub micro">Canaux</div>
+      <div class="socials socials-list">{{{socials}}}</div>
+    </aside>
+  </main>
+
+  <footer class="th-foot" style="--i:6">
+    <span class="micro">{{pseudo}}</span><i class="fline"></i><span class="micro"><b data-uptime-k>Session</b><span data-uptime>--:--:--</span></span>
+  </footer>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

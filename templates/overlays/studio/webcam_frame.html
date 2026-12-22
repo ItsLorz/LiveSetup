@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- LiveSetup — 3D Studio · cadre webcam, centre et coins transparents. La caméra est
+     découpée à la forme du cadre par LiveSetup ; bande pleine sous le biseau métal Three.js
+     au-dessus (repli CSS sans WebGL), plaque pseudo et statut du micro (setState({ mic })). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cadre webcam — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body class="st-camp" data-element="webcam_frame" data-mic="unknown">
+  <div class="cam" aria-hidden="true">
+    <div class="cam-mat"></div>
+    <div class="cam-glow"></div>
+    <div class="cam-border"></div>
+    <div class="cam-mic"><i class="led"></i><span data-mic-label>Micro</span></div>
+    <div class="cam-tag"><span class="dot"></span><span class="cam-name">{{pseudo}}</span></div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

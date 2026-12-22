@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- LiveSetup — FPS Tryhard · cadre webcam compact, centre transparent. La caméra est
+     découpée à la forme du cadre par LiveSetup ; filet 1 px, biseaux pleins, repères de calibrage,
+     plaque pseudo et statut du micro (setState({ mic }) envoyé par LiveSetup : ouvert / coupé). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cadre webcam — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="th-cam" data-element="webcam_frame" data-mic="unknown">
+  <div class="cam" aria-hidden="true">
+    <div class="cam-border"></div>
+    <i class="cut tr"></i><i class="cut bl"></i>
+    <div class="cam-corners"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div>
+    <div class="cam-ticks"></div>
+    <div class="cam-mic">
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/><path class="slash" d="M4 3.4 5.4 2 22 18.6 20.6 20z"/></svg>
+      <span data-mic-label>Mic</span>
+    </div>
+    <div class="cam-tag"><span class="dot"></span><span class="cam-name">{{pseudo}}</span></div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

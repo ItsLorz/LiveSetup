@@ -1,0 +1,103 @@
+# Compile, teste et publie LiveSetup.
+#
+#   Tag vX.Y.Z poussé          → Release GitHub avec l'installateur, le zip et SHA256SUMS.txt
+#   Lancement manuel, branche  → essai : mêmes fichiers, à télécharger dans l'onglet Actions, rien de publié
+#   Lancement manuel, tag      → publie, ou remplace les fichiers de la Release existante
+#
+# Actions figées par empreinte : un tag déplacé chez leur auteur ne change pas ce qui s'exécute ici.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Tests, build et installateur (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # l'historique complet est contrôlé
+          persist-credentials: false
+      - name: Rust stable (MSVC)
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --no-self-update
+      - name: Secrets, versions et liens
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./scripts/pre-release-check.ps1 -SkipBuild -Tag $env:TAG
+      - name: Tests, build, zip et installateur
+        shell: pwsh
+        run: ./scripts/package.ps1 -Installer
+      - name: Contrôle des paquets
+        shell: pwsh
+        run: ./scripts/pre-release-check.ps1 -Dist dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LiveSetup-windows-x64
+          path: |
+            dist/LiveSetup-Setup.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Release GitHub
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # seul ce job peut écrire, et il n'exécute aucun code compilé
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: LiveSetup-windows-x64
+          path: dist
+      - name: Empreintes
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS.txt
+      - name: Notes de version
+        run: |
+          # Section du CHANGELOG qui porte ce tag, sans son titre.
+          awk -v t="## $TAG" 'index($0, "## ") == 1 { on = ($0 == t || index($0, t " ") == 1); next } on' CHANGELOG.md > notes.md
+          test -n "$(tr -d '[:space:]' < notes.md)" || { echo "::error::CHANGELOG.md n'a pas de section $TAG"; exit 1; }
+          cat >> notes.md <<'EOF'
+
+          ## Télécharger
+
+          - **`LiveSetup-Setup.exe`** : installateur, conseillé pour la plupart des gens.
+          - **Fichier `.zip`** : version portable. Dézippe tout, puis ouvre `LiveSetup.exe`.
+          - **`SHA256SUMS.txt`** : empreintes, pour vérifier ton fichier avec `Get-FileHash`.
+
+          Windows peut afficher « Windows a protégé votre ordinateur », car les fichiers ne sont pas signés : *Informations complémentaires*, puis *Exécuter quand même*.
+          EOF
+      - name: Publication
+        run: |
+          pre=()
+          case "$TAG" in *-*) pre=(--prerelease) ;; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md
+            gh release upload "$TAG" dist/LiveSetup-Setup.exe dist/*.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/LiveSetup-Setup.exe dist/*.zip dist/SHA256SUMS.txt \
+              --verify-tag --title "LiveSetup $TAG" --notes-file notes.md "${pre[@]}"
+          fi

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- LiveSetup — bandeau d'informations · thème {{theme}} : LIVE, pseudo, réseaux et micro-télémétrie
+     en rotation, heure. Deux mises en page selon la source : bande (16:9 hors jeu, 9:16) ou plaque
+     compacte sous la webcam (scènes de jeu 16:9, hors minimap / killfeed). Fond transparent. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bandeau — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body data-element="info_bar">
+  <div class="ib">
+    <div class="ib-live"><span class="dot"></span><span>LIVE</span></div>
+    <div class="ib-name">{{pseudo}}</div>
+    <div class="ib-rot" data-rotate>{{{socials}}}<span class="social tm"><b data-uptime-k>SESSION</b><span data-uptime>--:--:--</span><b>CHAT</b><span data-chatrate>—</span></span><span class="social tm"><b>DERNIER</b><span data-last>—</span></span></div>
+    <div class="ib-clock"><span data-clock>--:--</span><small>:<span data-clock-s>00</span></small></div>
+    <i class="ib-laser" aria-hidden="true"></i>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

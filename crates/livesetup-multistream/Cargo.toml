@@ -1,0 +1,31 @@
+[package]
+name = "livesetup-multistream"
+description = "LiveSetup : Multistream Engine (relais MediaMTX local/VPS, connecteur Restream, pont obs-multi-rtmp), cibles chiffrées DPAPI, pré-vol débit/VRAM."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "livesetup_multistream"
+
+# Superviseur du relais : lancé à la demande par l'UI, ~0 Mo quand le multistream est coupé.
+[[bin]]
+name = "livesetup-relay"
+path = "src/bin/livesetup-relay.rs"
+
+[dependencies]
+livesetup-core = { path = "../livesetup-core" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+]

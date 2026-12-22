@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question, aide ou idée
+    url: https://discord.gg/p2cSqDW8uQ
+    about: Le plus rapide est de demander sur le Discord.
+  - name: Faille de sécurité
+    url: https://github.com/ItsLorz/LiveSetup/security/advisories/new
+    about: Signalement privé. Ne la décris jamais dans une issue publique.

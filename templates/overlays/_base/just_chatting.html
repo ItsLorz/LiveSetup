@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- LiveSetup — décor de la scène « Just Chatting » · thème {{theme}}. Couche du dessous : la capture
+     d'écran et la caméra sont posées par-dessus (positions : layout.rs, TALK_*). Le panneau entoure
+     l'écran partagé ; pseudo et réseaux occupent la zone libre dessous (16:9). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Just Chatting — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body class="scr jc" data-element="just_chatting">
+  <div class="fx" aria-hidden="true">
+    <div class="fx-bg"></div>
+    <div class="fx-grid"></div>
+    <div class="jc-light"></div>
+    <div class="fx-grain"></div>
+  </div>
+  <div class="jc-screen" aria-hidden="true"></div>
+  <section class="jc-sign">
+    <div class="jc-name brand">{{pseudo}}</div>
+    <div class="jc-rule" aria-hidden="true"><i></i></div>
+    <div class="socials">{{{socials}}}</div>
+  </section>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

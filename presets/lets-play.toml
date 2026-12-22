@@ -1,0 +1,178 @@
+# LiveSetup preset — Let's Play (aventure / solo / découverte). Voir docs/PRESET_SCHEMA.md
+schema = "livesetup/preset@1"
+
+[meta]
+id = "lets-play"
+name = "Let's Play"
+version = "1.0.0"
+description = "Ton jeu et ta webcam mis en avant, musique d'ambiance, transitions douces, image fluide."
+author = "LiveSetup"
+tags = ["let's play", "solo", "aventure"]
+min_obs = "30.0.0"
+tested_obs = ["33.0.3"]
+
+[video]
+base = "monitor"
+output = [1920, 1080]
+fps = 60
+downscale = "lanczos"
+
+[output]
+mode = "simple"
+encoders = ["nvenc", "amd", "qsv", "x264"]
+video_bitrate_kbps = 6000
+audio_bitrate_kbps = 160
+nvenc_preset = "p6"
+x264_preset = "veryfast"
+recording_format = "hybrid_mp4"
+recording_quality = "Stream"
+
+[audio]
+sample_rate = 48000
+monitoring_role = "monitoring"
+
+[[audio.inputs]]
+role = "mic"
+name = "Micro"
+kind = "global_mic"
+  [[audio.inputs.filters]]
+  kind = "noise_suppress"
+  settings = { method = "rnnoise" }
+  [[audio.inputs.filters]]
+  kind = "compressor"
+  settings = { ratio = 3.0, threshold = -20.0, attack_time = 6, release_time = 80, output_gain = 0.0 }
+  [[audio.inputs.filters]]
+  kind = "limiter"
+  settings = { threshold = -3.0, release_time = 60 }
+
+[[audio.inputs]]
+role = "game"
+name = "Audio Bureau"
+kind = "global_desktop"
+volume_db = -3.0
+
+[[audio.inputs]]
+role = "chat"
+name = "Discord"
+kind = "app_capture"
+app = "Discord.exe"
+volume_db = -6.0
+
+[[audio.inputs]]
+role = "music"
+name = "Musique"
+kind = "app_capture"
+app = "Spotify.exe"
+volume_db = -20.0
+
+[overlay]
+theme = "studio"
+elements = ["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "just_chatting"]
+
+[[sources]]
+name = "Capture Écran"
+kind = "display_capture"                      # écran choisi à l'étape Matériel ; méthode Windows Graphics Capture
+settings = { capture_cursor = true }
+
+[[sources]]
+name = "Webcam"
+kind = "webcam"
+
+[[sources]]
+name = "Cadre Webcam"
+kind = "overlay"
+overlay = "webcam_frame"
+
+[[sources]]
+name = "Cadre Just Chatting"                  # une source Navigateur n'a qu'une taille : cadre dédié
+kind = "overlay"
+overlay = "webcam_frame"
+
+[[sources]]
+name = "Décor Just Chatting"
+kind = "overlay"
+overlay = "just_chatting"
+
+[[sources]]
+name = "Bandeau Infos"
+kind = "overlay"
+overlay = "info_bar"
+
+[[sources]]
+name = "Écran Starting Soon"
+kind = "overlay"
+overlay = "starting_soon"
+
+[[sources]]
+name = "Écran Pause"
+kind = "overlay"
+overlay = "brb"
+
+[[sources]]
+name = "Écran Fin"
+kind = "overlay"
+overlay = "ending"
+
+[[scenes]]
+name = "Starting Soon"
+role = "starting"
+items = [ { source = "Écran Starting Soon", fit = "canvas" } ]
+
+[[scenes]]
+name = "Jeu"
+role = "game"
+items = [
+  { source = "Capture Écran", fit = "canvas" },
+  { source = "Webcam", rect = [0.015, 0.66, 0.26, 0.31], scale = "cover" },
+  { source = "Cadre Webcam", rect = [0.015, 0.66, 0.26, 0.31] },
+  { source = "Bandeau Infos", rect = [0.0, 0.955, 1.0, 0.045] },
+]
+
+# Caméra ET écran visibles ensemble (réaction, navigation, discussion). Les rectangles exacts, en
+# 16:9 comme en 9:16, sont posés par LiveSetup (layout.rs) pour laisser la place au chat.
+[[scenes]]
+name = "Just Chatting"
+role = "just_chatting"
+items = [
+  { source = "Décor Just Chatting", fit = "canvas" },
+  { source = "Capture Écran", rect = [0.0208, 0.037, 0.5667, 0.5667] },
+  { source = "Webcam", rect = [0.6042, 0.037, 0.375, 0.375], scale = "cover" },
+  { source = "Cadre Just Chatting", rect = [0.6042, 0.037, 0.375, 0.375] },
+]
+
+[[scenes]]
+name = "Discussion"
+role = "chatting"
+items = [
+  { source = "Webcam", fit = "canvas", scale = "cover" },
+  { source = "Bandeau Infos", rect = [0.0, 0.955, 1.0, 0.045] },
+]
+
+[[scenes]]
+name = "Pause"
+role = "brb"
+items = [ { source = "Écran Pause", fit = "canvas" } ]
+
+[[scenes]]
+name = "Fin du live"
+role = "ending"
+items = [ { source = "Écran Fin", fit = "canvas" } ]
+
+[auto_context]
+debounce_ms = 3000
+fallback_scene = "Discussion"
+
+# Exemples : adapte la liste à tes jeux (nom exact du .exe, insensible à la casse).
+[[auto_context.rules]]
+name = "Jeu lancé"
+priority = 100
+when = { process_running = ["eldenring.exe", "bg3.exe", "bg3_dx11.exe", "Cyberpunk2077.exe", "Hades2.exe", "witcher3.exe"] }
+scene = "Jeu"
+volume_db = { "Musique" = -40.0 }
+
+[[auto_context.rules]]
+name = "Bureau"
+priority = 0
+when = { always = true }
+scene = "Discussion"
+volume_db = { "Musique" = -20.0 }

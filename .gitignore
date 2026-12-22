@@ -1,0 +1,62 @@
+# Compilation et paquets
+/target/
+/dist/
+/crates/livesetup-ui/gen/
+node_modules/
+*.exe
+*.msi
+*.dll
+*.pdb
+*.zip
+*.sha256
+SHA256SUMS.txt
+__pycache__/
+
+# Vidéos : à glisser dans l'éditeur GitHub ou à joindre à une Release, pas à suivre dans Git
+*.mp4
+*.mov
+*.mkv
+*.webm
+
+# Journaux, caches, sauvegardes
+*.log
+*.log.*
+*.tmp
+*.bak
+*.livesetup-bak
+.cache/
+/backups/
+/snapshots/
+
+# Données d'OBS et de LiveSetup : jamais dans le dépôt
+global.ini
+user.ini
+basic.ini
+service.json
+streamEncoder.json
+plugin_config/
+obs-studio/
+config.toml
+!.cargo/config.toml
+multistream.toml
+auto_context.json
+owned.json
+bus.token
+*.dpapi
+
+# Secrets et certificats
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Éditeurs et Windows
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini
+*.lnk

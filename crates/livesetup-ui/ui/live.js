@@ -1,0 +1,360 @@
+/* LiveSetup — Mode Live (mini Stream Deck) et test de connexion (Auto-Bitrate).
+   - Mode Live : panneau latéral ; relevé `live_state` chaque seconde tant qu'il est ouvert
+     (scènes, micro, live, santé, délai). Les raccourcis F9 / F10 sont gérés par le daemon (zone de
+     notification) : ils marchent même quand cette fenêtre est fermée.
+   - Étape 4 : carte « Ta connexion » (test de 3-5 s, non bloquant) qui règle le débit d'OBS.
+   Utilise les utilitaires d'app.js ($, $$, invoke, esc, toast, confirmBox, S, Easy, openDrawer…). */
+(function () {
+  'use strict';
+
+  const HK_LABEL = { pause: 'Pause / Reprendre', mute: 'Couper / rétablir le micro' };
+  const REASON = {
+    obs_closed: ['OBS n\'est pas ouvert', 'Ouvre OBS : le Mode Live se connecte tout seul.'],
+    ws_off: ['OBS n\'est pas encore pilotable', 'Lance une fois « Préparer et lancer mon OBS » (étape 4) : LiveSetup active le pilotage.'],
+    auth: ['OBS a refusé la connexion', 'Le mot de passe du pilotage a changé dans OBS : relance « Préparer et lancer mon OBS ».'],
+    unreachable: ['OBS ne répond pas encore', 'Attends qu\'il soit complètement ouvert…'],
+    error: ['LiveSetup n\'arrive pas à lire l\'état d\'OBS', 'Nouvel essai chaque seconde. Si ça dure, ferme puis rouvre LiveSetup.'],
+  };
+  const LIGHT_DOT = { green: 'ok', orange: 'warn', red: 'live' };
+  const mb = (k) => (k / 1000).toFixed(1).replace('.', ',') + ' Mb/s';
+  const dur = (ms) => {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0');
+  };
+
+  let L = null, timer = null, inflight = false, scenesKey = '', delayKey = '', capturing = null, body = null;
+
+  // ── Mode Live ────────────────────────────────────────────────────────────────
+  function skeleton() {
+    return `<div class="lv">
+      <div class="lv-off" id="lv-off" hidden><i class="dot"></i><div><b></b><small></small></div></div>
+      <div class="lv-on" id="lv-on" hidden>
+        <div class="lv-health" id="lv-health"><i class="dot"></i><div><b></b><small></small></div><span class="lv-meta" id="lv-meta"></span></div>
+        <div class="alert" id="lv-vert" hidden></div>
+        <div class="lv-main">
+          <button class="lv-big" id="lv-stream"><i class="lv-rec"></i><span></span></button>
+          <button class="lv-big" id="lv-mic"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-6 6.9V21h-2v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg><span></span><kbd data-hk="mute"></kbd></button>
+          <button class="lv-big" id="lv-pause"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg><span></span><kbd data-hk="pause"></kbd></button>
+        </div>
+        <h4>Scènes <small id="lv-coll"></small></h4>
+        <div class="lv-scenes" id="lv-scenes"></div>
+      </div>
+      <div class="lv-delay" id="lv-delay" hidden>
+        <h4>Délai (Anti Stream-Hack)</h4>
+        <div class="seg" id="lv-delay-steps" role="radiogroup" aria-label="Délai du stream"></div>
+        <p class="lv-delay-txt" id="lv-delay-txt" aria-live="polite"></p>
+        <button class="btn primary" id="lv-delay-go" hidden></button>
+      </div>
+      <h4>Raccourcis clavier</h4>
+      <div class="lv-hk" id="lv-hk"></div>
+    </div>`;
+  }
+
+  function paintOff(reason) {
+    const [t, s] = REASON[reason] || REASON.unreachable;
+    $('#lv-off', body).hidden = false;
+    $('#lv-on', body).hidden = true;
+    $('#lv-off b', body).textContent = t;
+    $('#lv-off small', body).textContent = s;
+  }
+
+  function paint() {
+    if (!body || !L) return;
+    paintKbd();
+    if (!L.connected) { paintOff(L.reason); paintDelay(); paintHotkeys(false); return; }
+    if (L.streaming && window.Guide) Guide.mark('e-live');
+    $('#lv-off', body).hidden = true;
+    $('#lv-on', body).hidden = false;
+
+    // Santé
+    const h = L.health, lvl = !L.streaming ? 'idle' : L.reconnecting ? 'live' : ({ ok: 'ok', warn: 'warn', critical: 'live' }[h.level] || 'idle');
+    const hb = $('#lv-health', body);
+    hb.className = 'lv-health ' + lvl;
+    $('i', hb).className = 'dot ' + lvl;
+    $('b', hb).textContent = L.reconnecting ? 'Reconnexion à Twitch…' : h.title;
+    $('small', hb).textContent = L.reconnecting ? 'OBS relance la connexion tout seul : ne coupe rien.' : h.advice;
+    hb.title = h.detail || '';
+    $('#lv-meta', body).innerHTML = L.streaming ? `<b class="onair">EN DIRECT</b> ${dur(L.duration_ms)}${L.kbps ? ' · ' + mb(L.kbps) : ''}` : '';
+
+    // Twitch + TikTok : la sortie verticale vit sa vie dans le panneau d'Aitum. Un écart se voit ici.
+    const vt = $('#lv-vert', body), apart = typeof L.vertical === 'boolean' && L.vertical !== L.streaming;
+    vt.hidden = !apart;
+    if (apart) {
+      vt.className = 'alert warn';
+      const h2 = L.streaming ? ['TikTok ne diffuse pas', 'Lance la diffusion dans le panneau « Vertical » d\'OBS. Si TikTok refuse, reprends une clé dans TikTok LIVE Producer.'] : ['Seul TikTok diffuse', 'Twitch est arrêté. Pour couper aussi TikTok : panneau « Vertical » d\'OBS.'];
+      const html = `${CHECK_ICONS.warn}<div><b>${h2[0]}</b><span>${h2[1]}</span></div>`;
+      if (vt.innerHTML !== html) vt.innerHTML = html;
+    }
+
+    // Boutons principaux
+    const sb = $('#lv-stream', body);
+    sb.classList.toggle('stop', L.streaming);
+    $('span', sb).textContent = L.streaming ? 'Arrêter le live' : 'Démarrer le live';
+    const mic = $('#lv-mic', body);
+    mic.disabled = !L.mic;
+    mic.classList.toggle('muted', L.mic_muted);
+    $('span', mic).textContent = !L.mic ? 'Pas de micro' : L.mic_muted ? 'Micro coupé' : 'Micro activé';
+    const pz = $('#lv-pause', body);
+    const inPause = L.pause_scene && L.current === L.pause_scene;
+    pz.disabled = !L.pause_scene;
+    pz.classList.toggle('on', !!inPause);
+    $('span', pz).textContent = !L.pause_scene ? 'Pas de scène Pause' : inPause ? 'Reprendre' : 'Pause';
+
+    // Scènes (reconstruites seulement si la liste ou la scène active change)
+    const key = L.scenes.join('\u0001') + '\u0002' + L.current;
+    if (key !== scenesKey) {
+      scenesKey = key;
+      $('#lv-scenes', body).innerHTML = L.scenes.map((s) => `<button class="lv-scene${s === L.current ? ' on' : ''}" data-scene="${esc(s)}">${esc(s)}</button>`).join('')
+        || '<p class="mini">Aucune scène dans cette collection.</p>';
+    }
+    $('#lv-coll', body).textContent = L.managed ? '' : '· collection OBS personnelle';
+    $('#lv-coll', body).title = L.managed ? '' : 'Tu n\'es pas sur la collection créée par LiveSetup : les boutons pilotent quand même les scènes affichées.';
+    paintDelay();
+    paintHotkeys(true);
+  }
+
+  // Délai du stream. OBS ne le lit qu'au lancement du live : le texte distingue toujours ce qui est
+  // réglé de ce que voient vraiment les viewers.
+  const lag = (s) => (s ? `${s} s de délai` : 'aucun délai');
+  function paintDelay() {
+    const d = L.delay, box = $('#lv-delay', body);
+    box.hidden = !d;
+    if (!d) return;
+    const steps = d.steps.includes(d.configured) ? d.steps : [...d.steps, d.configured].sort((a, b) => a - b);
+    const off = d.restarting || d.locked;
+    const key = steps.join() + '|' + d.configured + '|' + off;
+    if (key !== delayKey) {
+      delayKey = key;
+      $('#lv-delay-steps', body).innerHTML = steps.map((s) => `<button type="button" role="radio" aria-checked="${s === d.configured}" class="${s === d.configured ? 'on' : ''}" data-delay="${s}" ${off ? 'disabled' : ''}>${s ? s + ' s' : 'Off'}</button>`).join('');
+    }
+    const on = L.streaming && d.active > 0 && !d.pending;
+    const txt = $('#lv-delay-txt', body), go = $('#lv-delay-go', body);
+    box.classList.toggle('pending', d.pending || d.restarting);
+    box.classList.toggle('active', on && !d.restarting);
+    txt.innerHTML = d.locked
+      ? `Réglé sur <b>${d.configured ? d.configured + ' s' : 'Off'}</b>. Modifiable dès qu'OBS répond, ou une fois OBS fermé.`
+      : d.restarting
+      ? '<b>Redémarrage du flux…</b> OBS envoie d\'abord ce qui attend dans l\'ancien délai.'
+      : d.pending
+        ? `<b>Appliqué au prochain lancement.</b> En ce moment, tes viewers te voient avec ${lag(d.active)}.`
+        : on
+          ? `<b>Actif :</b> tes viewers te voient avec ${lag(d.active)}. Ton chat te répond avec ce retard.`
+          : L.streaming
+            ? 'Désactivé : tes viewers te voient en direct.'
+            : d.configured
+              ? `<b>Appliqué au prochain lancement :</b> tes viewers te verront avec ${lag(d.configured)}.`
+              : 'Désactivé. Retarde ce que voient tes viewers pour qu\'ils ne t\'espionnent pas en jeu.';
+    if (S.dest === 'both' && (d.configured || d.active)) txt.innerHTML += ' <small class="lv-leak">⚠ TikTok part sans ce délai : règle le même dans le panneau « Vertical » d\'OBS (⚙), sinon on peut t\'y espionner.</small>';
+    go.hidden = !d.pending || d.restarting;
+    go.textContent = d.configured ? `Redémarrer le flux avec ${d.configured} s de délai` : 'Redémarrer le flux sans délai';
+  }
+
+  function paintKbd() {
+    $$('kbd[data-hk]', body).forEach((k) => {
+      const v = L?.hotkeys?.enabled ? L.hotkeys[k.dataset.hk] : '';
+      k.textContent = v || '';
+      k.hidden = !v;
+    });
+  }
+
+  function hkBadge(a) {
+    if (!L.hotkeys.enabled) return '<span class="badge info">Désactivé</span>';
+    if (!L.daemon_running) return '<span class="badge warn">Inactif</span>';
+    const s = L.hotkeys_status[a];
+    if (s === 'ok') return '<span class="badge ok">Actif</span>';
+    if (s === 'busy') return '<span class="badge fail" title="Une autre application (Discord, NVIDIA, jeu…) utilise déjà cette touche">Touche déjà prise</span>';
+    return '<span class="badge warn" title="LiveSetup tourne en arrière-plan mais n\'a pas encore pris ces touches">À appliquer</span>';
+  }
+  // Daemon lancé avant ce réglage (ou ancienne version) : aucun état de raccourcis publié.
+  const pending = () => L.hotkeys.enabled && L.daemon_running && !Object.keys(L.hotkeys_status || {}).length;
+
+  let hkKey = '';
+  function paintHotkeys() {
+    if (!L) return;
+    const k = JSON.stringify([L.hotkeys, L.hotkeys_status, L.daemon_running, capturing]);
+    if (k === hkKey) return;
+    hkKey = k;
+    const rows = ['pause', 'mute'].map((a) => `<div class="hk-row">
+        <span class="hk-name">${HK_LABEL[a]}</span>
+        <kbd class="hk-key${capturing === a ? ' cap' : ''}">${capturing === a ? 'Appuie sur une touche… (Échap : annuler)' : esc(L.hotkeys[a])}</kbd>
+        ${hkBadge(a)}
+        <button class="btn small ghost" data-hk-edit="${a}" ${capturing ? 'disabled' : ''}>Changer</button></div>`).join('');
+    const off = L.hotkeys.enabled && !L.daemon_running
+      ? `<div class="hk-note warn"><span>Les raccourcis marchent quand LiveSetup tourne en arrière-plan (icône près de l'horloge).</span><button class="btn small primary" data-hk-daemon>Activer</button></div>`
+      : pending()
+        ? `<div class="hk-note warn"><span>Les raccourcis ne sont pas encore pris en compte par LiveSetup en arrière-plan.</span><button class="btn small primary" data-hk-apply>Appliquer</button></div>`
+        : '';
+    $('#lv-hk', body).innerHTML = `
+      <label class="switch"><input type="checkbox" id="hk-on" ${L.hotkeys.enabled ? 'checked' : ''}><i></i>
+        <span><b>Raccourcis globaux</b><small>Marchent même en plein jeu. Ces touches sont alors réservées à LiveSetup (le jeu ne les reçoit plus).</small></span></label>
+      ${rows}${off}`;
+  }
+
+  async function poll() {
+    if (inflight || !body || document.visibilityState !== 'visible') return;
+    inflight = true;
+    try { L = await invoke('live_state'); } catch (e) { L = null; }
+    finally { inflight = false; }
+    if (L) paint(); else if (body) { paintOff('error'); $('#lv-delay', body).hidden = true; }
+  }
+
+  async function act(fn, okMsg) {
+    try { const r = await fn(); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg, 'good'); }
+    catch (err) { toast(String(err), 'bad'); }
+    scenesKey = '';
+    poll();
+  }
+
+  async function saveHotkeys(h) {
+    try {
+      const saved = await invoke('live_set_hotkeys', { hotkeys: h });
+      S.cfg.hotkeys = saved; // garde la config de la page à jour (un « Enregistrer » plus tard ne l'écrase pas)
+      toast(saved.enabled ? `Raccourcis : Pause = ${saved.pause}, Micro = ${saved.mute}` : 'Raccourcis désactivés.', 'good');
+    } catch (err) { toast(String(err), 'bad'); }
+    hkKey = '';
+    poll();
+  }
+
+  // Touche pressée → « Ctrl+Shift+M », « F9 »… (même format que le daemon).
+  function comboOf(e) {
+    const c = e.code;
+    let k = null;
+    if (/^F\d{1,2}$/.test(c)) k = c;
+    else if (/^Key[A-Z]$/.test(c)) k = c.slice(3);
+    else if (/^Digit\d$/.test(c)) k = c.slice(5);
+    else if (/^Numpad\d$/.test(c)) k = 'Num' + c.slice(6);
+    else if (['Pause', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ScrollLock'].includes(c)) k = c;
+    if (!k) return null;
+    const m = [];
+    if (e.ctrlKey) m.push('Ctrl');
+    if (e.altKey) m.push('Alt');
+    if (e.shiftKey) m.push('Shift');
+    if (e.metaKey) m.push('Win');
+    return [...m, k].join('+');
+  }
+
+  function onKey(e) {
+    if (!capturing) return;
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return; // attend la touche principale
+    e.preventDefault();
+    e.stopPropagation();
+    const a = capturing;
+    capturing = null;
+    if (e.key === 'Escape') { hkKey = ''; paintHotkeys(); return; }
+    const combo = comboOf(e);
+    if (!combo) { toast('Touche non prise en charge : utilise F1-F24, ou Ctrl/Alt + lettre ou chiffre.', 'bad'); hkKey = ''; paintHotkeys(); return; }
+    saveHotkeys({ ...L.hotkeys, [a]: combo });
+  }
+
+  function wire() {
+    // Affectation, pas addEventListener : le corps du panneau est réutilisé à chaque ouverture, et
+    // des écouteurs empilés exécuteraient l'action deux fois (micro coupé puis rétabli).
+    body.onclick = async (e) => {
+      const t = e.target;
+      const scene = t.closest('[data-scene]');
+      if (scene) return act(() => invoke('live_scene', { name: scene.dataset.scene }));
+      if (t.closest('#lv-mic')) return act(() => invoke('live_toggle_mute'), (m) => (m ? 'Micro coupé' : 'Micro activé'));
+      if (t.closest('#lv-pause')) return act(() => invoke('live_pause'), (s) => `Scène « ${s} »`);
+      const dl = t.closest('[data-delay]');
+      if (dl) {
+        const sec = +dl.dataset.delay;
+        if (!L?.delay || sec === L.delay.configured) return;
+        return act(async () => { S.cfg.stream_delay_sec = await invoke('live_set_delay', { sec }); },
+          L.streaming ? 'Enregistré : appliqué au prochain lancement du flux.' : sec ? `Délai de ${sec} s au prochain lancement.` : 'Délai désactivé.');
+      }
+      if (t.closest('#lv-delay-go')) {
+        const d = L.delay, old = d.active;
+        if (!(await confirmBox('Redémarrer le flux ?', `Ton live se coupe ${old ? `environ ${old + 5} s` : 'quelques secondes'} puis repart avec ${lag(d.configured)}. Tes viewers peuvent devoir actualiser la page.`, 'Redémarrer le flux'))) return;
+        return act(() => invoke('live_restart_stream'), `Flux relancé avec ${lag(d.configured)}.`);
+      }
+      if (t.closest('#lv-stream')) {
+        if (L?.streaming) {
+          const wait = L.delay?.active || 0; // OBS envoie d'abord ce qui attend dans le délai
+          const more = L.vertical ? ' TikTok continue : arrête-le dans le panneau « Vertical » d\'OBS.' : '';
+          if (!(await confirmBox('Arrêter le live ?', `Ton live s'arrête sur ${S.dest === 'tiktok' ? 'TikTok' : 'Twitch'} pour tous tes viewers.${more}`, 'Arrêter le live'))) return;
+          return act(() => invoke('live_stream', { start: false }), wait ? `Arrêt en cours : tes viewers voient encore les ${wait} dernières secondes.` : 'Live arrêté. Bien joué !');
+        }
+        return act(() => invoke('live_stream', { start: true }), 'C\'est parti : OBS démarre le live.');
+      }
+      const ed = t.closest('[data-hk-edit]');
+      if (ed) { capturing = ed.dataset.hkEdit; hkKey = ''; paintHotkeys(); return; }
+      if (t.closest('[data-hk-apply]') && L) return saveHotkeys({ ...L.hotkeys });
+      if (t.closest('[data-hk-daemon]')) {
+        try { await invoke('daemon', { action: 'start' }); toast('LiveSetup tourne en arrière-plan : raccourcis actifs.', 'good'); } catch (err) { toast(String(err), 'bad'); }
+        hkKey = '';
+        setTimeout(poll, 700);
+      }
+    };
+    body.onchange = (e) => {
+      if (e.target.id === 'hk-on' && L) saveHotkeys({ ...L.hotkeys, enabled: e.target.checked });
+    };
+  }
+
+  function openLive() {
+    openDrawer('Mode Live', (b) => {
+      body = b;
+      L = null; scenesKey = ''; delayKey = ''; hkKey = ''; capturing = null;
+      b.innerHTML = skeleton();
+      paintOff('unreachable');
+      $('#lv-off b', b).textContent = 'Connexion à OBS…';
+      $('#lv-off small', b).textContent = '';
+      wire();
+      document.addEventListener('keydown', onKey, true);
+      poll();
+      timer = setInterval(poll, 1000);
+    });
+    drawerClose = () => {
+      clearInterval(timer);
+      timer = null;
+      document.removeEventListener('keydown', onKey, true);
+      body = null;
+      capturing = null;
+    };
+  }
+
+  // ── Étape 4 : test de connexion (Auto-Bitrate) ───────────────────────────────
+  let testing = false;
+  function netHtml(adv, running, err) {
+    const head = adv
+      ? `<i class="dot ${LIGHT_DOT[adv.light]}"></i><div><b>${esc(adv.title)}</b><small>${esc(adv.detail)}</small></div>`
+      : `<i class="dot"></i><div><b>Ta connexion</b><small>${err ? esc(err) : 'Pas encore testée : 5 secondes pour régler la qualité idéale (rien n\'est diffusé).'}</small></div>`;
+    return `<div class="net-head">${head}</div>
+      ${running ? '<div class="bar run"><i></i></div><small class="mini">Test en cours (≈ 5 s)… tu peux continuer pendant ce temps.</small>' : ''}
+      <span class="row start"><button class="btn small${adv ? ' ghost' : ' primary'}" id="nt-run" ${running ? 'disabled' : ''}>${adv ? 'Refaire le test' : 'Tester ma connexion (5 s)'}</button>
+      ${err ? '<button class="link" id="nt-manual">Indiquer mon débit à la main</button>' : ''}</span>`;
+  }
+
+  async function renderNet() {
+    const box = $('#net-test');
+    if (!box || testing) return;
+    let adv = null;
+    try { adv = await invoke('easy_upload_known', { presetId: S.preset }); } catch (e) { /* pas encore de mesure */ }
+    if (!testing) box.innerHTML = netHtml(adv, false);
+  }
+
+  async function runUploadTest() {
+    const box = $('#net-test');
+    if (testing) return null;
+    testing = true;
+    if (box) box.innerHTML = netHtml(null, true);
+    try {
+      const r = await invoke('easy_upload_test', { presetId: S.preset });
+      S.cfg.bitrate_kbps = r.supported_kbps ?? null; // même valeur que celle écrite par le test
+      if (box) box.innerHTML = netHtml(r, false);
+      toast(r.title, r.light === 'red' ? 'bad' : 'good');
+      if (Easy.replan) Easy.replan();
+      return r;
+    } catch (err) {
+      if (box) box.innerHTML = netHtml(null, false, String(err));
+      return null;
+    } finally { testing = false; }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#nt-run')) runUploadTest();
+    if (e.target.closest('#nt-manual') && Easy.askUploadManual) Easy.askUploadManual();
+    if (e.target.closest('#pill-live, #done-live')) openLive();
+  });
+
+  window.Live = { open: openLive, renderNet, runUploadTest };
+})();

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- LiveSetup — chat Twitch · thème {{theme}}. Lecture seule et anonyme : aucun compte requis.
+     Chaîne lue : {{twitch}} (réseau « twitch » renseigné dans LiveSetup). Fond transparent. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Chat — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body class="chatb" data-element="chat" data-twitch="{{twitch}}">
+  <div class="chat" data-chat aria-live="polite"></div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="chat.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

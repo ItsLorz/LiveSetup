@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/livesetup-core",
+    "crates/livesetup-daemon",
+    "crates/livesetup-multistream",
+    "crates/livesetup-ui",
+]
+# L'UI (Tauri/WebView2) est lourde à compiler : `cargo build` / `cargo test` à la racine
+# ne construisent que core + daemon. UI : `cargo build -p livesetup-ui`.
+default-members = [
+    "crates/livesetup-core",
+    "crates/livesetup-daemon",
+    "crates/livesetup-multistream",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["Lorzkr"]
+repository = "https://github.com/ItsLorz/LiveSetup"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+sha2 = "0.10"
+base64 = "0.22"
+tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+windows = "0.58"
+
+# Le daemon doit rester minuscule en RAM / disque : LTO + panic=abort + strip.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

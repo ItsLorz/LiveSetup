@@ -1,0 +1,46 @@
+//! # livesetup-core
+//!
+//! Cœur sans UI de LiveSetup. Aucune dépendance réseau, aucun runtime async :
+//! tout est synchrone, déterministe et testable sur un dossier OBS factice.
+//!
+//! Flux principal (voir [`inject`]) :
+//! `detect` → `preset::load` → `inject::build_plan` (dry-run, pré-vol) →
+//! `inject::apply` (fermeture propre d'OBS → snapshot → écriture atomique → relance).
+//!
+//! ⚠ Les formats OBS manipulés ici (basic.ini, collections .json) ne sont pas une API
+//! publique stable d'OBS. Chaque champ « à vérifier » est marqué `VERIFY(OBS)` dans le
+//! code et recensé dans `docs/OBS_FORMAT_NOTES.md`.
+
+pub mod autostart;
+pub mod backup;
+pub mod bus;
+pub mod camframe;
+pub mod config;
+pub mod delay;
+pub mod destination;
+pub mod share;
+pub mod detect;
+pub mod dual;
+pub mod error;
+pub mod external;
+pub mod health;
+pub mod hotkeys;
+pub mod autobitrate;
+pub mod ini;
+pub mod inject;
+pub mod layout;
+pub mod live;
+pub mod obs;
+pub mod obsws;
+pub mod overlay;
+pub mod paths;
+pub mod preflight;
+pub mod preset;
+pub mod process;
+pub mod profile;
+pub mod report;
+pub mod reset;
+pub mod secrets;
+pub mod util;
+
+pub use error::{Error, Result};

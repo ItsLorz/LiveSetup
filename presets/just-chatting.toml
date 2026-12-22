@@ -1,0 +1,173 @@
+# LiveSetup preset — Just Chatting. Voir docs/PRESET_SCHEMA.md
+schema = "livesetup/preset@1"
+
+[meta]
+id = "just-chatting"
+name = "Just Chatting"
+version = "1.0.0"
+description = "Ta webcam en grand, voix claire et chaleureuse, musique de fond, léger pour ton PC."
+author = "LiveSetup"
+tags = ["just chatting", "webcam", "talk"]
+min_obs = "30.0.0"
+tested_obs = ["33.0.3"]
+
+[video]
+base = [1920, 1080]
+output = [1920, 1080]
+fps = 30
+downscale = "lanczos"
+
+[output]
+mode = "simple"
+encoders = ["nvenc", "amd", "qsv", "x264"]
+video_bitrate_kbps = 4500
+audio_bitrate_kbps = 160
+nvenc_preset = "p6"
+x264_preset = "faster"
+recording_format = "hybrid_mp4"
+recording_quality = "Stream"
+
+[audio]
+sample_rate = 48000
+monitoring_role = "monitoring"
+
+[[audio.inputs]]
+role = "mic"
+name = "Micro"
+kind = "global_mic"
+volume_db = 1.5
+  [[audio.inputs.filters]]
+  kind = "noise_suppress"
+  settings = { method = "rnnoise" }
+  [[audio.inputs.filters]]
+  kind = "expander"
+  settings = { ratio = 2.0, threshold = -45.0, attack_time = 10, release_time = 120 }
+  [[audio.inputs.filters]]
+  kind = "compressor"
+  settings = { ratio = 2.5, threshold = -22.0, attack_time = 10, release_time = 120, output_gain = 2.0 }
+  [[audio.inputs.filters]]
+  kind = "limiter"
+  settings = { threshold = -2.0, release_time = 60 }
+
+[[audio.inputs]]
+role = "game"
+name = "Audio Bureau"
+kind = "global_desktop"
+volume_db = -6.0
+
+[[audio.inputs]]
+role = "music"
+name = "Musique"
+kind = "app_capture"
+app = "Spotify.exe"
+volume_db = -18.0
+
+[overlay]
+theme = "studio"
+elements = ["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "just_chatting"]
+
+[[sources]]
+name = "Webcam"
+kind = "webcam"
+  [[sources.filters]]
+  kind = "color_correction"
+  settings = { contrast = 0.05, saturation = 0.1 }
+  [[sources.filters]]
+  kind = "sharpness"
+  settings = { sharpness = 0.08 }
+
+[[sources]]
+name = "Cadre Webcam"
+kind = "overlay"
+overlay = "webcam_frame"
+
+[[sources]]
+name = "Cadre Just Chatting"                  # une source Navigateur n'a qu'une taille : cadre dédié
+kind = "overlay"
+overlay = "webcam_frame"
+
+[[sources]]
+name = "Décor Just Chatting"
+kind = "overlay"
+overlay = "just_chatting"
+
+[[sources]]
+name = "Bandeau Infos"
+kind = "overlay"
+overlay = "info_bar"
+
+[[sources]]
+name = "Écran Starting Soon"
+kind = "overlay"
+overlay = "starting_soon"
+
+[[sources]]
+name = "Écran Pause"
+kind = "overlay"
+overlay = "brb"
+
+[[sources]]
+name = "Écran Fin"
+kind = "overlay"
+overlay = "ending"
+
+[[sources]]
+name = "Capture Écran"
+kind = "display_capture"                      # écran choisi à l'étape Matériel ; méthode Windows Graphics Capture
+settings = { capture_cursor = true }
+
+[[scenes]]
+name = "Starting Soon"
+role = "starting"
+items = [ { source = "Écran Starting Soon", fit = "canvas" } ]
+
+# Caméra ET écran visibles ensemble (réaction, navigation, discussion). Les rectangles exacts, en
+# 16:9 comme en 9:16, sont posés par LiveSetup (layout.rs) pour laisser la place au chat.
+[[scenes]]
+name = "Just Chatting"
+role = "just_chatting"
+items = [
+  { source = "Décor Just Chatting", fit = "canvas" },
+  { source = "Capture Écran", rect = [0.0208, 0.037, 0.5667, 0.5667] },
+  { source = "Webcam", rect = [0.6042, 0.037, 0.375, 0.375], scale = "cover" },
+  { source = "Cadre Just Chatting", rect = [0.6042, 0.037, 0.375, 0.375] },
+]
+
+[[scenes]]
+name = "Discussion"
+role = "chatting"
+items = [
+  { source = "Webcam", fit = "canvas", scale = "cover" },
+  { source = "Bandeau Infos", rect = [0.0, 0.955, 1.0, 0.045] },
+]
+
+[[scenes]]
+name = "Réaction écran"
+role = "screen"
+items = [
+  { source = "Capture Écran", fit = "canvas" },
+  { source = "Webcam", rect = [0.72, 0.66, 0.26, 0.31], scale = "cover" },
+  { source = "Cadre Webcam", rect = [0.72, 0.66, 0.26, 0.31] },
+  { source = "Bandeau Infos", rect = [0.0, 0.955, 1.0, 0.045] },
+]
+
+[[scenes]]
+name = "Pause"
+role = "brb"
+items = [ { source = "Écran Pause", fit = "canvas" } ]
+
+[[scenes]]
+name = "Fin du live"
+role = "ending"
+items = [ { source = "Écran Fin", fit = "canvas" } ]
+
+[auto_context]
+debounce_ms = 2000
+
+# « Réaction écran » montre tout l'écran : elle ne se lance jamais toute seule (un navigateur au premier
+# plan peut afficher une clé, un mail…). Elle se choisit à la main, dans OBS ou le Mode Live.
+[[auto_context.rules]]
+name = "Discussion"
+priority = 0
+when = { always = true }
+scene = "Discussion"

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran « Fin du live » · thème {{theme}} · 100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fin du live — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body class="scr scr-ending" data-element="ending">
+  <div class="fx" aria-hidden="true">
+    <div class="fx-bg"></div>
+    <div class="fx-grid"></div>
+    <div class="fx-orb o1"></div><div class="fx-orb o2"></div><div class="fx-orb o3"></div>
+    <div class="fx-lines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="fx-sweep"></div>
+    <div class="fx-vignette"></div>
+  </div>
+
+  <header class="top">
+    <div class="chip"><span class="dot"></span><span>{{kicker}}</span></div>
+    <div class="brand">{{pseudo}}</div>
+    <div class="clock" data-clock>--:--</div>
+  </header>
+
+  <main class="hero">
+    <div class="kicker">{{kicker}}</div>
+    <h1 class="title"><span>{{title}}</span></h1>
+    <p class="subtitle">{{subtitle}}</p>
+    <div class="signature">{{pseudo}}</div>
+  </main>
+
+  <footer class="bottom"><div class="socials">{{{socials}}}</div></footer>
+  <div class="corners" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

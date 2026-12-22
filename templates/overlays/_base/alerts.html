@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- LiveSetup — alertes Twitch · thème {{theme}} : abonnements, abonnements offerts, raids, bits.
+     Chaîne lue : {{twitch}}. Fond transparent, une alerte à la fois. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alertes — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body class="alb" data-element="alerts" data-twitch="{{twitch}}">
+  <div class="al" data-alert hidden>
+    <div class="al-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="al-card">
+      <div class="al-icon" aria-hidden="true"></div>
+      <div class="al-body">
+        <div class="al-kicker"></div>
+        <div class="al-name"></div>
+        <div class="al-detail"></div>
+        <div class="al-msg" hidden></div>
+      </div>
+    </div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="alerts.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

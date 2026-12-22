@@ -1,0 +1,25 @@
+/* LiveSetup — fenêtre de la caméra dans l'aperçu : même géométrie que dans OBS.
+   Cotes : [part du petit côté, min px, max px, décalage px]. Table identique à
+   crates/livesetup-core/src/camframe.rs (un test Rust refuse tout écart). */
+(function () {
+  'use strict';
+  const SHAPES = /*json*/{
+    "studio": { "inset": [0.0225, 3.0, 9999.0, 0.0], "cut": false, "corners": [[0.0525, 4.0, 9999.0, 0.0], [0.0525, 4.0, 9999.0, 0.0], [0.0525, 4.0, 9999.0, 0.0], [0.0525, 4.0, 9999.0, 0.0]] },
+    "eclipse": { "inset": [0.05, 8.0, 30.0, 0.0], "cut": false, "corners": [[0.11, 12.0, 72.0, 0.0], [0.11, 12.0, 72.0, 0.0], [0.11, 12.0, 72.0, 0.0], [0.11, 12.0, 72.0, 0.0]] },
+    "tryhard": { "inset": [0.0, 1.0, 1.0, 0.0], "cut": true, "corners": [[0.0, 0.0, 0.0, 0.0], [0.06, 10.0, 28.0, -3.0], [0.0, 0.0, 0.0, 0.0], [0.06, 10.0, 28.0, -3.0]] }
+  }/*json*/;
+  const px = (d, w, h) => Math.max(0, Math.round(Math.min(d[2], Math.max(d[1], d[0] * Math.min(w, h))) + d[3]));
+
+  // Cadre de w × h px → { x, y, w, h (px), clip (CSS clip-path) }.
+  window.camWindow = function (theme, w, h) {
+    const s = SHAPES[theme];
+    if (!s) return { x: 0, y: 0, w, h, clip: 'none' };
+    const i = px(s.inset, w, h), iw = w - 2 * i, ih = h - 2 * i;
+    const [a, b, c, d] = s.corners.map((k) => Math.min(px(k, w, h), Math.floor(Math.min(iw, ih) / 2)));
+    const X = (v) => (v / iw) * 100 + '%', Y = (v) => (v / ih) * 100 + '%';
+    const clip = s.cut
+      ? `polygon(${X(a)} 0, ${X(iw - b)} 0, 100% ${Y(b)}, 100% ${Y(ih - c)}, ${X(iw - c)} 100%, ${X(d)} 100%, 0 ${Y(ih - d)}, 0 ${Y(a)})`
+      : `inset(0 round ${[a, b, c, d].map(X).join(' ')} / ${[a, b, c, d].map(Y).join(' ')})`;
+    return { x: i, y: i, w: iw, h: ih, clip };
+  };
+})();

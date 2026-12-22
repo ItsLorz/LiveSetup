@@ -1,0 +1,16 @@
+* text=auto
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.ps1 text eol=crlf
+*.ico binary
+*.png binary
+*.nsi text eol=lf
+*.nsh text eol=lf
+crates/livesetup-ui/installer/installer.nsi linguist-vendored
+templates/overlays/_vendor/** linguist-vendored

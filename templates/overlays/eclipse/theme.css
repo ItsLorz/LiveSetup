@@ -1,0 +1,239 @@
+/* LiveSetup — look « Éclipse ».
+   Une seule source de lumière : la couronne solaire, à la couleur de marque. Tout le reste est
+   ombre. Le ciel est dessiné par eclipse-sky.js (WebGL 2) ; theme.js place la lune.
+   Position de l'éclipse par écran, en px d'un canvas 1080p : --sx --sy (centre du soleil),
+   --sr (rayon), --sg (portée de la couronne). Mêmes valeurs lues par le CSS de repli.
+   Typographie : Sitka (livrée avec Windows) pour les mots, Segoe UI pour les petites mentions.
+   Cotes en rem (1rem = 10 px d'un canvas 1080p, voir base.css) ; 16:9 et 9:16 dessinés à part. */
+:root {
+  --display: "Sitka Banner", "Sitka Display", Constantia, Georgia, serif;
+  --serif: "Sitka Heading", "Sitka Text", Constantia, Georgia, serif;
+  --ui: "Segoe UI Variable Text", "Segoe UI", var(--font);
+  --t1: #f7f2ea;
+  --t2: rgba(247, 242, 234, .74);
+  --t3: rgba(247, 242, 234, .5);
+  --night: rgba(var(--bg-rgb), .84);
+  --sx: 1340; --sy: 500; --sr: 262; --sg: 235;
+}
+@media (orientation: portrait) {
+  /* mise en page verticale propre au look : pas de zoom 0,5625 de la base */
+  body.scr.ec { zoom: 1; }
+  body.scr.ec.bd .fx { zoom: 1; }
+}
+
+/* ══ Ciel ════════════════════════════════════════════════════════════════ */
+.ec .fx-bg { background: rgb(var(--bg-rgb)); }
+canvas.sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ec-ride { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.fx .ec-ride { inset: auto; left: 0; top: 0; }
+/* repli sans WebGL : même éclipse, en dégradés */
+.fx-sun, .fx-moon { display: none; }
+.no-webgl canvas.sky { display: none; }
+.no-webgl .fx-sun, .no-webgl .fx-moon { position: absolute; display: block; border-radius: 50%; }
+.no-webgl .fx-sun {
+  inset: auto; left: calc((var(--sx) - var(--sr) * 2.6) * var(--u)); top: calc((var(--sy) - var(--sr) * 2.6) * var(--u));
+  width: calc(var(--sr) * 5.2 * var(--u)); height: calc(var(--sr) * 5.2 * var(--u));
+  background: radial-gradient(closest-side, #fff 0 37%, rgba(var(--accent-rgb), .95) 39%, rgba(var(--accent-rgb), .34) 50%, rgba(var(--accent2-rgb), .12) 70%, transparent);
+  animation: ec-breath 9s var(--ease-io) infinite alternate;
+}
+@keyframes ec-breath { to { opacity: .86; transform: scale(1.025); } }
+.no-webgl .fx-moon {
+  left: calc(var(--sr) * -1.025 * var(--u)); top: calc(var(--sr) * -1.025 * var(--u));
+  width: calc(var(--sr) * 2.05 * var(--u)); height: calc(var(--sr) * 2.05 * var(--u)); background: #020204;
+}
+
+/* ══ En-tête et pied ═════════════════════════════════════════════════════ */
+.ec .micro { font: 600 1.7rem/1 var(--ui); letter-spacing: .03em; text-transform: none; }
+.ec-top {
+  position: absolute; z-index: 3; left: var(--m-x); right: var(--m-x); top: var(--m-y);
+  display: flex; align-items: center; justify-content: space-between; color: var(--t1);
+}
+.ec-state { display: inline-flex; align-items: center; gap: 1.1rem; }
+.ec-dot {
+  position: relative; display: block; width: 1.8rem; height: 1.8rem; border-radius: 50%; overflow: hidden; background: var(--accent);
+}
+.ec-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgb(var(--bg-rgb)); transform: translate(34%, -16%); }
+.scr-brb .ec-dot::after { transform: scale(.74); }
+.scr-ending .ec-dot::after { transform: translate(78%, -30%); }
+.ec-clock { font: 600 1.9rem/1 var(--ui); color: var(--t2); }
+.ec-foot {
+  position: absolute; z-index: 3; left: var(--m-x); right: var(--m-x); bottom: var(--m-y);
+  display: flex; align-items: center; gap: 4rem; color: var(--t1);
+}
+.ec-foot .brand { font: 600 2.8rem/1 var(--serif); }
+.ec .socials { justify-content: flex-start; gap: 1.4rem 3.2rem; padding-right: .4rem; }
+.ec .social { gap: .9rem; font: 500 2rem/1.2 var(--ui); color: var(--t2); }
+.ec .social svg { width: 2rem; height: 2rem; fill: var(--accent); }
+
+/* ══ Texte ═══════════════════════════════════════════════════════════════ */
+.ec-copy { position: absolute; z-index: 2; left: var(--m-x); top: 0; bottom: 0; width: 78rem; display: flex; flex-direction: column; justify-content: center; }
+.ec .title {
+  font-family: var(--display); font-size: var(--ec-title, 12.4rem); font-weight: 400; line-height: .98; letter-spacing: -.022em;
+  color: var(--t1); text-wrap: balance;
+}
+.ec .subtitle { margin-top: 3.2rem; max-width: 62rem; font: 400 2.8rem/1.4 var(--ui); color: var(--t2); text-wrap: pretty; }
+.ec .progress { margin-top: 5.6rem; width: 62rem; height: .3rem; border-radius: .3rem; background: rgba(255, 255, 255, .14); }
+.ec .progress > i { border-radius: inherit; background: linear-gradient(90deg, rgba(var(--accent-rgb), .25), var(--accent)); }
+
+/* Disque de la lune : son contenu suit sa position (theme.js) */
+.ec-disc {
+  position: absolute; z-index: 2; left: 0; top: 0; width: calc(var(--sr) * 1.72 * var(--u)); transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.ec .timer {
+  align-items: baseline; font-family: var(--display); font-size: 16.4rem; font-weight: 400; line-height: 1; letter-spacing: -.02em; color: var(--t1);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ec .timer .t-sep { margin: 0 .03em; transform: translateY(-.06em); opacity: .55; }
+.ec .timer .t-done { font-size: .5em; letter-spacing: -.01em; white-space: nowrap; }
+.ec-disc .signature { max-width: 100%; font-family: var(--display); font-size: var(--ec-sig, 7.2rem); font-weight: 400; letter-spacing: -.015em; line-height: 1.15; color: var(--t1); white-space: nowrap; }
+
+/* Pause : tout tient dans le disque, au centre */
+.scr-brb { --sx: 960; --sy: 520; --sr: 356; --sg: 250; }
+.scr-brb .title { font-size: var(--ec-title, 7.6rem); }
+.scr-brb .timer { margin-top: 2.4rem; font-size: 9.6rem; color: var(--accent); }
+.scr-brb .subtitle { margin-top: 2rem; max-width: 46rem; font-size: 2.3rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Fin : éclipse à gauche, remerciements à droite */
+.scr-ending { --sx: 520; --sy: 540; --sr: 262; --sg: 235; }
+.scr-ending .ec-copy { left: auto; right: var(--m-x); width: 80rem; }
+.scr-ending .title { font-size: var(--ec-title, 11.2rem); }
+.ec .socials-list { margin-top: 5.6rem; }
+.ec .socials-list .social { font-size: 2.4rem; color: var(--t1); }
+.ec .socials-list .social svg { width: 2.4rem; height: 2.4rem; }
+
+/* ══ Entrées : la lumière monte, sans déplacement brusque ═══════════════ */
+.ec [style*="--i"] { animation: ec-in 1.4s var(--ease-out) calc(200ms + var(--i) * 130ms) both; }
+@keyframes ec-in { from { opacity: 0; transform: translateY(1.6rem); } to { opacity: 1; transform: none; } }
+
+/* ══ 9:16 : entre l'en-tête TikTok (15 %) et les commentaires (38 %) ═════ */
+@media (orientation: portrait) {
+  .ec-top { top: 30.4rem; }
+  .scr-starting, .scr-ending { --sx: 430; --sy: 625; --sr: 212; --sg: 175; }
+  .scr-starting .timer { font-size: 13rem; }
+  .ec-copy, .scr-ending .ec-copy { left: var(--m-x); right: auto; width: 78rem; top: 87rem; bottom: auto; display: block; }
+  .ec .title, .scr-ending .title { font-size: var(--ec-title, 8.4rem); }
+  .ec .subtitle { margin-top: 1.6rem; font-size: 2.5rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ec .progress { display: none; }
+  .ec-foot { bottom: auto; top: 116rem; right: 18rem; gap: 3rem; }
+  .ec-foot .brand { font-size: 2.6rem; }
+  .ec .socials { gap: 1rem 2.4rem; }
+  .ec-foot .socials { flex-wrap: nowrap; }
+  .ec-foot .social:nth-child(n+4) { display: none; }
+  .ec .socials-list { margin-top: 2rem; }
+  .ec .socials-list .social { font-size: 2.1rem; }
+  .scr-brb { --sx: 540; --sy: 715; --sr: 330; --sg: 165; }
+  .scr-brb .title { font-size: var(--ec-title, 7rem); }
+}
+
+/* ══ Just Chatting ═══════════════════════════════════════════════════════ */
+.jc { --sx: 500; --sy: 2290; --sr: 1440; --sg: 210; }
+.jc-screen { background: #020204; box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .5), 0 0 5rem rgba(var(--accent-rgb), .2); }
+.jc-sign .jc-name { font-family: var(--display); font-size: var(--ec-jc, 6.4rem); font-weight: 400; letter-spacing: -.02em; line-height: 1.1; color: var(--t1); }
+.jc-sign .socials { margin-top: 1rem; }
+@media (orientation: portrait) { .jc { --sx: 860; --sy: 2560; --sr: 980; --sg: 230; } }
+
+/* ══ Cadre webcam ════════════════════════════════════════════════════════
+   --in et --r : mêmes cotes que camframe.rs (« eclipse »). Halo et point lumineux sont masqués
+   au-dessus de la fenêtre : ils ne touchent jamais l'image. */
+.ec-cam { --in: clamp(8px, 5vmin, 30px); --r: clamp(12px, 11vmin, 72px); --ui: "Segoe UI Variable Text", "Segoe UI", var(--font); }
+.cam-halo {
+  inset: 0; padding: var(--in); border-radius: calc(var(--r) + var(--in)); overflow: hidden;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.cam-halo i { position: absolute; display: block; }
+.cam-halo .ring {
+  inset: var(--in); border-radius: var(--r);
+  box-shadow: 0 0 calc(var(--in) * .3) rgba(var(--accent-rgb), .95), 0 0 calc(var(--in) * .95) rgba(var(--accent-rgb), .55);
+  animation: ec-halo 7s var(--ease-io) infinite alternate;
+}
+@keyframes ec-halo { from { opacity: .72; } to { opacity: 1; } }
+.cam-halo .bead {
+  /* anneau de diamant : un point de lumière fait le tour du cadre */
+  left: 0; top: 0; width: calc(var(--in) * 2); height: calc(var(--in) * 2); border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 0 12%, rgba(255, 255, 255, .6) 26%, rgba(var(--accent-rgb), .5) 50%, transparent);
+  offset-path: inset(var(--in) round var(--r)); offset-anchor: 50% 50%; offset-rotate: 0deg;
+  animation: ec-orbit 18s linear infinite;
+}
+@keyframes ec-orbit { to { offset-distance: 100%; } }
+.cam-border {
+  inset: calc(var(--in) - 1px); border-radius: calc(var(--r) + 1px);
+  border: max(2px, .7vmin) solid var(--accent); border-color: color-mix(in srgb, var(--accent) 62%, #fff);
+}
+.ec-cam .cam-tag, .ec-cam .cam-mic {
+  bottom: calc(var(--in) + max(2px, .7vmin) + 2.4vmin); height: 2em; padding: 0 .85em; border-radius: 1em;
+  font: 600 clamp(11px, 4.4vmin, 26px)/1 var(--ui); color: #f7f2ea; background: rgba(var(--bg-rgb), .78);
+}
+.ec-cam .cam-tag { left: calc(var(--in) + var(--r) * .45); }
+.ec-cam .cam-mic { right: calc(var(--in) + var(--r) * .45); display: none; align-items: center; gap: .45em; color: #fff; background: #d8323f; }
+.ec-cam .cam-mic svg { width: 1.1em; height: 1.1em; fill: currentColor; }
+.ec-cam[data-mic="off"] .cam-mic { display: inline-flex; }
+
+/* ══ Bandeau : ligne d'horizon ═══════════════════════════════════════════ */
+body[data-element="info_bar"] { --ui: "Segoe UI Variable Text", "Segoe UI", var(--font); }
+body[data-element="info_bar"] .ib {
+  gap: 1.1em; padding: 0 1.1em; font: 500 40vh/1 var(--ui); color: var(--t2); background: rgba(var(--bg-rgb), .9);
+}
+body[data-element="info_bar"] .ib::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: max(1px, 5vh);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), .15), var(--accent) 18%, rgba(var(--accent-rgb), .3) 60%, rgba(var(--accent2-rgb), .35));
+}
+.ib-state { display: inline-flex; align-items: center; gap: .5em; font-weight: 650; color: var(--t1); }
+.ib-moon { position: relative; display: block; width: .95em; height: .95em; border-radius: 50%; overflow: hidden; background: var(--accent); }
+.ib-moon::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgb(var(--bg-rgb));
+  transform: translate(105%, -40%); transition: transform 1.6s var(--ease-io);
+}
+body[data-state="starting"] .ib-moon::after { transform: translate(34%, -16%); }
+body[data-state="pause"] .ib-moon::after { transform: scale(.72); }
+body[data-state="ending"] .ib-moon::after { transform: translate(-42%, 18%); }
+.ib-name { font-family: "Sitka Heading", Constantia, Georgia, serif; font-size: 1.1em; font-weight: 600; color: var(--t1); transform: translateY(.07em); }
+.ib-rot .social { font-weight: 500; }
+.ib-rot .social svg { fill: var(--accent); }
+.ib-clock { font-weight: 600; color: var(--t1); }
+
+/* ══ Chat : lignes d'ombre, un croissant à la couleur du pseudo ══════════ */
+.chat { align-items: flex-start; gap: .34em; }
+.msg {
+  max-width: 100%; padding: .4em .8em .46em .72em; border-radius: .9em; color: #f7f2ea; background: rgba(var(--bg-rgb), .82);
+  animation: ec-msg .7s var(--ease-out) both;
+}
+.msg .name { font-weight: 700; }
+.msg .name::before {
+  content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .42em; border-radius: 50%;
+  box-shadow: inset .17em -.07em 0 0 currentColor; vertical-align: .02em;
+}
+.msg.first, .msg.hl { box-shadow: inset 0 0 0 .09em rgba(var(--accent-rgb), .85); }
+.msg.first .meta::before { background: var(--accent); letter-spacing: 0; text-transform: none; }
+@keyframes ec-msg { from { opacity: 0; transform: translateY(.8em); } to { opacity: 1; transform: none; } }
+
+/* ══ Alertes : le disque s'éclipse, puis le texte sort de son ombre ══════ */
+.al-card { gap: 0; padding: 0; color: #f7f2ea; }
+.al-icon {
+  position: relative; z-index: 1; width: 4.3em; height: 4.3em; border-radius: 50%; color: var(--accent); background: #030305;
+  box-shadow: 0 0 0 .07em color-mix(in srgb, var(--accent) 55%, #fff), 0 0 .5em .05em rgba(var(--accent-rgb), .9), 0 0 1.5em .1em rgba(var(--accent-rgb), .5);
+}
+.al-icon svg { width: 44%; height: 44%; }
+.al-icon::after {
+  /* point de diamant */
+  content: ""; position: absolute; right: .12em; top: .42em; width: .9em; height: .9em; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 0 18%, rgba(255, 255, 255, .5) 34%, rgba(var(--accent-rgb), .4) 58%, transparent); opacity: 0;
+}
+.al-body { margin-left: -4.05em; padding: .72em 1.9em .8em 4.85em; border-radius: 2.7em; background: rgba(var(--bg-rgb), .9); }
+.al-kicker { font-size: .76em; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.al-name { font-family: var(--display); font-size: 1.95em; font-weight: 600; letter-spacing: -.012em; line-height: 1.12; }
+.al-detail { color: rgba(247, 242, 234, .86); }
+.al-fx { display: none; }
+.al.show .al-card { animation: none; }
+.al.show .al-icon { animation: ec-al-disc 1s var(--ease-out) both; }
+.al.show .al-icon::after { animation: ec-al-bead 2.2s .35s var(--ease-out) both; }
+.al.show .al-body { animation: ec-al-body .95s .3s var(--ease-out) both; }
+.al.hide .al-card { animation: ec-al-out .6s var(--ease-in) both; }
+@keyframes ec-al-disc { from { opacity: 0; transform: translateX(3em) scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes ec-al-bead { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; transform: scale(3.4); } 100% { opacity: .9; transform: scale(1.5); } }
+@keyframes ec-al-body { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes ec-al-out { to { opacity: 0; transform: scale(.94); } }
+
+/* ══ Fond vertical ═══════════════════════════════════════════════════════ */
+.bd { --sx: 540; --sy: 1040; --sr: 500; --sg: 250; }
+.ec .bd-band { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .45); }

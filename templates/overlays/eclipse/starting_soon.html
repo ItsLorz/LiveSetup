@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- LiveSetup — Éclipse · « Starting Soon ». La lune glisse sur le soleil pendant le compte à rebours, écrit dans son
+     disque ; la totalité tombe à zéro. 100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Starting Soon — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr scr-starting ec" data-element="starting_soon" data-sky="starting">
+  <div class="fx" aria-hidden="true"><div class="fx-bg"></div><i class="fx-sun"></i><div class="ec-ride" data-moon><i class="fx-moon"></i></div></div>
+
+  <header class="ec-top">
+    <div class="ec-state micro" style="--i:0"><i class="ec-dot"></i><span>{{kicker}}</span></div>
+    <div class="ec-clock" data-clock style="--i:0">--:--</div>
+  </header>
+
+  <main class="ec-copy">
+    <h1 class="title" style="--i:1"><span>{{title}}</span></h1>
+    <p class="subtitle" style="--i:3">{{subtitle}}</p>
+    <div class="progress" style="--i:4"><i data-progress></i></div>
+  </main>
+
+  <div class="ec-ride" data-moon>
+    <div class="ec-disc">
+      <div class="timer" data-countdown="{{countdown}}">
+        <span class="t-min">00</span><span class="t-sep" aria-hidden="true">:</span><span class="t-sec">00</span><span class="t-done">C'est parti</span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="ec-foot" style="--i:5">
+    <div class="brand">{{pseudo}}</div>
+    <div class="socials">{{{socials}}}</div>
+  </footer>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

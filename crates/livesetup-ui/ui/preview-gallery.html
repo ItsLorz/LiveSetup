@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!-- LiveSetup — galerie d'aperçu des overlays (outil local).
+     Montre chaque look (3D Studio, Éclipse, FPS Tryhard) dans ses 8 scènes, en 16:9 et en
+     9:16, aux tailles exactes d'OBS : chaque iframe a la taille de la source Navigateur, la scène
+     entière est ensuite réduite pour tenir dans la fenêtre. Pilote le contrat LiveSetupOverlay
+     (setState, setCountdown, triggerAlert, setSafeZones) par postMessage, comme l'application.
+     Les pages sont servies par le protocole overlay:// de LiveSetup ; aucune requête externe. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiveSetup — Galerie des looks</title>
+<style>
+  :root {
+    --bg: #0b0c10; --panel: #13151b; --line: rgba(255, 255, 255, .08); --line-2: rgba(255, 255, 255, .14);
+    --text: #eef0f5; --text-2: #9aa0ad; --accent: #6e8bff;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); }
+  body { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 18px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  h1 { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); margin-right: 6px; }
+  .grp { display: flex; align-items: center; gap: 6px; }
+  .lbl { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); margin-right: 2px; }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button, .btn {
+    font: 500 13px/1 inherit; font-family: inherit; color: var(--text-2); background: none; border: 0; cursor: pointer;
+    padding: 8px 11px; border-radius: 7px; white-space: nowrap;
+  }
+  .seg button:hover, .btn:hover { color: var(--text); }
+  .seg button.on { color: var(--text); background: rgba(255, 255, 255, .1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+  .btn { box-shadow: inset 0 0 0 1px var(--line-2); }
+  .btn:active { transform: translateY(1px); }
+  input[type="number"] {
+    width: 64px; font: 500 13px/1 inherit; font-family: inherit; color: var(--text); background: rgba(255, 255, 255, .04);
+    border: 0; box-shadow: inset 0 0 0 1px var(--line-2); border-radius: 7px; padding: 8px; font-variant-numeric: tabular-nums;
+  }
+  label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+  .sep { width: 1px; height: 22px; background: var(--line); }
+  .back { margin-left: auto; }
+  main { position: relative; display: grid; place-items: center; padding: 20px; overflow: hidden; }
+  #wrap { position: relative; }
+  #canvas {
+    position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--line-2), 0 30px 80px rgba(0, 0, 0, .5);
+  }
+  #canvas iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
+  .note { position: absolute; left: 20px; bottom: 12px; font-size: 12px; color: var(--text-2); }
+
+  /* Jeu et webcam fictifs : dessinés ici en CSS (aucune image), seulement pour situer les overlays. */
+  .game {
+    position: absolute; overflow: hidden;
+    background:
+      radial-gradient(60% 50% at 70% 30%, rgba(255, 196, 120, .35), transparent 60%),
+      linear-gradient(180deg, #2b3a55 0%, #586a85 46%, #3c4a3a 47%, #26301f 100%);
+  }
+  .game::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 18%;
+    background:
+      linear-gradient(90deg, transparent 0 8%, #33405a 8% 14%, transparent 14% 30%, #2c384f 30% 33%, transparent 33% 62%, #303c55 62% 70%, transparent 70% 86%, #2a3650 86% 90%, transparent 90%);
+    clip-path: polygon(0 100%, 0 60%, 8% 20%, 14% 55%, 30% 10%, 33% 45%, 62% 0, 70% 50%, 86% 25%, 90% 60%, 100% 30%, 100% 100%);
+    opacity: .85;
+  }
+  .game::after {
+    /* viseur */
+    content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+    opacity: .8;
+  }
+  .hud i {
+    position: absolute; display: block; border: 1px dashed rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .25);
+    font: 600 14px/1 system-ui, sans-serif; color: rgba(255, 255, 255, .6); padding: 6px; letter-spacing: .1em; text-transform: uppercase;
+  }
+  .cam {
+    position: absolute; overflow: hidden;
+    background:
+      radial-gradient(18% 26% at 50% 42%, #c9a48a 0 96%, transparent 100%),
+      radial-gradient(38% 30% at 50% 100%, #3d4b66 0 96%, transparent 100%),
+      radial-gradient(90% 80% at 30% 20%, #6c7a8f, #2a303b);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Galerie des looks</h1>
+  <div class="grp"><span class="lbl">Look</span><div class="seg" id="look"></div></div>
+  <div class="grp"><span class="lbl">Format</span><div class="seg" id="fmt">
+    <button data-v="h" class="on">16:9</button><button data-v="v">9:16</button></div></div>
+  <div class="grp"><span class="lbl">Scène</span><div class="seg" id="scene"></div></div>
+  <div class="sep"></div>
+  <div class="grp"><span class="lbl">Alerte</span><div class="seg" id="alert">
+    <button data-v="sub">Abonné</button><button data-v="gift">Subs offerts</button><button data-v="raid">Raid</button><button data-v="bits">Bits</button></div></div>
+  <div class="grp"><span class="lbl">Compte à rebours</span><input type="number" id="cd" min="0" max="7200" value="300"><button class="btn" id="cd-go">Relancer</button></div>
+  <div class="grp"><span class="lbl">État</span><div class="seg" id="phase">
+    <button data-v="starting">Bientôt</button><button data-v="live" class="on">Live</button><button data-v="pause">Pause</button><button data-v="ending">Fin</button></div></div>
+  <label class="chk"><input type="checkbox" id="safe"> Zones sûres</label>
+  <label class="chk"><input type="checkbox" id="pal" checked> Palette du look</label>
+  <button class="btn back" id="close" hidden>Fermer</button>
+</header>
+<main id="main">
+  <div id="wrap"><div id="canvas"></div></div>
+  <div class="note" id="note"></div>
+</main>
+<script src="cam-shape.js"></script>
+<script src="preview-gallery.js"></script>
+</body>
+</html>

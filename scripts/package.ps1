@@ -1,0 +1,122 @@
+﻿# Construit LiveSetup en release et produit, dans dist\ :
+#   LiveSetup-v<version>-windows-x64.zip   application portable (dézipper, lancer LiveSetup.exe)
+#   LiveSetup-Setup.exe                    installateur Windows (avec -Installer)
+#   SHA256SUMS.txt                         empreintes des fichiers à publier
+#
+#   powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Installer  # tests + build + zip + installateur
+#   -SkipBuild : reprend les programmes déjà compilés   -SkipTests : ne relance pas les tests
+#   -TargetDir : autre dossier de compilation
+#   -Dist : autre dossier de sortie (ex. dist\maj quand la version en place est en cours d'utilisation)
+#   -TauriCli : tauri.js déjà présent sur le PC (sinon npx le télécharge depuis npm)
+param([switch]$SkipBuild, [switch]$SkipTests, [switch]$Installer, [string]$TargetDir = 'target', [string]$Dist = 'dist', [string]$TauriCli = '')
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+# Le modèle crates\livesetup-ui\installer\installer.nsi vient de cette version : les changer ensemble.
+$TauriCliVersion = '2.13.1'
+$exes = 'LiveSetup.exe', 'livesetup-daemon.exe', 'livesetup-relay.exe', 'livesetup-cli.exe'
+
+$version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+Write-Host "LiveSetup v$version" -ForegroundColor Cyan
+
+# Tauri (UI) exige la toolchain MSVC : on la cible explicitement si rustup en a une.
+$tc = @()
+if (Get-Command rustup -ErrorAction SilentlyContinue) {
+    if (rustup toolchain list | Where-Object { $_ -match '^stable-x86_64-pc-windows-msvc' }) { $tc = @('+stable-x86_64-pc-windows-msvc') }
+}
+
+if (-not $SkipBuild) {
+    if (-not $SkipTests) {
+        & cargo @tc test --workspace --locked --target-dir $TargetDir
+        if ($LASTEXITCODE -ne 0) { throw 'tests en échec' }
+    }
+    # Sans cela, les programmes publiés contiennent les chemins de ce PC, donc le nom du compte Windows.
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+    $before = $env:CARGO_ENCODED_RUSTFLAGS
+    $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$cargoHome=cargo$([char]0x1f)--remap-path-prefix=$root=livesetup"
+    try { & cargo @tc build --release --workspace --locked --target-dir $TargetDir } finally { $env:CARGO_ENCODED_RUSTFLAGS = $before }
+    if ($LASTEXITCODE -ne 0) { throw 'compilation en échec' }
+}
+
+$name = "LiveSetup-v$version-windows-x64"
+$distDir = Join-Path $root $Dist
+$out = Join-Path $distDir $name
+# Une version en cours d'utilisation serait supprimée à moitié : on s'arrête avant de toucher à quoi que ce soit.
+$used = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$out\", [StringComparison]::OrdinalIgnoreCase) }
+if ($used) { throw "$(($used | ForEach-Object Name) -join ', ') tourne depuis $out : ferme LiveSetup (et son icône près de l'horloge), ou choisis un autre dossier avec -Dist." }
+if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+New-Item -ItemType Directory -Force $out | Out-Null
+
+foreach ($exe in $exes) {
+    $src = Join-Path $root "$TargetDir\release\$exe"
+    if (-not (Test-Path $src)) { throw "$exe introuvable : lance d'abord la compilation" }
+    Copy-Item $src $out
+}
+Copy-Item README.md, LICENSE, CHANGELOG.md $out
+
+# Licences des bibliothèques liées dans les programmes : leurs auteurs demandent que le texte suive.
+$meta = (& cargo @tc metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc | Out-String | ConvertFrom-Json)
+if ($LASTEXITCODE -ne 0) { throw 'cargo metadata en échec' }
+$texts = [ordered]@{}
+$list = foreach ($p in ($meta.packages | Where-Object source | Sort-Object name, version)) {
+    "$($p.name) $($p.version) - $(if ($p.license) { $p.license } else { 'voir le paquet' }) - $($p.repository)"
+    Get-ChildItem (Split-Path $p.manifest_path) -File | Where-Object { $_.Name -match '^(LICEN[SC]E|COPYING|UNLICENSE|NOTICE)' } | ForEach-Object {
+        $t = [IO.File]::ReadAllText($_.FullName).Replace("`r`n", "`n").Trim()
+        if (-not $texts.Contains($t)) { $texts[$t] = [Collections.Generic.List[string]]::new() }
+        $texts[$t].Add("$($p.name) $($p.version)")
+    }
+}
+$three = [IO.File]::ReadAllText((Join-Path $root 'templates\overlays\_vendor\THREE-LICENSE.txt')).Trim()
+$sep = "`n`n" + ('=' * 78) + "`n"
+$body = "LiveSetup v$version : composants tiers`n`nThree.js r188 - MIT - https://threejs.org`n" + ($list -join "`n") + $sep + "Three.js`n`n$three"
+foreach ($t in $texts.Keys) { $body += $sep + ($texts[$t] -join ', ') + "`n`n$t" }
+[IO.File]::WriteAllText((Join-Path $out 'LICENCES-TIERCES.txt'), $body.Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding $true))
+
+@"
+LiveSetup v$version - par Lorzkr
+================================
+
+1. Lance LiveSetup.exe (aucune installation : garde tous les fichiers .exe dans le même dossier).
+2. Suis les 4 étapes : Destination, Look, Matériel, Lancement. Besoin d'aide : bouton Guide, en haut.
+3. OBS se relance tout seul, configuré.
+
+Prérequis : Windows 10/11 (WebView2, déjà présent sur Windows 11) et OBS Studio 30 ou plus.
+Annuler : bouton Historique (horloge) en haut à droite de LiveSetup.
+"@ | Out-File -Encoding utf8 (Join-Path $out 'LISEZ-MOI.txt')
+
+$zip = Join-Path $distDir "$name.zip"
+if (Test-Path $zip) { Remove-Item -LiteralPath $zip -Force }
+Compress-Archive -Path "$out\*" -DestinationPath $zip
+$assets = @($zip)
+
+if ($Installer) {
+    # LiveSetup.exe cherche ses trois autres programmes à côté de lui : ils sont installés avec lui.
+    $res = [ordered]@{}
+    foreach ($f in ($exes | Where-Object { $_ -ne 'LiveSetup.exe' }) + 'LICENSE' + 'LICENCES-TIERCES.txt') { $res[(Join-Path $out $f).Replace('\', '/')] = $f }
+    $extra = Join-Path ([IO.Path]::GetTempPath()) "livesetup-bundle-$PID.json"
+    [IO.File]::WriteAllText($extra, (@{ bundle = @{ resources = $res } } | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+    $made = Join-Path $root "$TargetDir\release\bundle\nsis"
+    if (Test-Path $made) { Remove-Item -LiteralPath $made -Recurse -Force }
+    $target = $env:CARGO_TARGET_DIR
+    $env:CARGO_TARGET_DIR = Join-Path $root $TargetDir
+    Push-Location crates\livesetup-ui
+    try {
+        if ($TauriCli) { & node $TauriCli bundle --bundles nsis --config $extra --ci }
+        else { & npx --yes "@tauri-apps/cli@$TauriCliVersion" bundle --bundles nsis --config $extra --ci }
+        if ($LASTEXITCODE -ne 0) { throw "création de l'installateur en échec" }
+    } finally {
+        Pop-Location
+        $env:CARGO_TARGET_DIR = $target
+        Remove-Item -LiteralPath $extra -Force
+    }
+    $setup = Join-Path $distDir 'LiveSetup-Setup.exe'
+    Copy-Item (Get-ChildItem $made -Filter '*-setup.exe' | Select-Object -First 1).FullName $setup -Force
+    $assets += $setup
+}
+
+$sums = foreach ($a in $assets) { "$((Get-FileHash $a -Algorithm SHA256).Hash.ToLower())  $(Split-Path $a -Leaf)" }
+# Fins de ligne LF : `sha256sum -c` refuse les autres.
+[IO.File]::WriteAllText((Join-Path $distDir 'SHA256SUMS.txt'), ($sums -join "`n") + "`n", (New-Object Text.ASCIIEncoding))
+Write-Host "OK : $($assets -join ', ')" -ForegroundColor Green
+$sums | ForEach-Object { Write-Host $_ }

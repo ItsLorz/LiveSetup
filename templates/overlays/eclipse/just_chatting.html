@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- LiveSetup — Éclipse · décor de la scène « Just Chatting ». Sous la capture d'écran et la caméra : une planète dont
+     l'aube passe sous l'écran partagé, pseudo et réseaux posés dans son ombre. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Just Chatting — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr jc ec" data-element="just_chatting" data-sky="talk">
+  <div class="fx" aria-hidden="true"><div class="fx-bg"></div><i class="fx-sun"></i><div class="ec-ride" data-moon><i class="fx-moon"></i></div></div>
+
+  <div class="jc-screen" aria-hidden="true"></div>
+  <section class="jc-sign">
+    <div class="jc-name brand" style="--i:1">{{pseudo}}</div>
+    <div class="socials" style="--i:2">{{{socials}}}</div>
+  </section>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

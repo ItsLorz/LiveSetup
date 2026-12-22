@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- LiveSetup — bandeau d'informations · thème {{theme}} : LIVE, pseudo, réseaux en rotation, heure. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bandeau — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body data-element="info_bar">
+  <div class="ib">
+    <div class="ib-live"><span class="dot"></span><span>LIVE</span></div>
+    <div class="ib-name">{{pseudo}}</div>
+    <div class="ib-sep" aria-hidden="true"></div>
+    <div class="ib-rot" data-rotate>{{{socials}}}</div>
+    <div class="ib-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ib-clock" data-clock>--:--</div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

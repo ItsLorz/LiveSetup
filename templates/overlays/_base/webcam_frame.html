@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- LiveSetup — cadre webcam · thème {{theme}}. Le centre est transparent, seuls le contour et
+     l'étiquette sont dessinés ; la caméra est découpée à la forme du cadre (camframe.rs). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cadre webcam — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body data-element="webcam_frame">
+  <div class="cam" aria-hidden="true">
+    <div class="cam-glow"></div>
+    <div class="cam-border"></div>
+    <div class="cam-corners"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div>
+    <div class="cam-tag"><span class="dot"></span><span class="cam-name">{{pseudo}}</span></div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

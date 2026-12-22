@@ -1,0 +1,30 @@
+[package]
+name = "livesetup-daemon"
+description = "LiveSetup daemon (zone de notification) : Auto-Context, client obs-websocket v5, santé du stream."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+livesetup-core = { path = "../livesetup-core" }
+livesetup-multistream = { path = "../livesetup-multistream" }
+serde.workspace = true
+serde_json.workspace = true
+tray-icon = "0.27"
+
+[dev-dependencies]
+tungstenite.workspace = true
+
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Accessibility",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+]

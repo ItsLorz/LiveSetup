@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="crates/livesetup-ui/icons/icon.png" alt="" width="112">
+
 # LiveSetup
 
 **Ton OBS prêt à streamer en 4 étapes. Overlays animés inclus, gratuit, sans compte.**

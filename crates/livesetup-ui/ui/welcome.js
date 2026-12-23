@@ -29,11 +29,23 @@ window.Welcome = (() => {
     return new Promise((done) => setTimeout(() => { el.hidden = true; el.innerHTML = ''; done(); }, 620));
   }
 
-  const LOGO = `<div class="hl-logo" aria-hidden="true"><i class="ring"></i><i class="ring r2"></i>
-    <svg viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="11" fill="url(#lg)"/><path d="M15 12.5v15l12-7.5z" fill="#0B0B12"/><circle class="rec" cx="31" cy="9" r="3.2" fill="#FF4D6D" stroke="#0B0B12" stroke-width="1.6"/></svg></div>`;
+  // Le logo se construit : la tuile, le « L », l'anneau qui s'enroule autour, puis le triangle. L'image
+  // finale (logo.webp) vient par-dessus : ce qui reste à l'écran est toujours le vrai logo, au pixel près.
+  const PARTS = ['fond', 'l', 'anneau', 'lecture', 'logo'].map((n) => { const i = new Image(); i.src = `logo/${n}.webp`; return i; });
+  // Images prêtes avant la première image de l'animation ; au pire 400 ms, elle ne bloque jamais le démarrage.
+  const ready = () => Promise.race([Promise.allSettled(PARTS.map((i) => i.decode())), new Promise((r) => setTimeout(r, 400))]);
+  // Milieu de l'anneau, de la pointe cyan à la pointe violette (repère de l'image : 1144 × 1144).
+  const ORBIT = 'M238 573C170 640 118 700 126 762S200 862 300 860 480 830 598 795 820 705 898 635 992 510 988 435 930 330 850 318 640 330 520 388';
+  const part = (n) => `<img class="lg-${n}" src="logo/${n}.webp" alt="" draggable="false">`;
+  const LOGO = `<div class="hl-logo" aria-hidden="true"><i class="halo"></i><i class="ring"></i><i class="ring r2"></i>
+    <div class="lg">${part('fond')}${part('l')}
+      <svg viewBox="0 0 1144 1144"><defs><radialGradient id="lg-spark"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#D9F6FF" stop-opacity=".9"/><stop offset="1" stop-color="#6BD8FF" stop-opacity="0"/></radialGradient>
+        <mask id="lg-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1144" height="1144"><path class="lg-trace" pathLength="1" d="${ORBIT}"/></mask></defs>
+        <image href="logo/anneau.webp" width="1144" height="1144" mask="url(#lg-mask)"/><circle class="lg-spark" r="105" fill="url(#lg-spark)" style="offset-path:path('${ORBIT}')"/></svg>
+      ${part('lecture')}${part('logo')}<i class="lg-shine"></i></div></div>`;
   const BARS = `<div class="hl-bars" aria-hidden="true">${'<i></i>'.repeat(21)}</div>`;
 
-  // Animation d'environ 3 s. Un clic ou une touche la passe.
+  // Animation d'environ 3,4 s. Un clic ou une touche la passe.
   async function play(top, who, ask) {
     const letters = [...who].map((c, i) => `<i style="--i:${i}">${esc(c)}</i>`).join('');
     const size = who.length > 22 ? 'xs' : who.length > 13 ? 'sm' : '';
@@ -50,7 +62,7 @@ window.Welcome = (() => {
         el.removeEventListener('pointerdown', end);
         done();
       };
-      const timer = setTimeout(end, 3000);
+      const timer = setTimeout(end, 3400);
       addEventListener('keydown', end, true);
       el.addEventListener('pointerdown', end);
     });
@@ -115,6 +127,7 @@ window.Welcome = (() => {
   async function start() {
     if (shown) return;
     shown = true;
+    await ready();
     const who = name();
     const mine = Space.custom(); // nom choisi dans « Mon espace » : il passe avant le pseudo
     if (who) await play('Ravi de te revoir', mine || who, 'Prêt à stream ?');

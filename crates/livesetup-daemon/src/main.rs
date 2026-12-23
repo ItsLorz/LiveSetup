@@ -59,7 +59,11 @@ fn logger(app: &AppPaths, console: bool) -> Box<dyn FnMut(&str)> {
     })
 }
 
-/// Icône 32×32 générée (pas de fichier à embarquer) : pastille colorée selon l'état.
+/// Logo de LiveSetup, 32×32, pixels RGBA bruts (aucun décodeur d'image à embarquer).
+const LOGO: &[u8; 32 * 32 * 4] = include_bytes!("../icons/logo-32.rgba");
+
+/// Icône près de l'horloge : le logo, avec une pastille colorée selon l'état en bas à droite.
+/// En pause, le logo passe en gris.
 fn icon_for(state: State) -> tray_icon::Icon {
     let (r, g, b) = match state {
         State::Disconnected => (120, 120, 135),
@@ -70,16 +74,22 @@ fn icon_for(state: State) -> tray_icon::Icon {
         State::Paused => (90, 90, 100),
     };
     let n = 32usize;
-    let mut px = vec![0u8; n * n * 4];
+    let mut px = LOGO.to_vec();
     for y in 0..n {
         for x in 0..n {
-            let (dx, dy) = (x as f32 - 15.5, y as f32 - 15.5);
+            let p = &mut px[(y * n + x) * 4..][..4];
+            if matches!(state, State::Paused) {
+                let gray = ((p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10) as u8;
+                p[..3].fill(gray);
+            }
+            let (dx, dy) = (x as f32 - 24.0, y as f32 - 24.0);
             let d = (dx * dx + dy * dy).sqrt();
-            let a = (15.0 - d).clamp(0.0, 1.0); // bord anti-crénelé
-            let ring = d > 10.0 && d < 13.0 && matches!(state, State::Paused);
-            let i = (y * n + x) * 4;
-            let (pr, pg, pb) = if ring { (230, 230, 230) } else { (r, g, b) };
-            px[i..i + 4].copy_from_slice(&[pr, pg, pb, (a * 255.0) as u8]);
+            // Contour transparent autour de la pastille : elle se détache du logo, barre claire ou sombre.
+            p[3] = (p[3] as f32 * (d - 8.5).clamp(0.0, 1.0)) as u8;
+            let a = (7.0 - d).clamp(0.0, 1.0); // bord anti-crénelé
+            if a > 0.0 {
+                p.copy_from_slice(&[r, g, b, (a * 255.0) as u8]);
+            }
         }
     }
     tray_icon::Icon::from_rgba(px, n as u32, n as u32).expect("icône valide")

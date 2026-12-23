@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.1 — 2026-12-23
+
+- **Nouveau logo** : dans l'appli, l'icône Windows, l'installateur et près de l'horloge, où une pastille indique toujours l'état d'OBS.
+- **Ouverture animée** : le logo se construit sous tes yeux (le « L », l'anneau de lumière, le triangle), puis LiveSetup te salue. Un clic ou une touche la passe. Elle respecte le réglage Windows « réduire les animations ».
+
 ## v1.1.0 — 2026-12-23
 
 ### Raccourcis du Mode Live

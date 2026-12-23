@@ -25,11 +25,12 @@ use livesetup_core::backup::{self, Manifest, SnapshotStore};
 use livesetup_core::config::UserConfig;
 use livesetup_core::detect::{self, Detection};
 use livesetup_core::inject::{self, ApplyOptions, ApplyReport, ObsGuard, Plan, PlanInput, Step};
+use livesetup_core::layout::Format;
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::overlay::{self, Branding, ThemeInfo};
 use livesetup_core::paths::{self, AppPaths, ObsPaths};
 use livesetup_core::preset::{self, Preset, PresetSummary};
-use livesetup_core::{autostart, external, process, secrets};
+use livesetup_core::{autostart, external, process, secrets, transition};
 use serde::Serialize;
 use serde_json::json;
 use std::borrow::Cow;
@@ -491,13 +492,44 @@ fn set_preview_branding(state: tauri::State<PreviewBranding>, branding: Branding
 /// Positions des éléments dans la scène principale puis dans Just Chatting : l'aperçu montre exactement ce qui sera écrit
 /// dans OBS (même calcul, `layout::adapt`).
 #[tauri::command]
-async fn preview_layout(preset_id: String, format: String, theme: String) -> R<Vec<livesetup_core::layout::PreviewLayout>> {
+async fn preview_layout(preset_id: String, format: String, theme: String, goal: bool) -> R<Vec<livesetup_core::layout::PreviewLayout>> {
     blocking(move || {
         let p = find_preset(&AppPaths::detect().map_err(e)?, &preset_id)?;
-        let theme = overlay::canonical_theme(&theme).unwrap_or("studio");
-        Ok(livesetup_core::layout::preview(&livesetup_core::layout::adapt(&p, livesetup_core::layout::Format::parse(&format), theme)))
+        let theme = overlay::canonical_theme(&theme).unwrap_or(overlay::THEMES[0].id);
+        let format = Format::parse(&format);
+        let mut p = livesetup_core::layout::adapt(&p, format, theme);
+        if goal && overlay::is_deluxe(theme) {
+            livesetup_core::layout::add_goal(&mut p, format, theme);
+        }
+        Ok(livesetup_core::layout::preview(&p))
     })
     .await
+}
+
+/// Transition à fabriquer avant l'injection (couleurs et format enregistrés), `None` si elle est déjà
+/// prête, désactivée, ou absente du look.
+#[tauri::command]
+async fn transition_wanted(preset_id: String, vertical: bool) -> R<Option<transition::Wanted>> {
+    blocking(move || {
+        let app = AppPaths::detect().map_err(e)?;
+        let cfg = UserConfig::load(&app.config_file()).map_err(e)?;
+        let fallback = find_preset(&app, &preset_id).ok().and_then(|p| p.overlay).map(|o| o.theme).unwrap_or_default();
+        let theme = overlay::pick_theme(&cfg.branding.theme, &fallback);
+        let format = if vertical { Format::Vertical } else { Format::Horizontal };
+        Ok(transition::wanted(&cfg.branding, theme, format).filter(|w| transition::cached(&app, w).is_none()))
+    })
+    .await
+}
+
+/// Reçoit le WebM fabriqué par l'interface (octets bruts ; clé dans l'en-tête `x-key`).
+#[tauri::command]
+fn transition_store(request: tauri::ipc::Request<'_>) -> R<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("transition : contenu inattendu".into()) };
+    let key = request.headers().get("x-key").and_then(|k| k.to_str().ok()).unwrap_or_default();
+    if key.len() != 20 || !key.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("transition : clé invalide".into());
+    }
+    transition::store(&AppPaths::detect().map_err(e)?, key, bytes).map_err(e)
 }
 
 fn overlay_response(app: &tauri::AppHandle, path: &str) -> Response<Cow<'static, [u8]>> {
@@ -506,8 +538,8 @@ fn overlay_response(app: &tauri::AppHandle, path: &str) -> Response<Cow<'static,
             .status(status)
             .header("Content-Type", ctype)
             .header("Cache-Control", "no-store")
-            // Les iframes d'aperçu sont isolées (sandbox, origine opaque) : les modules ES
-            // (Three.js) sont chargés en mode CORS et exigent cet en-tête.
+            // Les iframes d'aperçu sont isolées (sandbox, origine opaque) : les modules ES sont
+            // chargés en mode CORS et exigent cet en-tête.
             .header("Access-Control-Allow-Origin", "*")
             .body(Cow::Owned(body))
             .unwrap()
@@ -528,16 +560,14 @@ fn overlay_response(app: &tauri::AppHandle, path: &str) -> Response<Cow<'static,
     b.theme = theme.to_string();
     if palette {
         if let Some(t) = overlay::THEMES.iter().find(|t| t.id == theme) {
-            b.accent = t.palette[0].into();
-            b.accent2 = t.palette[1].into();
-            b.background = t.palette[2].into();
+            [b.accent, b.accent2, b.background] = t.palettes[0].colors.map(String::from);
+            [b.starting_title, b.starting_subtitle, b.brb_title, b.brb_subtitle, b.ending_title, b.ending_subtitle] = t.texts.map(String::from);
         }
     }
     if !b.validate().is_empty() {
         b = Branding { theme: theme.to_string(), ..Default::default() };
     }
-    let elements: Vec<String> = overlay::ELEMENTS.iter().map(|s| s.to_string()).collect();
-    match overlay::render_set(theme, &elements, &b, paths::assets_dir().as_deref()) {
+    match overlay::render_set(theme, &overlay::elements_of(overlay::canonical_theme(theme).unwrap_or(theme)), &b, paths::assets_dir().as_deref()) {
         Ok(files) => match files.into_iter().find(|(n, _)| n == file) {
             Some((n, content)) => {
                 let ctype = if n.ends_with(".css") {
@@ -560,6 +590,10 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(i) = args.iter().position(|a| a == "--obs-vertical") {
         std::process::exit(multistream::obs_vertical(args.get(i + 1).map(String::as_str).unwrap_or_default()));
+    }
+    // « Appuie sur une touche… » : voir `live::capture_key`.
+    if args.get(1).is_some_and(|a| a == live::CAPTURE_ARG) {
+        std::process::exit(livesetup_core::keywatch::capture_process());
     }
     // Appels de l'installateur Windows : aucune fenêtre, un code de sortie.
     if let Some(code) = space::installer_call(&args[1..]) {
@@ -601,6 +635,8 @@ fn main() {
             open_folder,
             set_preview_branding,
             preview_layout,
+            transition_wanted,
+            transition_store,
             widget_status,
             set_widget_url,
             easy::easy_state,
@@ -632,6 +668,9 @@ fn main() {
             live::live_pause,
             live::live_stream,
             live::live_set_hotkeys,
+            live::live_capture_key,
+            live::live_capture_cancel,
+            live::live_key_help,
             live::live_set_delay,
             live::live_restart_stream,
             live::easy_upload_test,

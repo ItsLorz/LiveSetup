@@ -90,7 +90,7 @@ fn bitrate(app: &AppPaths, preset_id: &str, fmt: Format, theme: &str, tested: Op
 
 fn facts(app: &AppPaths, det: &Detection, preset_id: &str) -> Facts {
     let cfg = UserConfig::load(&app.config_file()).unwrap_or_default();
-    let theme = overlay::canonical_theme(&cfg.branding.theme).unwrap_or("studio");
+    let theme = overlay::canonical_theme(&cfg.branding.theme).unwrap_or(overlay::THEMES[0].id);
     let o = det.obs_paths.clone().or_else(|| ObsPaths::detect(det.obs.as_ref().map(|i| i.install_dir.as_path())).ok());
     let found = plugins::detect(det.obs.as_ref().map(|i| i.install_dir.as_path()), o.as_ref());
     Facts {

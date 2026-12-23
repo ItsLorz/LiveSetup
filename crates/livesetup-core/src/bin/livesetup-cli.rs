@@ -274,7 +274,11 @@ fn run(a: &Args) -> Result<()> {
             let base = preset::find(id, assets.as_ref().map(|d| d.join("presets")).as_deref())?;
             // Même adaptation que l'injection : chat + alertes, et fond vertical en 9:16.
             let theme = base.overlay.as_ref().map(|o| overlay::pick_theme(&cfg.branding.theme, &o.theme)).unwrap_or("");
-            let p = livesetup_core::layout::adapt(&base, livesetup_core::layout::Format::parse(&cfg.format), theme);
+            let format = livesetup_core::layout::Format::parse(&cfg.format);
+            let mut p = livesetup_core::layout::adapt(&base, format, theme);
+            if cfg.branding.shows_goal(theme) {
+                livesetup_core::layout::add_goal(&mut p, format, theme);
+            }
             let o = p.overlay.as_ref().ok_or_else(|| Error::Other("ce preset n'a pas d'overlays".into()))?;
             let theme = overlay::pick_theme(&cfg.branding.theme, &o.theme);
             let files = overlay::render_set(theme, &o.elements, &cfg.branding, assets.as_deref())?;
@@ -364,7 +368,7 @@ fn run(a: &Args) -> Result<()> {
         }
         _ => {
             println!(
-                "livesetup-cli <commande>\n\n  detect [--json]                  détection matérielle / OBS (lecture seule)\n  presets                          liste des presets\n  plan <preset> [--json]           dry-run + pré-vol (n'écrit rien)\n  inject <preset> [--close-obs] [--no-launch]\n  report [--copier]                rapport de support à coller dans une issue (sans secret)\n  overlays <preset> [--out DIR]    génère les overlays (aperçu)\n  snapshot [libellé]               snapshot manuel\n  snapshots                        historique\n  rollback <id> [--close-obs]      restauration atomique\n  recover                          reprise après interruption\n\n  --format horizontal|vertical     (plan, inject, overlays) format imposé\n  --theme studio|eclipse|tryhard   (plan, inject, overlays) thème imposé\n  obs <Requête> [json|@f]          diagnostic obs-websocket, lecture seule\n  obs-shot <source> --out f.png    image d'une source rendue par OBS\n  obs-overlay <méthode> [args]     contrat des overlays (setState, setTheme, setCountdown, triggerAlert)\n  obs-scene <nom>                  change la scène du programme\n  dual-status [preset]             état du Dual-Preview 16:9 + 9:16\n  dual-prepare <preset>            prépare le 9:16 sans fermer OBS (snapshot avant)"
+                "livesetup-cli <commande>\n\n  detect [--json]                  détection matérielle / OBS (lecture seule)\n  presets                          liste des presets\n  plan <preset> [--json]           dry-run + pré-vol (n'écrit rien)\n  inject <preset> [--close-obs] [--no-launch]\n  report [--copier]                rapport de support à coller dans une issue (sans secret)\n  overlays <preset> [--out DIR]    génère les overlays (aperçu)\n  snapshot [libellé]               snapshot manuel\n  snapshots                        historique\n  rollback <id> [--close-obs]      restauration atomique\n  recover                          reprise après interruption\n\n  --format horizontal|vertical     (plan, inject, overlays) format imposé\n  --theme relax-deluxe|holo-topo|black-white   (plan, inject, overlays) thème imposé\n  obs <Requête> [json|@f]          diagnostic obs-websocket, lecture seule\n  obs-shot <source> --out f.png    image d'une source rendue par OBS\n  obs-overlay <méthode> [args]     contrat des overlays (setState, setTheme, setCountdown, triggerAlert, setGoal)\n  obs-scene <nom>                  change la scène du programme\n  dual-status [preset]             état du Dual-Preview 16:9 + 9:16\n  dual-prepare <preset>            prépare le 9:16 sans fermer OBS (snapshot avant)"
             );
         }
     }

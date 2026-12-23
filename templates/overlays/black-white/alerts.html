@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- LiveSetup — alertes · look {{theme}}. Coup de pinceau blanc, pseudo imprimé en noir (alert-brush.js). Fond transparent. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alertes — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="alb" data-element="alerts" data-twitch="{{twitch}}" data-goal-key="{{goal_key}}">
+  <div class="al" data-alert hidden>
+    <canvas class="al-canvas" aria-hidden="true"></canvas>
+    <div class="al-card">
+      <div class="al-icon" aria-hidden="true"></div>
+      <div class="al-kicker"></div>
+      <div class="al-name"></div>
+      <div class="al-detail"></div>
+      <div class="al-msg" hidden></div>
+    </div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="alerts.js"></script>
+  <script src="ink.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

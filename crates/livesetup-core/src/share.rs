@@ -101,6 +101,7 @@ fn all_text(b: &Branding) -> Vec<&str> {
         b.starting_subtitle.as_str(),
         b.brb_subtitle.as_str(),
         b.ending_subtitle.as_str(),
+        b.goal.label.as_str(),
     ];
     v.extend(b.socials.iter().map(|s| s.handle.as_str()));
     v
@@ -202,7 +203,7 @@ mod tests {
     fn sample() -> UserConfig {
         let mut c = UserConfig::default();
         c.branding.pseudo = "ItsLorz".into();
-        c.branding.theme = "eclipse".into();
+        c.branding.theme = "holo-topo".into();
         c.branding.accent = "#FF3366".into();
         c.branding.socials = vec![
             Social { network: "twitch".into(), handle: "https://twitch.tv/ItsLorz".into() },
@@ -219,7 +220,7 @@ mod tests {
     #[test]
     fn export_keeps_the_look_and_drops_everything_local_or_private() {
         let txt = export(&sample(), "lets-play").unwrap();
-        assert!(txt.contains("ItsLorz") && txt.contains("#FF3366") && txt.contains("\"eclipse\""));
+        assert!(txt.contains("ItsLorz") && txt.contains("#FF3366") && txt.contains("\"holo-topo\""));
         assert!(txt.contains("\"vod_safe\": true") && txt.contains("\"both\""));
         for leak in ["token", "secret-device", "C920", "DISPLAY", "audio_mapping", "calibrated", "devices"] {
             assert!(!txt.contains(leak), "« {leak} » ne doit pas sortir du PC");
@@ -253,12 +254,21 @@ mod tests {
         assert_eq!(got.cfg.format, "horizontal");
         assert!(got.cfg.vod_safe);
         assert_eq!(got.cfg.hotkeys.pause, "F9", "raccourcis transportés");
-        let old_file = txt.replace(",\n  \"hotkeys\": {\n    \"enabled\": true,\n    \"pause\": \"F9\",\n    \"mute\": \"F10\"\n  }", "");
+        assert_eq!(got.cfg.hotkeys, src.hotkeys);
+        let cut = txt.find(",\n  \"hotkeys\"").unwrap();
+        let old_file = format!("{}\n}}", &txt[..cut]);
         assert!(!old_file.contains("hotkeys"), "fichier partie 1 simulé");
         let mut custom = mine.clone();
         custom.hotkeys.mute = "Ctrl+M".into();
         assert_eq!(import(&old_file, &custom, false).unwrap().cfg.hotkeys.mute, "Ctrl+M", "fichier sans raccourcis : les miens restent");
-        assert!(import(&txt.replace("\"F10\"", "\"M\""), &mine, false).is_err(), "raccourci dangereux refusé");
+        assert_eq!(import(&txt.replace("\"F10\"", "\"Num4\""), &mine, false).unwrap().cfg.hotkeys.mute, "Num4", "touche seule acceptée");
+        assert_eq!(import(&txt.replace("\"F10\"", "\"G3\""), &mine, false).unwrap().cfg.hotkeys.mute, "G3", "touche macro transportée");
+        assert!(import(&txt.replace("\"F10\"", "\"F9\""), &mine, false).is_err(), "touche en double refusée");
+        assert!(import(&txt.replace("\"F10\"", "\"<b>\""), &mine, false).is_err(), "texte inconnu refusé");
+        // Fichier de la v1.0 : Pause et Micro seulement.
+        let v1 = format!("{},\n  \"hotkeys\": {{ \"enabled\": true, \"pause\": \"F2\", \"mute\": \"F10\" }}\n}}", &txt[..cut]);
+        let h = import(&v1, &mine, false).unwrap().cfg.hotkeys;
+        assert_eq!((h.starting.as_str(), h.game.as_str(), h.pause.as_str()), ("F1", "", "F2"));
         assert_eq!(got.cfg.audio_mapping["mic"].id, "mon-micro", "le matériel local est conservé");
         assert!(got.cfg.calibrated);
 

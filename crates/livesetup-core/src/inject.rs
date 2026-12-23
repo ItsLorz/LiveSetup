@@ -21,13 +21,13 @@ use crate::config::UserConfig;
 use crate::detect::{audio, video, Detection};
 use crate::error::{Error, IoCtx, Result};
 use crate::obs::{collection, ids, profile, websocket};
-use crate::{layout, overlay, secrets};
+use crate::{layout, overlay, secrets, transition};
 use crate::paths::{AppPaths, ObsPaths};
 use crate::preflight::{self, Report};
 use crate::preset::{self, AutoContext, Preset, Res, Rule};
 use crate::{process, util};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -47,6 +47,10 @@ pub struct AutoContextFile {
     /// écrits avant la v1.0 → repli sur une scène nommée « Pause ».
     #[serde(default)]
     pub pause_scene: Option<String>,
+    /// Scène de chaque raccourci (`starting`, `game`, `just_chatting`, `pause_scene`, `ending`).
+    /// Absent des fichiers écrits avant la v1.1 → repli sur les noms des scènes d'OBS.
+    #[serde(default)]
+    pub scenes: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -90,9 +94,9 @@ pub struct Plan {
     pub theme: String,
     #[serde(skip)]
     pub overlay_files: Vec<(String, String)>,
-    /// Masques de la caméra (PNG), écrits à côté des overlays.
+    /// Masques de la caméra (PNG) et transition (WebM), écrits à côté des overlays.
     #[serde(skip)]
-    pub cam_masks: Vec<(String, Vec<u8>)>,
+    pub media: Vec<(String, Vec<u8>)>,
     #[serde(skip)]
     pub profile_files: Vec<(String, String)>,
     /// Collection générée, **avant** reprise des scènes du dock vertical : la reprise est refaite
@@ -150,6 +154,9 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
     let format = layout::Format::parse(&inp.cfg.format);
     let theme = inp.preset.overlay.as_ref().map(|o| overlay::pick_theme(&inp.cfg.branding.theme, &o.theme)).unwrap_or("");
     let mut adapted = layout::adapt(inp.preset, format, theme);
+    if inp.cfg.branding.shows_goal(theme) {
+        layout::add_goal(&mut adapted, format, theme);
+    }
     // Piste VOD Twitch sans musique : seulement si Twitch fait partie des destinations.
     let vod = inp.cfg.vod_safe && format == layout::Format::Horizontal && inp.cfg.destination() != crate::destination::Destination::Tiktok;
     let music_added = vod && ensure_music_input(&mut adapted);
@@ -367,9 +374,22 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
     };
     let overlay_map = overlay::file_map(&overlay_dir, &overlay_files);
     let theme = p.overlay.as_ref().map(|o| overlay::pick_theme(&inp.cfg.branding.theme, &o.theme)).unwrap_or_default();
-    let cam_masks = collection::cam_masks(p, canvas, theme);
-    if !cam_masks.is_empty() {
+    let mut media = collection::cam_masks(p, canvas, theme);
+    if !media.is_empty() {
         r.ok("video.webcam.frame", "caméra recadrée et découpée à la forme exacte du cadre, quelle que soit sa résolution");
+    }
+    let stinger = overlay_dir.join(transition::FILE);
+    let wanted = transition::wanted(&inp.cfg.branding, theme, format).filter(|_| !overlay_files.is_empty());
+    let mut has_transition = false;
+    if let Some(w) = &wanted {
+        match transition::cached(inp.app, w) {
+            Some(bytes) => {
+                r.ok("transition", "transition animée du look entre toutes les scènes");
+                media.push((transition::FILE.into(), bytes));
+                has_transition = true;
+            }
+            None => r.info("transition", "transition animée fabriquée au moment de « Préparer et lancer » ; à défaut, OBS garde son fondu"),
+        }
     }
     let widget_urls = secrets::widget_urls(inp.app);
     match inp.cfg.branding.twitch_channel() {
@@ -470,6 +490,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
             vod_safe: vod,
             theme,
             mask_dir: &overlay_dir,
+            transition: has_transition.then_some(stinger.as_path()),
         },
     );
     let mut collection_base = String::new();
@@ -495,6 +516,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         fallback_scene: ac.fallback_scene.clone(),
         rules: ac.rules.clone(),
         pause_scene: p.scenes.iter().find(|s| s.role.as_deref() == Some("brb")).map(|s| s.name.clone()),
+        scenes: crate::live::scene_keys(&p.scenes),
     };
     let ac_json = serde_json::to_string_pretty(&ac_file)?;
 
@@ -527,7 +549,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         devices,
         files,
         overlay_files,
-        cam_masks,
+        media,
         profile_files,
         collection_base,
         preflight: r,
@@ -718,7 +740,7 @@ fn apply_steps(
     progress(Step::Writing);
     let result = (|| -> Result<()> {
         if !plan.overlay_files.is_empty() {
-            overlay::write_set_with(&plan.overlay_dir, &plan.overlay_files, &plan.cam_masks)?;
+            overlay::write_set_with(&plan.overlay_dir, &plan.overlay_files, &plan.media)?;
             written.push(plan.overlay_dir.clone());
         }
         util::write_dir_atomic_keep(&plan.profile_dir, &plan.profile_files)?;
@@ -738,7 +760,7 @@ fn apply_steps(
         owned.collection_files.insert(plan.collection_file.file_name().unwrap().to_string_lossy().into_owned());
         util::write_atomic(&app.owned_registry(), &serde_json::to_vec_pretty(&owned)?)?;
         // Vérification post-écriture : chaque overlay référencé existe (aucun lien cassé).
-        for n in plan.overlay_files.iter().map(|(n, _)| n).chain(plan.cam_masks.iter().map(|(n, _)| n)) {
+        for n in plan.overlay_files.iter().map(|(n, _)| n).chain(plan.media.iter().map(|(n, _)| n)) {
             let p = plan.overlay_dir.join(n);
             if !p.exists() {
                 return Err(Error::Integrity(format!("overlay manquant après écriture : {}", p.display())));

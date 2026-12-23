@@ -1,4 +1,4 @@
-# Checklist QA — overlays « studio » (3D Studio, Éclipse, FPS Tryhard)
+# Checklist QA — overlays (Relax Deluxe, HOLO VIP, Black and White)
 
 À dérouler pour chaque look, dans OBS 33 réel. Cocher seulement après l'avoir vu de ses yeux.
 Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → « Tester dans OBS »
@@ -17,8 +17,9 @@ Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → 
 - [ ] Cadre webcam : **aucun coin de la vidéo ne dépasse** du cadre (masque d'OBS), y compris en changeant la résolution de la caméra.
 - [ ] Alt+Tab pendant un jeu : l'écran reste diffusé, sans image noire.
 - [ ] Just Chatting : caméra et écran visibles ensemble, en 16:9 et 9:16.
-- [ ] 3D Studio : l'emblème 3D est visible. Si la source affiche des anneaux plats en CSS, l'accélération GPU des sources navigateur est coupée (réglage OBS → Avancé) : le noter.
-- [ ] Éclipse : couronne animée visible ; à zéro, la totalité tombe pile.
+- [ ] Relax Deluxe : la courbe respire, la barre d'objectif est au-dessus de la webcam (en 9:16 : dans le bas de la caméra), le chat ne couvre ni le titre ni le minuteur.
+- [ ] HOLO VIP : anneau de chrome en mouvement et lignes de relief traversées par la lumière ; dernier message du chat en blanc ; la caméra s'arrête au-dessus de la barre du cadre.
+- [ ] Black and White : le bord d'encre bouge lentement sans couture, les contours restent nets par-dessus l'encre, le chat tient dans son cadre en Just Chatting.
 - [ ] Canvas 1280×720 : textes nets, rien de coupé, proportions identiques au 1080p.
 - [ ] Windows à 125 % / 150 % : même rendu (les sources ont une taille fixe en px de canvas).
 
@@ -29,20 +30,19 @@ Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → 
 - [ ] Réseaux vides : aucune case vide ni filet orphelin (Fin et pied de page).
 - [ ] **9:16** (OBS Vertical / Aitum) : « Afficher les zones sûres » → aucun texte dans le haut (15 %),
       le bas (38 %) ni sous les boutons de droite.
-- [ ] FPS Tryhard, scène Jeu 16:9 : minimap, killfeed, score, viseur, vie et munitions **jamais couverts**
+- [ ] Black and White, scène Jeu 16:9 : minimap, killfeed, score, viseur, vie et munitions **jamais couverts**
       (bandeau = plaque compacte sous la webcam).
 
 ## 4. Comportements
 
 - [ ] Compte à rebours : décompte à la seconde, barre de progression, état « C'est parti » à zéro.
 - [ ] Pause : chrono qui monte depuis l'arrivée sur la scène, heure de début correcte.
-- [ ] Changement de scène dans OBS : transition d'entrée (Tryhard : glitch ≤ 160 ms, jamais en boucle).
-- [ ] Alerte test : entrée, maintien, sortie ; n'apparaît **pas** dans « DERNIER » (Tryhard).
+- [ ] Relax Deluxe et Black and White : chaque changement de scène joue la transition du look ; la scène change **pendant** que l'écran est couvert, sans éclair ni image de l'ancienne scène à la fin.
+- [ ] Alerte test : entrée, maintien, sortie. Black and White : le pseudo s'imprime derrière la brosse et part avec elle.
 - [ ] Délai : réglé hors live, il s'applique au lancement ; réglé en live, « Appliqué au prochain lancement » reste affiché jusqu'au redémarrage du flux.
 - [ ] Micro : couper/rétablir dans OBS (ou F10, ou Mode Live) → badge micro du cadre webcam à jour en ≤ 3 s.
       Nécessite le daemon à jour (relancer LiveSetup après mise à jour).
-- [ ] Live démarré : Tryhard affiche `UP` avec la durée exacte ; live arrêté → `SESSION`.
-- [ ] Couleurs modifiées dans LiveSetup : mises à jour à chaud dans OBS (3D Studio : anneaux et lumières incluses).
+- [ ] Couleurs modifiées dans LiveSetup : mises à jour à chaud dans OBS (la transition, elle, change au prochain « Préparer et lancer mon OBS »).
 - [ ] Windows → « Réduire les animations » : plus de mouvement de caméra, de glitch ni de parallaxe.
 
 ## 5. Performances
@@ -55,9 +55,3 @@ Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → 
 
 - [ ] Câble réseau débranché : tous les overlays s'affichent à l'identique (aucune ressource distante).
 - [ ] Deux rechargements de la même scène : image identique (grain, bokeh et poses à graine fixe).
-
-## 7. Blender (facultatif)
-
-- [ ] `blender --background --factory-startup --python blender/render_3d_assets.py -- --passes --webm`
-      → lignes `[LiveSetup] OK`, `studio-assets.js` régénéré, PNG RGBA + caches alpha, WebM avec alpha.
-- [ ] Recharger 3D Studio : l'emblème utilise les maillages Blender (anneau extérieur à 24 encoches).

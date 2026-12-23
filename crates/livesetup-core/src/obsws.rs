@@ -30,7 +30,7 @@ pub const NOT_READY: i64 = 207;
 /// Méthodes du contrat `window.LiveSetupOverlay` (v2) appelables depuis OBS : liste fermée,
 /// sous-ensemble de `CALLABLE` dans `templates/overlays/_base/overlay-api.js`. `setPaused` en est
 /// exclu volontairement : réservé aux aperçus de l'application, il figerait les overlays à l'antenne.
-pub const OVERLAY_METHODS: &[&str] = &["setState", "setTheme", "configure", "setCountdown", "triggerAlert", "setSafeZones"];
+pub const OVERLAY_METHODS: &[&str] = &["setState", "setTheme", "configure", "setCountdown", "triggerAlert", "setGoal", "setSafeZones"];
 
 #[derive(Debug)]
 pub enum WsError {

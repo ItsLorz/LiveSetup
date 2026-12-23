@@ -75,7 +75,7 @@ app = "Discord.exe"
 volume_db = -8.0
 
 [overlay]
-theme = "tryhard"
+theme = "black-white"
 elements = ["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "just_chatting"]
 
 # ── Sources (hors audio) ─────────────────────────────────────────────────────

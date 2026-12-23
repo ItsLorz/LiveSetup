@@ -16,11 +16,12 @@ pub fn spawn(app: AppPaths, tx: Sender<Event>) {
     let Some(api) = twitch::api() else { return };
     let _ = std::thread::Builder::new().name("follows".into()).stack_size(256 * 1024).spawn(move || {
         let (mut watch, mut validated, mut fails) = (Watch::default(), None::<Instant>, 0u32);
+        let mut told = None::<u64>;
         loop {
             let ready = twitch::load(&app, &api.client_id).is_some_and(|s| !s.expired) && !livesetup_core::process::obs_pids().is_empty();
             if !ready {
                 // Nouveau point de départ à la prochaine ouverture d'OBS.
-                (watch, validated) = (Watch::default(), None);
+                (watch, validated, told) = (Watch::default(), None, None);
                 std::thread::sleep(IDLE);
                 continue;
             }
@@ -32,6 +33,13 @@ pub fn spawn(app: AppPaths, tx: Sender<Event>) {
                     }
                     fails = 0;
                     twitch::mark_ok(&app);
+                    // Barre d'objectif : seulement quand le total change.
+                    if watch.total != told {
+                        told = watch.total;
+                        if told.is_some_and(|n| tx.send(Event::Followers(n)).is_err()) {
+                            return;
+                        }
+                    }
                     new.into_iter().try_for_each(|f| tx.send(Event::Follow(f.name)))
                 }
                 Ok(None) => tx.send(Event::Note("connexion Twitch absente ou périmée : alertes de follow en pause".into())),

@@ -1,13 +1,14 @@
 /* LiveSetup — Mode Live (mini Stream Deck) et test de connexion (Auto-Bitrate).
    - Mode Live : panneau latéral ; relevé `live_state` chaque seconde tant qu'il est ouvert
-     (scènes, micro, live, santé, délai). Les raccourcis F9 / F10 sont gérés par le daemon (zone de
-     notification) : ils marchent même quand cette fenêtre est fermée.
+     (scènes, micro, live, santé, délai). Les raccourcis (F1 à F5, F9, F10 par défaut) sont écoutés par
+     le daemon (zone de notification) : ils marchent même quand cette fenêtre est fermée. La touche
+     d'un raccourci est captée côté Rust (`live_capture_key`) : la page ne voit ni F13 à F24, ni les
+     touches macro.
    - Étape 4 : carte « Ta connexion » (test de 3-5 s, non bloquant) qui règle le débit d'OBS.
    Utilise les utilitaires d'app.js ($, $$, invoke, esc, toast, confirmBox, S, Easy, openDrawer…). */
 (function () {
   'use strict';
 
-  const HK_LABEL = { pause: 'Pause / Reprendre', mute: 'Couper / rétablir le micro' };
   const REASON = {
     obs_closed: ['OBS n\'est pas ouvert', 'Ouvre OBS : le Mode Live se connecte tout seul.'],
     ws_off: ['OBS n\'est pas encore pilotable', 'Lance une fois « Préparer et lancer mon OBS » (étape 4) : LiveSetup active le pilotage.'],
@@ -22,7 +23,9 @@
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0');
   };
 
-  let L = null, timer = null, inflight = false, scenesKey = '', delayKey = '', capturing = null, body = null;
+  let L = null, timer = null, inflight = false, scenesKey = '', delayKey = '', body = null;
+  // Capture en cours : { action, n } ; aide affichée sous la ligne ; doublon à confirmer.
+  let capturing = null, capN = 0, capHelp = '', dup = null;
 
   // ── Mode Live ────────────────────────────────────────────────────────────────
   function skeleton() {
@@ -101,10 +104,11 @@
     $('span', pz).textContent = !L.pause_scene ? 'Pas de scène Pause' : inPause ? 'Reprendre' : 'Pause';
 
     // Scènes (reconstruites seulement si la liste ou la scène active change)
-    const key = L.scenes.join('\u0001') + '\u0002' + L.current;
+    const keyOf = (s) => (L.hotkeys.enabled && L.hotkeys_view.find((r) => r.scene === s && r.key)?.key) || '';
+    const key = L.scenes.map((s) => s + '\u0003' + keyOf(s)).join('\u0001') + '\u0002' + L.current;
     if (key !== scenesKey) {
       scenesKey = key;
-      $('#lv-scenes', body).innerHTML = L.scenes.map((s) => `<button class="lv-scene${s === L.current ? ' on' : ''}" data-scene="${esc(s)}">${esc(s)}</button>`).join('')
+      $('#lv-scenes', body).innerHTML = L.scenes.map((s) => `<button class="lv-scene${s === L.current ? ' on' : ''}" data-scene="${esc(s)}"><span>${esc(s)}</span>${keyOf(s) ? `<kbd>${esc(keyOf(s))}</kbd>` : ''}</button>`).join('')
         || '<p class="mini">Aucune scène dans cette collection.</p>';
     }
     $('#lv-coll', body).textContent = L.managed ? '' : '· collection OBS personnelle';
@@ -151,43 +155,72 @@
 
   function paintKbd() {
     $$('kbd[data-hk]', body).forEach((k) => {
-      const v = L?.hotkeys?.enabled ? L.hotkeys[k.dataset.hk] : '';
+      const v = L?.hotkeys?.enabled ? L.hotkeys_view.find((r) => r.action === k.dataset.hk)?.key : '';
       k.textContent = v || '';
       k.hidden = !v;
     });
   }
 
-  function hkBadge(a) {
+  const HK_BADGE = {
+    ok: ['ok', 'Actif', 'Marche même en plein jeu'],
+    shared: ['ok', 'Actif', 'Un autre logiciel (Discord, NVIDIA…) utilise aussi cette touche : LiveSetup passe en premier'],
+    standby: ['info', 'Prêt', 'S\'active tout seul dès qu\'OBS est ouvert. En attendant, la touche garde son rôle habituel'],
+    absent: ['warn', 'Clavier débranché', 'Le clavier de cette touche n\'est pas branché'],
+    error: ['fail', 'Bloqué', 'Windows refuse l\'écoute du clavier : nouvel essai toutes les 30 s'],
+    busy: ['fail', 'Touche déjà prise', 'Une autre application utilise déjà cette touche'],
+  };
+  function hkBadge(r) {
+    if (!r.key) return '<span class="badge">Sans touche</span>';
     if (!L.hotkeys.enabled) return '<span class="badge info">Désactivé</span>';
     if (!L.daemon_running) return '<span class="badge warn">Inactif</span>';
-    const s = L.hotkeys_status[a];
-    if (s === 'ok') return '<span class="badge ok">Actif</span>';
-    if (s === 'busy') return '<span class="badge fail" title="Une autre application (Discord, NVIDIA, jeu…) utilise déjà cette touche">Touche déjà prise</span>';
-    return '<span class="badge warn" title="LiveSetup tourne en arrière-plan mais n\'a pas encore pris ces touches">À appliquer</span>';
+    const b = HK_BADGE[L.hotkeys_status[r.action]] || ['warn', 'À appliquer', 'LiveSetup tourne en arrière-plan mais n\'a pas encore pris cette touche'];
+    return `<span class="badge ${b[0]}" title="${esc(b[2])}">${b[1]}</span>`;
   }
-  // Daemon lancé avant ce réglage (ou ancienne version) : aucun état de raccourcis publié.
-  const pending = () => L.hotkeys.enabled && L.daemon_running && !Object.keys(L.hotkeys_status || {}).length;
+  // Daemon lancé avant ce réglage (ou ancienne version) : une touche choisie n'a pas d'état publié.
+  const pending = () => L.hotkeys.enabled && L.daemon_running && L.hotkeys_view.some((r) => r.key && !L.hotkeys_status[r.action]);
+
+  function hkRow(r) {
+    const cap = capturing === r.action, d = dup?.action === r.action ? dup : null, busy = capturing || dup;
+    // Le nom réel de la scène, quand il diffère (« Scène Jeu » → « Discussion »).
+    const real = r.scene && r.scene.toLowerCase() !== r.name.toLowerCase() && !(r.action === 'game' && r.scene === 'Jeu') && !(r.action === 'pause_scene' && r.scene === 'Pause');
+    const note = d
+      ? `<div class="hk-under warn" role="alert"><span><b>${esc(d.label)}</b> sert déjà à « ${esc(d.other)} ».</span><span class="row"><button class="btn small ghost" data-hk-keep>Annuler</button><button class="btn small primary" data-hk-move>L'utiliser ici</button></span></div>`
+      : cap && capHelp ? `<div class="hk-under info">${capHelp}</div>`
+        : !cap && r.warning && L.hotkeys.enabled ? `<div class="hk-under warn"><span>${esc(r.warning)}</span></div>` : '';
+    return `<div class="hk-row${cap ? ' cap' : ''}">
+        <span class="hk-name">${esc(r.name)}${real ? `<small>scène « ${esc(r.scene)} »</small>` : ''}</span>
+        ${cap ? `<button class="btn small hk-wait" data-hk-stop aria-live="assertive">Appuie sur une touche… <small>(Échap pour annuler)</small></button>`
+          : `<kbd class="hk-key${r.key ? '' : ' none'}">${esc(r.key || '—')}</kbd>${hkBadge(r)}
+        <button class="btn small ghost" data-hk-edit="${r.action}" ${busy ? 'disabled' : ''}>${r.key ? 'Changer' : 'Choisir'}</button>
+        <button class="hk-x" data-hk-clear="${r.action}" title="Effacer la touche" aria-label="Effacer la touche de « ${esc(r.name)} »" ${busy || !r.key ? 'disabled' : ''}>×</button>`}
+        ${note}</div>`;
+  }
 
   let hkKey = '';
   function paintHotkeys() {
     if (!L) return;
-    const k = JSON.stringify([L.hotkeys, L.hotkeys_status, L.daemon_running, capturing]);
+    const k = JSON.stringify([L.hotkeys, L.hotkeys_view, L.hotkeys_status, L.daemon_running, capturing, capHelp, dup]);
     if (k === hkKey) return;
     hkKey = k;
-    const rows = ['pause', 'mute'].map((a) => `<div class="hk-row">
-        <span class="hk-name">${HK_LABEL[a]}</span>
-        <kbd class="hk-key${capturing === a ? ' cap' : ''}">${capturing === a ? 'Appuie sur une touche… (Échap : annuler)' : esc(L.hotkeys[a])}</kbd>
-        ${hkBadge(a)}
-        <button class="btn small ghost" data-hk-edit="${a}" ${capturing ? 'disabled' : ''}>Changer</button></div>`).join('');
+    const keep = document.activeElement?.closest?.('#lv-hk') ? document.activeElement.id : '';
     const off = L.hotkeys.enabled && !L.daemon_running
       ? `<div class="hk-note warn"><span>Les raccourcis marchent quand LiveSetup tourne en arrière-plan (icône près de l'horloge).</span><button class="btn small primary" data-hk-daemon>Activer</button></div>`
       : pending()
         ? `<div class="hk-note warn"><span>Les raccourcis ne sont pas encore pris en compte par LiveSetup en arrière-plan.</span><button class="btn small primary" data-hk-apply>Appliquer</button></div>`
         : '';
+    const same = JSON.stringify({ ...L.hotkeys, enabled: true }) === JSON.stringify(L.hotkeys_default);
+    const group = (title, f) => `<h5>${title}</h5>${L.hotkeys_view.filter(f).map(hkRow).join('')}`;
+    const toggle = (r) => r.action === 'pause' || r.action === 'mute';
     $('#lv-hk', body).innerHTML = `
       <label class="switch"><input type="checkbox" id="hk-on" ${L.hotkeys.enabled ? 'checked' : ''}><i></i>
-        <span><b>Raccourcis globaux</b><small>Marchent même en plein jeu. Ces touches sont alors réservées à LiveSetup (le jeu ne les reçoit plus).</small></span></label>
-      ${rows}${off}`;
+        <span><b>Raccourcis globaux</b><small>Marchent même en plein jeu, dès qu'OBS est ouvert. OBS fermé, tes touches gardent leur rôle habituel.</small></span></label>
+      ${off}
+      ${group('Changer de scène', (r) => !toggle(r))}
+      ${group('Actions rapides', toggle)}
+      <label class="switch"><input type="checkbox" id="hk-consume" ${L.hotkeys.consume ? 'checked' : ''} ${L.hotkeys.enabled ? '' : 'disabled'}><i></i>
+        <span><b>Réserver ces touches à LiveSetup</b><small>${L.hotkeys.consume ? 'Le jeu ne les reçoit pas. Désactive si ton jeu en a aussi besoin.' : 'Le jeu reçoit aussi la touche : elle fait les deux actions.'}</small></span></label>
+      <div class="hk-foot"><button class="link" id="hk-reset" ${same || capturing ? 'disabled' : ''}>Réinitialiser par défaut</button></div>`;
+    if (keep) document.getElementById(keep)?.focus();
   }
 
   async function poll() {
@@ -205,45 +238,50 @@
     poll();
   }
 
-  async function saveHotkeys(h) {
+  async function saveHotkeys(h, msg) {
     try {
       const saved = await invoke('live_set_hotkeys', { hotkeys: h });
       S.cfg.hotkeys = saved; // garde la config de la page à jour (un « Enregistrer » plus tard ne l'écrase pas)
-      toast(saved.enabled ? `Raccourcis : Pause = ${saved.pause}, Micro = ${saved.mute}` : 'Raccourcis désactivés.', 'good');
+      toast(msg || (saved.enabled ? 'Raccourcis enregistrés.' : 'Raccourcis désactivés.'), 'good');
     } catch (err) { toast(String(err), 'bad'); }
     hkKey = '';
     poll();
   }
 
-  // Touche pressée → « Ctrl+Shift+M », « F9 »… (même format que le daemon).
-  function comboOf(e) {
-    const c = e.code;
-    let k = null;
-    if (/^F\d{1,2}$/.test(c)) k = c;
-    else if (/^Key[A-Z]$/.test(c)) k = c.slice(3);
-    else if (/^Digit\d$/.test(c)) k = c.slice(5);
-    else if (/^Numpad\d$/.test(c)) k = 'Num' + c.slice(6);
-    else if (['Pause', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ScrollLock'].includes(c)) k = c;
-    if (!k) return null;
-    const m = [];
-    if (e.ctrlKey) m.push('Ctrl');
-    if (e.altKey) m.push('Alt');
-    if (e.shiftKey) m.push('Shift');
-    if (e.metaKey) m.push('Win');
-    return [...m, k].join('+');
+  // Changement de touche. La capture vit côté Rust ; un numéro écarte la réponse d'une capture
+  // abandonnée entre-temps.
+  const nameOf = (a) => L?.hotkeys_view.find((r) => r.action === a)?.name || a;
+  const repaint = () => { hkKey = ''; if (body) paintHotkeys(); };
+  async function startCapture(a) {
+    const n = ++capN;
+    capturing = a; dup = null; capHelp = '';
+    repaint();
+    // Clavier Corsair : si rien n'arrive au bout de 3 s, c'est sans doute une touche G que le clavier
+    // n'envoie pas.
+    invoke('live_key_help').then((icue) => {
+      if (icue === null) return;
+      setTimeout(() => {
+        if (n !== capN || !capturing) return;
+        capHelp = `<span><b>Ta touche G ne réagit pas ?</b> ${icue ? 'iCUE la garde sans doute pour lui.' : 'Certains claviers Corsair ne l\'envoient au PC qu\'après un réglage dans iCUE.'} Assigne-la à F13–F18 dans iCUE et LiveSetup la reconnaîtra instantanément.</span>`;
+        repaint();
+      }, 3000);
+    }).catch(() => {});
+    let r;
+    try { r = await invoke('live_capture_key', { action: a }); } catch (err) { r = { status: 'error', why: String(err) }; }
+    if (n !== capN) return;
+    capturing = null; capHelp = '';
+    if (r.status === 'key' && r.conflict) dup = { action: a, text: r.text, label: r.label, from: r.conflict[0], other: r.conflict[1] };
+    repaint();
+    if (r.status === 'key' && !r.conflict && L) return saveHotkeys({ ...L.hotkeys, [a]: r.text }, `${nameOf(a)} : ${r.label}`);
+    if (r.status === 'timed_out') toast('Aucune touche reçue : clique sur « Changer » pour réessayer.');
+    if (r.status === 'error') toast(r.why, 'bad');
   }
-
-  function onKey(e) {
+  function stopCapture() {
     if (!capturing) return;
-    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return; // attend la touche principale
-    e.preventDefault();
-    e.stopPropagation();
-    const a = capturing;
-    capturing = null;
-    if (e.key === 'Escape') { hkKey = ''; paintHotkeys(); return; }
-    const combo = comboOf(e);
-    if (!combo) { toast('Touche non prise en charge : utilise F1-F24, ou Ctrl/Alt + lettre ou chiffre.', 'bad'); hkKey = ''; paintHotkeys(); return; }
-    saveHotkeys({ ...L.hotkeys, [a]: combo });
+    capN++;
+    capturing = null; capHelp = '';
+    invoke('live_capture_cancel').catch(() => {});
+    repaint();
   }
 
   function wire() {
@@ -251,6 +289,7 @@
     // des écouteurs empilés exécuteraient l'action deux fois (micro coupé puis rétabli).
     body.onclick = async (e) => {
       const t = e.target;
+      if (capturing) { stopCapture(); return; } // un clic pendant l'attente annule, sans rien déclencher
       const scene = t.closest('[data-scene]');
       if (scene) return act(() => invoke('live_scene', { name: scene.dataset.scene }));
       if (t.closest('#lv-mic')) return act(() => invoke('live_toggle_mute'), (m) => (m ? 'Micro coupé' : 'Micro activé'));
@@ -277,7 +316,19 @@
         return act(() => invoke('live_stream', { start: true }), 'C\'est parti : OBS démarre le live.');
       }
       const ed = t.closest('[data-hk-edit]');
-      if (ed) { capturing = ed.dataset.hkEdit; hkKey = ''; paintHotkeys(); return; }
+      if (ed) return startCapture(ed.dataset.hkEdit);
+      const x = t.closest('[data-hk-clear]');
+      if (x && L) return saveHotkeys({ ...L.hotkeys, [x.dataset.hkClear]: '' }, `${nameOf(x.dataset.hkClear)} : plus de touche.`);
+      if (t.closest('[data-hk-keep]')) { dup = null; return repaint(); }
+      if (t.closest('[data-hk-move]') && dup && L) {
+        const d = dup;
+        dup = null;
+        return saveHotkeys({ ...L.hotkeys, [d.from]: '', [d.action]: d.text }, `${nameOf(d.action)} : ${d.label}. « ${d.other} » n'a plus de touche.`);
+      }
+      if (t.closest('#hk-reset') && L) {
+        if (!(await confirmBox('Réinitialiser les raccourcis ?', 'Scènes : F1 à F5. Pause / Reprendre : F9. Micro : F10. Tes touches actuelles sont remplacées.', 'Réinitialiser'))) return;
+        return saveHotkeys({ ...L.hotkeys_default, enabled: L.hotkeys.enabled }, 'Raccourcis par défaut rétablis.');
+      }
       if (t.closest('[data-hk-apply]') && L) return saveHotkeys({ ...L.hotkeys });
       if (t.closest('[data-hk-daemon]')) {
         try { await invoke('daemon', { action: 'start' }); toast('LiveSetup tourne en arrière-plan : raccourcis actifs.', 'good'); } catch (err) { toast(String(err), 'bad'); }
@@ -287,28 +338,29 @@
     };
     body.onchange = (e) => {
       if (e.target.id === 'hk-on' && L) saveHotkeys({ ...L.hotkeys, enabled: e.target.checked });
+      if (e.target.id === 'hk-consume' && L) saveHotkeys({ ...L.hotkeys, consume: e.target.checked }, e.target.checked ? 'Touches réservées à LiveSetup.' : 'Le jeu reçoit aussi ces touches.');
     };
   }
 
   function openLive() {
     openDrawer('Mode Live', (b) => {
       body = b;
-      L = null; scenesKey = ''; delayKey = ''; hkKey = ''; capturing = null;
+      L = null; scenesKey = ''; delayKey = ''; hkKey = ''; capturing = null; capHelp = ''; dup = null;
       b.innerHTML = skeleton();
       paintOff('unreachable');
       $('#lv-off b', b).textContent = 'Connexion à OBS…';
       $('#lv-off small', b).textContent = '';
       wire();
-      document.addEventListener('keydown', onKey, true);
+      window.addEventListener('blur', stopCapture);
       poll();
       timer = setInterval(poll, 1000);
     });
     drawerClose = () => {
       clearInterval(timer);
       timer = null;
-      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', stopCapture);
+      stopCapture();
       body = null;
-      capturing = null;
     };
   }
 

@@ -172,8 +172,14 @@ pub fn obs_pids() -> Vec<u32> {
 
 pub const DAEMON_EXE: &str = "livesetup-daemon.exe";
 
+/// Daemons LiveSetup en cours. Banc de test (`LIVESETUP_HOME`) : seulement ceux de ce dossier, pour ne
+/// jamais voir ni arrêter celui du LiveSetup installé.
 pub fn daemon_pids() -> Vec<u32> {
-    find_pids(DAEMON_EXE)
+    if std::env::var_os("LIVESETUP_HOME").is_none() {
+        return find_pids(DAEMON_EXE);
+    }
+    let dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    dir.map(|d| others(DAEMON_EXE, Some(&d))).unwrap_or_default()
 }
 
 /// Autres processus `exe` que celui-ci. `only_in` : seulement ceux lancés depuis ce dossier (banc de

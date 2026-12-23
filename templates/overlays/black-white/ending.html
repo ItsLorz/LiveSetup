@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran de fin · look {{theme}}. Même décor, signature et réseaux. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fin du live — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr bwx scr-ending" data-element="ending">
+  <div class="bw" aria-hidden="true">
+    <div class="bw-spots"></div>
+    <div class="bw-mark"></div>
+    <div class="bw-lines"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bw-ink"></div>
+    <div class="bw-x"><i>×</i><i>×</i><i>×</i><i>×</i></div>
+    <div class="bw-code"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <main class="bw-main">
+    <h1 class="title">{{title}}</h1>
+    <p class="subtitle">{{subtitle}}</p>
+    <div class="cd by"><span class="cd-l">Stream par</span><span class="plate signature">{{pseudo}}</span></div>
+    {{{goal}}}
+  </main>
+  <div class="socials">{{{socials}}}</div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script src="ink.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

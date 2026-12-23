@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- LiveSetup — décor de la scène « Just Chatting » (sous l'écran et la caméra ; positions : layout.rs, RELAX_TALK_*) · thème {{theme}} · 100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Just Chatting — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr rdx jc" data-element="just_chatting">
+  <div class="rd" aria-hidden="true">
+    <div class="rd-dust"></div>
+    <div class="curve"></div>
+  </div>
+  <div class="rd-head jc-head"><div class="rd-bar" aria-hidden="true"><i></i><b></b><i></i><i></i></div>
+    <h1 class="title" data-keep>On discute / tranquille.</h1>
+  </div>
+  <div class="jc-screen" aria-hidden="true"></div>
+  <section class="jc-sign">
+    <div class="jc-name brand">{{pseudo}}</div>
+    <div class="socials">{{{socials}}}</div>
+  </section>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

@@ -21,15 +21,16 @@ use crate::{blocking, e, find_preset, R};
 use livesetup_core::autobitrate::{self, Advice};
 use livesetup_core::config::UserConfig;
 use livesetup_core::health::{self, Health};
-use livesetup_core::hotkeys::Hotkeys;
+use livesetup_core::hotkeys::{self, Action, Hotkeys};
 use livesetup_core::inject::load_auto_context;
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::paths::{AppPaths, ObsPaths};
-use livesetup_core::{delay, detect, process};
+use livesetup_core::{delay, detect, keywatch, process};
 use livesetup_multistream::target::Config as MsConfig;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -68,6 +69,26 @@ pub struct DelayView {
     locked: bool,
 }
 
+#[derive(Serialize)]
+pub struct KeyRow {
+    action: &'static str,
+    name: &'static str,
+    /// Touche affichée (« Num+ »), vide si l'action n'a pas de touche.
+    key: String,
+    /// Touche gênante : avertissement, jamais un refus.
+    warning: Option<String>,
+    /// Scène d'OBS visée, si elle est connue.
+    scene: Option<String>,
+}
+
+fn key_rows(h: &Hotkeys) -> Vec<KeyRow> {
+    let row = |a: Action| {
+        let b = hotkeys::parse(h.get(a)).ok();
+        KeyRow { action: a.key(), name: a.label(), key: b.map(|b| b.label()).unwrap_or_default(), warning: b.and_then(|b| hotkeys::warning(b, h.consume)), scene: None }
+    };
+    Action::ALL.into_iter().map(row).collect()
+}
+
 #[derive(Serialize, Default)]
 pub struct LiveState {
     connected: bool,
@@ -90,7 +111,10 @@ pub struct LiveState {
     /// Twitch + TikTok : la sortie verticale (Aitum) diffuse-t-elle ? Absent si sans objet ou inconnu.
     vertical: Option<bool>,
     hotkeys: Hotkeys,
-    /// action → `ok` | `busy` (touche prise par une autre application).
+    /// Une ligne par raccourci, prête à afficher.
+    hotkeys_view: Vec<KeyRow>,
+    hotkeys_default: Hotkeys,
+    /// action → état écrit par le daemon (voir `livesetup_core::keywatch::Signal::Status`).
     hotkeys_status: BTreeMap<String, String>,
     daemon_running: bool,
 }
@@ -163,6 +187,7 @@ pub async fn live_state() -> R<LiveState> {
         let ac = load_auto_context(&app).ok().flatten();
         let mut st = LiveState {
             hotkeys: cfg.hotkeys.clone(),
+            hotkeys_view: key_rows(&cfg.hotkeys),
             daemon_running: !process::daemon_pids().is_empty(),
             ..Default::default()
         };
@@ -179,6 +204,10 @@ pub async fn live_state() -> R<LiveState> {
             st.current = conn.c.current_program_scene()?;
             st.managed = ac.as_ref().map(|a| conn.c.current_collection().map(|c| c == a.collection)).transpose()?.unwrap_or(false);
             st.pause_scene = livesetup_core::live::resolve_pause(ac.as_ref().and_then(|a| a.pause_scene.as_deref()), &st.scenes);
+            let known = ac.as_ref().map(|a| a.scenes.clone()).unwrap_or_default();
+            for (row, a) in st.hotkeys_view.iter_mut().zip(Action::ALL) {
+                row.scene = if a == Action::PauseScene { st.pause_scene.clone() } else { livesetup_core::live::resolve_scene(a, &known, &st.scenes) };
+            }
             st.mic = conn.c.mic_input()?;
             if let Some(m) = &st.mic {
                 st.mic_muted = conn.c.input_muted(m)?;
@@ -231,7 +260,7 @@ pub async fn live_state() -> R<LiveState> {
         if let Err(err) = res {
             *g = None;
             let delay = Some(offline_delay(&app, &cfg, true));
-            st = LiveState { reason: Some("unreachable".into()), delay, hotkeys: st.hotkeys, hotkeys_status: st.hotkeys_status, daemon_running: st.daemon_running, ..Default::default() };
+            st = LiveState { reason: Some("unreachable".into()), delay, hotkeys: st.hotkeys, hotkeys_view: st.hotkeys_view, hotkeys_status: st.hotkeys_status, daemon_running: st.daemon_running, ..Default::default() };
             let _ = err; // détail technique inutile pour un débutant : « OBS ne répond pas ».
             return Ok(st);
         }
@@ -262,7 +291,7 @@ pub async fn live_toggle_mute() -> R<bool> {
             Some(m) => c.c.toggle_mute(&m),
             None => Err(WsError::Request { request_type: "GetSpecialInputs".into(), code: 0, comment: "aucun micro global dans OBS".into() }),
         })?;
-        // Overlays (statut micro du cadre webcam FPS Tryhard) : tout de suite, sans attendre le
+        // Overlays (statut micro du cadre webcam Black and White) : tout de suite, sans attendre le
         // relevé du daemon (3 s). Même id sur les deux chemins → une seule prise en compte.
         if let Ok(app) = app() {
             let mut conn = CONN.lock().ok();
@@ -424,6 +453,77 @@ pub async fn live_set_hotkeys(hotkeys: Hotkeys) -> R<Hotkeys> {
     .await
 }
 
+/// Touche captée pour une action.
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum KeyCapture {
+    Key {
+        /// Texte à enregistrer.
+        text: String,
+        label: String,
+        /// Action qui utilise déjà cette touche : (identifiant, nom).
+        conflict: Option<(&'static str, &'static str)>,
+    },
+    Cancelled,
+    TimedOut,
+}
+
+/// Argument qui fait de LiveSetup.exe le processus de capture, sans fenêtre.
+pub const CAPTURE_ARG: &str = "--capture-touche";
+
+/// Entrée du processus de capture en cours. La fermer annule la capture.
+static CAPTURE: Mutex<Option<ChildStdin>> = Mutex::new(None);
+
+/// Capture dans un autre processus : au premier plan, celui-ci ne recevrait pas les touches ordinaires
+/// (voir `livesetup_core::keywatch`).
+fn capture_key() -> R<keywatch::Captured> {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = Command::new(std::env::current_exe().map_err(e)?);
+    cmd.arg(CAPTURE_ARG).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let child = {
+        let mut slot = CAPTURE.lock().unwrap_or_else(|p| p.into_inner());
+        let mut child = cmd.spawn().map_err(e)?;
+        *slot = child.stdin.take(); // une capture précédente s'arrête
+        child
+    };
+    let out = child.wait_with_output().map_err(e)?;
+    keywatch::Captured::from_line(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| {
+        let why = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        if why.is_empty() { "écoute du clavier interrompue : réessaie".into() } else { why }
+    })
+}
+
+/// « Appuie sur une touche… » : clavier, souris et touches macro en même temps. La touche n'atteint ni
+/// la page, ni le jeu, ni le daemon. Rien n'est enregistré ici : la page confirme d'abord un doublon.
+#[tauri::command]
+pub async fn live_capture_key(action: String) -> R<KeyCapture> {
+    blocking(move || {
+        let a = Action::from_key(&action).ok_or("action inconnue")?;
+        Ok(match capture_key()? {
+            keywatch::Captured::Key(b) => {
+                let current = UserConfig::load(&app()?.config_file()).map_err(e)?.hotkeys;
+                KeyCapture::Key { text: b.text(), label: b.label(), conflict: current.conflict(a, b).map(|o| (o.key(), o.label())) }
+            }
+            keywatch::Captured::Cancelled => KeyCapture::Cancelled,
+            keywatch::Captured::TimedOut => KeyCapture::TimedOut,
+        })
+    })
+    .await
+}
+
+/// Arrête l'attente d'une touche (fenêtre quittée, panneau fermé, clic ailleurs).
+#[tauri::command]
+pub fn live_capture_cancel() {
+    CAPTURE.lock().unwrap_or_else(|p| p.into_inner()).take();
+}
+
+/// Clavier Corsair à touches G branché ? `None`, sinon « iCUE est-il lancé ? » : l'aide affichée si une
+/// touche G ne donne rien en dépend.
+#[tauri::command]
+pub async fn live_key_help() -> R<Option<bool>> {
+    blocking(|| Ok(keywatch::corsair_keyboard().then(|| !process::find_pids("iCUE.exe").is_empty()))).await
+}
+
 fn daemon_exe() -> Option<PathBuf> {
     std::env::current_exe().ok().map(|p| p.with_file_name(process::DAEMON_EXE)).filter(|p| p.exists())
 }
@@ -502,7 +602,7 @@ pub async fn easy_upload_test(preset_id: String) -> R<UploadTest> {
         let preset = find_preset(&app, preset_id.trim_end_matches("-vertical"))?;
         let mut cfg = UserConfig::load(&app.config_file()).map_err(e)?;
         let fmt = livesetup_core::layout::Format::parse(&cfg.format);
-        let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or("studio").to_string();
+        let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or(livesetup_core::overlay::THEMES[0].id).to_string();
         let adapted = livesetup_core::layout::adapt(&preset, fmt, &theme);
         let advice = autobitrate::recommend(upload, adapted.output.video_bitrate_kbps, adapted.output.audio_bitrate_kbps);
         cfg.bitrate_kbps = advice.supported_kbps;
@@ -525,7 +625,7 @@ pub async fn easy_upload_known(preset_id: String) -> R<Option<Advice>> {
         let Ok(preset) = find_preset(&app, preset_id.trim_end_matches("-vertical")) else { return Ok(None) };
         let cfg = UserConfig::load(&app.config_file()).unwrap_or_default();
         let fmt = livesetup_core::layout::Format::parse(&cfg.format);
-        let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or("studio").to_string();
+        let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or(livesetup_core::overlay::THEMES[0].id).to_string();
         let adapted = livesetup_core::layout::adapt(&preset, fmt, &theme);
         Ok(Some(autobitrate::recommend(upload, adapted.output.video_bitrate_kbps, adapted.output.audio_bitrate_kbps)))
     })

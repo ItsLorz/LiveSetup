@@ -64,12 +64,16 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 
 /// Remplace le **dossier** `dest` par un dossier contenant exactement `files` (nom → contenu).
 pub fn write_dir_atomic(dest: &Path, files: &[(String, String)]) -> Result<()> {
-    write_dir_atomic_with(dest, files, &[])
+    write_dir_atomic_with(dest, files, &[], &[])
 }
 
-/// Comme [`write_dir_atomic`], avec des fichiers binaires en plus (images de masque).
-pub fn write_dir_atomic_with(dest: &Path, files: &[(String, String)], binaries: &[(String, Vec<u8>)]) -> Result<()> {
+/// Comme [`write_dir_atomic`], avec des fichiers binaires en plus (images de masque) ; ceux de `keep`
+/// déjà présents dans `dest` sont recopiés tels quels.
+pub fn write_dir_atomic_with(dest: &Path, files: &[(String, String)], binaries: &[(String, Vec<u8>)], keep: &[&str]) -> Result<()> {
     replace_dir(dest, |staging| {
+        for name in keep.iter().filter(|n| dest.join(n).is_file()) {
+            copy_hashed(&dest.join(name), &staging.join(name))?;
+        }
         write_flat(staging, files)?;
         write_flat(staging, binaries)
     })

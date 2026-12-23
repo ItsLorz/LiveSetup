@@ -1,0 +1,275 @@
+/* LiveSetup — look « HOLO VIP » : éditorial, topographique, holographique.
+   Noir profond, blanc pur, gris techniques. La couleur n'existe que dans la lumière : reflet
+   iridescent sur le relief, chrome liquide, filets. Il part des deux couleurs choisies par
+   l'utilisateur et file vers le magenta et le pêche.
+   Signature : bloc blanc au coin coupé, texte noir ; titres contour puis plein.
+   Cotes en rem (1rem = 10 px d'un canvas 1080p, voir base.css) ; 16:9 et 9:16 dessinés à part. */
+:root {
+  --display: "Segoe UI Black", "Segoe UI", var(--font);
+  --ui: "Segoe UI Variable Text", "Segoe UI", var(--font);
+  --ink: #070709;
+  --w: #fff;
+  --g1: rgba(255, 255, 255, .72);
+  --g2: rgba(255, 255, 255, .5);
+  --hair: rgba(255, 255, 255, .22);
+  --glass: rgba(var(--bg-rgb), .82);
+  --mag: #ff4fc3;
+  --peach: #ffb27a;
+  --holo: var(--accent-2), var(--accent) 30%, var(--mag) 58%, var(--peach) 78%, var(--accent-2);
+}
+@media (orientation: portrait) {
+  /* mise en page verticale propre au look : pas de zoom 0,5625 de la base */
+  body.scr.ht { zoom: 1; }
+  body.scr.ht.bd .fx { zoom: 1; }
+}
+
+/* ══ Relief topographique ════════════════════════════════════════════════
+   Lignes fixes (canvas) + les mêmes lignes en masque, derrière lequel glisse la lumière. */
+.ht .fx-bg { background: rgb(var(--bg-rgb)); }
+.topo { position: absolute; inset: 0; overflow: hidden; }
+.topo-lines { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.topo-light { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-image: linear-gradient(transparent, transparent); mask-image: linear-gradient(transparent, transparent); }
+.topo-light i {
+  position: absolute; left: -10%; top: -30%; width: 75%; height: 160%;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent2-rgb), .85) 24%, var(--accent) 44%, var(--mag) 60%, var(--peach) 74%, transparent);
+  transform: rotate(14deg); will-change: transform; animation: ht-sweep 15s linear infinite;
+}
+@keyframes ht-sweep { from { transform: translateX(-125%) rotate(14deg); } to { transform: translateX(170%) rotate(14deg); } }
+
+/* ══ Pièce maîtresse ═════════════════════════════════════════════════════ */
+.holo { position: absolute; z-index: 1; left: 99rem; top: 5rem; width: 98rem; height: 98rem; pointer-events: none; animation: ht-holo 1.8s var(--ease-out) both; }
+.holo-gl, .form-svg, .holo video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.holo video { object-fit: cover; mix-blend-mode: screen; }
+.form-svg { display: none; animation: ht-turn 90s linear infinite; }
+.no-webgl .form-svg { display: block; }
+.no-webgl .holo-gl, .has-loop .form-svg, .has-loop .holo-gl { display: none; }
+.form-svg .f0 { fill: #05060c; } .form-svg .f1 { fill: var(--accent); } .form-svg .f2 { fill: var(--accent-2); }
+.form-svg .f3 { fill: var(--mag); } .form-svg .f4 { fill: var(--peach); } .form-svg .f5 { fill: #fff6ea; }
+.form-svg .rim { fill: none; stroke: #04050a; stroke-width: 34; opacity: .75; }
+.form-svg .line { fill: none; stroke: rgba(255, 255, 255, .75); stroke-width: 3; }
+.form-svg .flow { transform-origin: 50% 50%; animation: ht-flow 16s var(--ease-io) infinite alternate; }
+@keyframes ht-turn { to { transform: rotate(360deg); } }
+@keyframes ht-flow { from { transform: rotate(-12deg) scale(1.04); } to { transform: rotate(26deg) scale(1.16); } }
+@keyframes ht-holo { from { opacity: 0; transform: translateY(5rem) scale(.94); } to { opacity: 1; transform: none; } }
+
+/* ══ Micro-HUD : filets, croix, grilles de points ════════════════════════ */
+.arw { display: grid; place-items: center; flex: none; width: 1em; height: 1em; background: var(--w); color: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 74%, 74% 100%, 0 100%); }
+.arw svg { width: 66%; height: 66%; fill: currentColor; display: block; }
+.tagline { font: 600 1.7rem/1 var(--ui); letter-spacing: .09em; text-transform: uppercase; color: var(--g1); white-space: nowrap; }
+.tagline::before { content: "// "; color: var(--accent-2); }
+.hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.hud i, .dots { position: absolute; display: block; }
+.rail { background: var(--hair); }
+.rail::after { content: ""; position: absolute; background: var(--w); }
+.rail.v { left: 4.6rem; top: 7.2rem; bottom: 7.2rem; width: 1px; }
+.rail.v::after { left: -.1rem; width: .3rem; height: 7rem; top: 0; animation: ht-railv 14s var(--ease-io) infinite alternate; }
+.rail.h { left: 9.6rem; right: 9.6rem; bottom: 4.4rem; height: 1px; }
+.rail.h::after { top: -.1rem; height: .3rem; width: 11rem; left: 0; animation: ht-railh 18s var(--ease-io) infinite alternate; }
+@keyframes ht-railv { from { transform: translateY(0); } to { transform: translateY(86.6rem); } }
+@keyframes ht-railh { from { transform: translateX(0); } to { transform: translateX(161.8rem); } }
+.dots { width: 9.6rem; height: 4.8rem; background: radial-gradient(circle, rgba(255, 255, 255, .55) .16rem, transparent .19rem) 0 0 / 1.6rem 1.6rem; }
+.dots.d1 { left: 82rem; top: 8rem; }
+.dots.d2 { right: 9.6rem; bottom: 8.4rem; width: 6.4rem; height: 6.4rem; }
+.plus { width: 1.8rem; height: 1.8rem; background: linear-gradient(var(--w), var(--w)) 50% 50% / 100% .2rem no-repeat, linear-gradient(var(--w), var(--w)) 50% 50% / .2rem 100% no-repeat; opacity: .8; }
+.plus.p1 { left: 96rem; top: 100rem; } .plus.p2 { right: 9.6rem; top: 30rem; }
+.plus.p3 { left: 102rem; top: 8.6rem; } .plus.p4 { right: 9.6rem; top: 62rem; }
+
+/* ══ En-tête et réseaux ══════════════════════════════════════════════════ */
+.ht-top { position: absolute; z-index: 4; left: var(--m-x); right: var(--m-x); top: var(--m-y); display: flex; align-items: center; justify-content: space-between; color: var(--w); }
+.ht-id { display: flex; align-items: center; gap: 1.8rem; }
+.ht-id .arw { font-size: 6.4rem; }
+.ht-id .brand { font: 700 2.6rem/1 var(--ui); margin-bottom: .9rem; }
+.ht-clock { font: 600 2.2rem/1 var(--ui); color: var(--g1); }
+.ht-foot { position: absolute; z-index: 4; left: var(--m-x); right: 24rem; bottom: 8.4rem; }
+.ht .socials { justify-content: flex-start; gap: 1.2rem 3.4rem; }
+.ht .social { gap: .9rem; font: 600 2rem/1.2 var(--ui); color: var(--g1); }
+.ht .social svg { width: 2rem; height: 2rem; fill: var(--w); }
+
+/* ══ Titre et compte à rebours ═══════════════════════════════════════════ */
+.ht-copy { position: absolute; z-index: 3; left: var(--m-x); top: 18.4rem; bottom: 14rem; width: 98rem; display: flex; flex-direction: column; justify-content: center; }
+.ht .title {
+  --track: -.028; --lead: .9; --cap: 19;
+  max-height: 43rem; font-family: var(--display); font-weight: 900; font-size: 10rem; line-height: .9; letter-spacing: -.028em; text-transform: uppercase; color: var(--w);
+}
+.ln { display: block; overflow: hidden; white-space: nowrap; margin: -.08em 0 -.02em -.03em; padding: .08em .04em .02em .03em; }
+.ln > span { display: inline-block; animation: ht-line 1.1s var(--ease-out) calc(140ms + var(--k) * 110ms) both; }
+@keyframes ht-line { from { transform: translateY(105%); } to { transform: none; } }
+.out { color: transparent; -webkit-text-stroke: .022em var(--w); }
+.ht .subtitle { margin-top: 3rem; max-width: 72rem; font: 500 2.8rem/1.38 var(--ui); color: var(--g1); text-wrap: balance; }
+.ht-count { margin-top: 4.4rem; display: flex; align-items: center; gap: 3.2rem; }
+.ht-count:has([data-countdown][hidden]) { display: none; }
+.ht .timer, .ht-sign {
+  align-items: baseline; padding: 1.4rem 3.4rem 2.4rem 2.8rem; font: 900 15rem/1 var(--display); letter-spacing: -.035em; color: var(--ink); background: var(--w);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3.6rem), calc(100% - 3.6rem) 100%, 0 100%); font-variant-numeric: tabular-nums lining-nums;
+}
+.ht .timer .t-sep { margin: 0 .02em; transform: translateY(-.07em); }
+.ht .timer .t-done { font-size: .56em; line-height: 1.7857; white-space: nowrap; }
+.ht-sign { max-width: 100%; padding: 1.6rem 4.4rem 2.6rem 2.8rem; font-size: 9.6rem; }
+.ht-sign .signature { display: inline-block; line-height: 1.12; white-space: nowrap; }
+.ht-gauge { width: 26rem; }
+.is-done .ht-gauge { visibility: hidden; }
+.ht .progress { margin-top: 1.8rem; height: .5rem; background: var(--hair); }
+.ht .progress > i { background: linear-gradient(90deg, var(--holo)); }
+
+/* Pause : miroir */
+.scr-brb .holo { left: -3rem; top: 4rem; }
+.scr-brb .ht-copy { left: auto; right: var(--m-x); width: 88rem; }
+.scr-brb .dots.d1 { left: 100rem; } .scr-brb .plus.p1 { left: 90.6rem; } .scr-brb .plus.p3 { left: 86rem; }
+.scr-brb .plus.p2, .scr-brb .plus.p4 { right: auto; left: 9.6rem; }
+.scr-brb .ht-foot { left: 94.4rem; }
+/* Fin : l'anneau sort du cadre en bas à droite */
+.scr-ending .holo { left: 100rem; top: 22rem; width: 112rem; height: 112rem; }
+.scr-ending .plus.p4 { top: 14rem; } .scr-ending .dots.d2 { bottom: auto; top: 36rem; }
+
+.ht [style*="--i"] { animation: ht-in 1s var(--ease-out) calc(180ms + var(--i) * 100ms) both; }
+@keyframes ht-in { from { opacity: 0; transform: translateX(-2.4rem); } to { opacity: 1; transform: none; } }
+
+/* ══ 9:16 : entre l'en-tête TikTok (15 %) et les commentaires (38 %) ═════ */
+@media (orientation: portrait) {
+  .ht-top { top: 30.4rem; }
+  /* l'anneau vit sous le texte : décor pur, il peut passer derrière les commentaires */
+  .holo, .scr-ending .holo { left: 16rem; top: 107rem; width: 104rem; height: 104rem; }
+  .scr-brb .holo { left: -14rem; top: 107rem; width: 104rem; height: 104rem; }
+  .ht-copy, .scr-brb .ht-copy { left: var(--m-x); right: auto; top: 40rem; bottom: 82rem; width: 93rem; justify-content: center; }
+  .ht .title { --cap: 17; max-height: 40rem; }
+  .ht .subtitle { margin-top: 2.6rem; max-width: 76rem; font-size: 2.6rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ht-count { margin-top: 2.6rem; gap: 2.4rem; }
+  .ht .timer { font-size: 12.6rem; padding: 1rem 2.8rem 1.8rem 2.2rem; }
+  .ht-sign { font-size: 8rem; padding: 1.2rem 3.8rem 2rem 2.2rem; }
+  .ht-gauge { width: 22rem; }
+  .ht-foot, .scr-brb .ht-foot { left: var(--m-x); right: 17rem; top: 113rem; bottom: auto; }
+  .ht .socials { gap: 1rem 2.4rem; flex-wrap: nowrap; }
+  .ht .social { font-size: 1.9rem; }
+  .ht-foot .social:nth-child(n+4) { display: none; }
+  .rail.v { left: 3.4rem; top: 30.4rem; bottom: 74rem; } .rail.v::after { animation-name: ht-railv9; }
+  .rail.h { left: var(--m-x); right: var(--m-x); bottom: 72rem; } .rail.h::after { animation-name: ht-railh9; }
+  .dots.d1, .scr-brb .dots.d1 { left: auto; right: var(--m-x); top: 38.6rem; } .dots.d2, .scr-ending .dots.d2 { right: auto; left: var(--m-x); top: 126rem; bottom: auto; width: 9.6rem; }
+  .scr-brb .dots.d2 { left: auto; right: var(--m-x); }
+  .plus.p1, .scr-brb .plus.p1 { left: 7.2rem; top: 27rem; } .plus.p2, .scr-brb .plus.p2 { left: auto; right: 7.2rem; top: 27rem; }
+  .plus.p3, .scr-brb .plus.p3 { left: 7.2rem; top: 176rem; } .plus.p4, .scr-brb .plus.p4, .scr-ending .plus.p4 { left: auto; right: 7.2rem; top: 124rem; }
+  .scr-brb .plus.p3 { left: auto; right: 7.2rem; } .scr-brb .plus.p4 { right: auto; left: 7.2rem; }
+}
+@keyframes ht-railv9 { from { transform: translateY(0); } to { transform: translateY(80.6rem); } }
+@keyframes ht-railh9 { from { transform: translateX(0); } to { transform: translateX(82.6rem); } }
+
+/* ══ Just Chatting ═══════════════════════════════════════════════════════ */
+.jc-screen { background: #020203; box-shadow: 0 0 0 .2rem var(--w); }
+.jc-screen i, .bd-band i { position: absolute; display: block; height: .5rem; background: linear-gradient(90deg, var(--holo)) 0 0 / 200% 100%; }
+.jc-screen .k1 { left: -.2rem; top: -.7rem; width: 14rem; } .jc-screen .k2 { right: -.2rem; bottom: -.7rem; width: 26rem; }
+.jc-sign { bottom: 8.2rem; gap: 2.6rem; }
+.jc-head { display: flex; align-items: center; gap: 2.4rem; }
+.jc-head .arw { font-size: 11.4rem; }
+.jc-title { font: 900 12.6rem/1 var(--display); letter-spacing: -.035em; text-transform: uppercase; white-space: nowrap; color: var(--w); transform: translateY(-.04em); }
+.jc-line { display: flex; align-items: center; gap: 3rem; }
+.jc-sign .jc-name { flex: none; max-width: 50rem; overflow: hidden; text-overflow: ellipsis; padding: .7rem 2.4rem .9rem 1.4rem; font: 800 2.6rem/1.2 var(--ui); color: var(--ink); background: var(--w); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.4rem), calc(100% - 1.4rem) 100%, 0 100%); }
+.jc-sign .socials { flex-wrap: nowrap; overflow: hidden; }
+.dots.d3 { z-index: 2; right: 4rem; bottom: 6.8rem; opacity: .7; display: none; }
+@media (orientation: portrait) { .dots.d3 { display: none; } }
+
+/* ══ Cadre webcam ════════════════════════════════════════════════════════
+   --in, --foot et --c : mêmes cotes que camframe.rs (« holo-topo »). La caméra occupe exactement la
+   fenêtre : --in sur trois côtés, --foot de plus en bas pour la barre. Le filet la couvre de 1 px. */
+.ht-cam { --in: clamp(3px, 1vmin, 5px); --foot: clamp(32px, 14.5vmin, 66px); --c: clamp(16px, 9vmin, 46px); --o: calc(var(--in) - 2px); --n: calc(var(--in) + 1px); }
+.cam-line {
+  inset: 0; background: var(--w);
+  clip-path: polygon(evenodd,
+    var(--o) var(--o), calc(100% - var(--c) - var(--in)) var(--o), calc(100% - var(--o)) calc(var(--c) + var(--in)), calc(100% - var(--o)) calc(100% - var(--c) - var(--o)), calc(100% - var(--c) - var(--o)) calc(100% - var(--o)), var(--o) calc(100% - var(--o)), var(--o) var(--o),
+    var(--n) var(--n), calc(100% - var(--c) - var(--in) - .5px) var(--n), calc(100% - var(--n)) calc(var(--c) + var(--in) + .5px), calc(100% - var(--n)) calc(100% - var(--c) - var(--n)), calc(100% - var(--c) - var(--n)) calc(100% - var(--n)), var(--n) calc(100% - var(--n)), var(--n) var(--n));
+}
+.cam-bar {
+  left: var(--in); right: var(--in); bottom: var(--in); height: var(--foot); overflow: hidden; background: rgb(var(--bg-rgb));
+  display: flex; align-items: center; gap: .55em; padding-right: calc(var(--c) * .8); font: 700 calc(var(--foot) * .43)/1 var(--ui); color: var(--w);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%);
+}
+.cam-bar > :not(.topo) { position: relative; }
+.cam-bar .arw { font-size: var(--foot); clip-path: polygon(0 0, 100% 0, 100% 62%, 72% 100%, 0 100%); }
+.cam-bar .arw svg { width: 54%; height: 54%; }
+.cam-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.cam-live, .cam-mic { flex: none; display: inline-flex; align-items: center; gap: .45em; padding: .4em .6em; font-size: .72em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1; }
+.cam-live { color: var(--ink); background: var(--w); }
+.cam-live i { width: .6em; height: .6em; border-radius: 50%; background: #ff2e4d; animation: pulse 1.8s ease-in-out infinite; }
+.cam-mic { display: none; color: #fff; background: #d8203c; }
+.cam-mic svg { width: 1.1em; height: 1.1em; fill: currentColor; }
+.ht-cam[data-mic="off"] .cam-mic { display: inline-flex; }
+/* micro-accent : le filet entre l'image et la barre */
+.cam-holo { left: var(--n); right: var(--n); bottom: calc(var(--in) + var(--foot) - 1px); height: max(3px, .9vmin); overflow: hidden; }
+.cam-holo i { position: absolute; left: 0; top: 0; width: 200%; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent) 15%, var(--mag) 29%, var(--peach) 39%, var(--accent-2) 50%, var(--accent) 65%, var(--mag) 79%, var(--peach) 89%, var(--accent-2)); animation: ht-slide 9s linear infinite; }
+@keyframes ht-slide { to { transform: translateX(-50%); } }
+
+/* ══ Bandeau : compact, à gauche ; le reste de la source est transparent ═ */
+.ht-ib .ib { gap: 0; font: 600 38vh/1 var(--ui); color: var(--w); }
+.ib-state, .ib-main, .ib-clock { height: 100%; display: flex; align-items: center; }
+.ib-state { gap: .5em; padding: 0 1.3em 0 .9em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); background: var(--w); clip-path: polygon(0 0, 100% 0, 100% 40%, calc(100% - .75em) 100%, 0 100%); }
+.ib-state i { width: .55em; height: .55em; border-radius: 50%; background: #ff2e4d; }
+.ib-main { gap: 1.1em; margin-left: -.75em; padding: 0 1.6em 0 1.6em; z-index: -1; background: linear-gradient(90deg, var(--accent-2), var(--accent) 35%, var(--mag) 70%, transparent) 0 100% / 100% max(2px, 5vh) no-repeat, var(--glass); clip-path: polygon(0 0, 100% 0, 100% 40%, calc(100% - .75em) 100%, 0 100%); }
+.ib-name { font-weight: 800; }
+.ib-rot { flex: none; width: 13.5em; align-self: stretch; }
+.ib-rot .social { max-width: 100%; color: var(--g1); transition: opacity .7s var(--ease-out), transform .9s var(--ease-out); }
+.ib-rot .social svg { fill: var(--w); }
+.ib-clock { margin-left: auto; padding: 0 1em; color: var(--w); background: var(--glass); }
+
+/* ══ Chat : le dernier message passe en bloc blanc ═══════════════════════ */
+.chat { align-items: flex-start; gap: .3em; }
+.msg {
+  position: relative; max-width: 100%; padding: .38em .75em .44em .62em; font-family: var(--ui); font-weight: 500; color: #fff; background: var(--glass);
+  transition: background-color .3s linear, color .3s linear; animation: ht-msg .5s var(--ease-out) both;
+}
+.msg .name { font-weight: 800; }
+.msg .name::before { content: ""; display: inline-block; width: .46em; height: .46em; margin-right: .42em; background: currentColor; vertical-align: .1em; }
+.msg.first .meta::before { border-radius: 0; background: var(--w); color: var(--ink); letter-spacing: .04em; }
+.msg.hl { box-shadow: inset .16em 0 0 var(--accent-2); }
+.msg .badge { border-radius: 0; }
+.msg:last-child { padding: .5em .95em .56em .75em; font-weight: 600; color: var(--ink); background: var(--w); clip-path: polygon(0 0, 100% 0, 100% calc(100% - .6em), calc(100% - .6em) 100%, 0 100%); }
+.msg:last-child .name, .msg:last-child .text { -webkit-text-fill-color: var(--ink); }
+.msg:last-child .name::before { box-shadow: 0 0 0 .07em var(--ink); }
+.msg.first:last-child .meta::before { background: var(--ink); color: var(--w); }
+.chat-note { border-radius: 0; font-family: var(--ui); }
+@keyframes ht-msg { from { opacity: 0; transform: translateX(-1.6em); } to { opacity: 1; transform: none; } }
+
+/* ══ Alertes ═════════════════════════════════════════════════════════════
+   Carré ↗ → le bandeau blanc se déroule → le bloc noir du nom descend → reflet sur la bordure. */
+.al-card { --q: 5.5em; display: grid; grid-template: 1.9em auto / var(--q) minmax(11em, auto); gap: 0; padding: 0; max-width: 94%; align-items: stretch; }
+.al-arw { grid-row: 1 / 3; display: grid; background: var(--w); }
+.al-arw .arw { width: 100%; height: 100%; min-height: var(--q); clip-path: none; background: none; }
+.al-arw .arw svg { width: calc(var(--q) * .62); height: calc(var(--q) * .62); }
+.al-strip { margin-left: -1px; display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0 1.1em 0 .1em; color: var(--ink); background: var(--w); }
+.al-kicker { font: 800 .92em/1 var(--ui); letter-spacing: .05em; white-space: nowrap; }
+.al-kicker::before { content: "// "; opacity: .55; }
+.al-icon { width: 1.25em; height: 1.25em; color: var(--ink); }
+.al-icon svg { width: 100%; height: 100%; }
+.al-body { margin-left: -1px; padding: .42em 1.5em .58em .9em; color: var(--w); background: rgba(var(--bg-rgb), .94); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1em), calc(100% - 1em) 100%, 0 100%); }
+.al-name { font: 900 1.95em/1.16 var(--display); letter-spacing: -.02em; }
+.al-detail { margin-top: .1em; font: 600 .95em/1.25 var(--ui); color: rgba(255, 255, 255, .86); opacity: 1; }
+.al-msg { margin-top: .3em; font: 500 .76em/1.28 var(--ui); opacity: .78; }
+/* bordure : un reflet iridescent en fait le tour pendant l'entrée, puis reste discret */
+.al-edge {
+  --t: .14em; --k: 1.08em; position: absolute; inset: calc(var(--t) * -1); overflow: hidden; pointer-events: none;
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, 0 100%, 0 0,
+    var(--t) var(--t), calc(100% - var(--t)) var(--t), calc(100% - var(--t)) calc(100% - var(--k) - .05em), calc(100% - var(--k) - .05em) calc(100% - var(--t)), var(--t) calc(100% - var(--t)), var(--t) var(--t));
+}
+.al-edge i { position: absolute; left: 50%; top: 50%; width: 32em; height: 32em; margin: -16em; background: conic-gradient(var(--holo)); }
+.al.show .al-card { animation: none; }
+.al.show .al-arw { animation: ht-al-sq .42s var(--ease-out) both; }
+.al.show .al-arw svg { animation: ht-al-arrow .5s .16s var(--ease-out) both; }
+.al.show .al-strip { animation: ht-al-x .5s .3s var(--ease-out) both; }
+.al.show .al-strip > * { animation: ht-al-fade .3s .55s linear both; }
+.al.show .al-body { animation: ht-al-y .55s .48s var(--ease-out) both; }
+.al.show .al-name, .al.show .al-detail, .al.show .al-msg { animation: ht-al-text .5s .66s var(--ease-out) both; }
+.al.show .al-edge { animation: ht-al-flash 2.6s .55s var(--ease-out) both; }
+.al.show .al-edge i { animation: ht-al-spin 2.6s .55s var(--ease-out) both; }
+.al.hide .al-card { animation: ht-al-out .45s var(--ease-in) both; }
+@keyframes ht-al-sq { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes ht-al-arrow { from { opacity: 0; transform: translate(-45%, 45%); } to { opacity: 1; transform: none; } }
+@keyframes ht-al-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ht-al-y { from { transform: scaleY(0); transform-origin: 50% 0; } to { transform: none; transform-origin: 50% 0; } }
+@keyframes ht-al-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ht-al-text { from { opacity: 0; transform: translateX(-.8em); } to { opacity: 1; transform: none; } }
+@keyframes ht-al-flash { 0% { opacity: 0; } 12% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: .45; } }
+@keyframes ht-al-spin { from { transform: rotate(-150deg); } to { transform: rotate(210deg); } }
+@keyframes ht-al-out { to { opacity: 0; transform: translateX(-2em); } }
+
+/* ══ Fond vertical ═══════════════════════════════════════════════════════ */
+.ht .bd-band { box-shadow: 0 0 0 .2rem var(--w); }
+.bd-band .k1 { left: 0; top: -.8rem; width: 24rem; } .bd-band .k2 { right: 0; bottom: -.8rem; width: 38rem; }
+/* bandeau étroit = canvas vertical : l'heure quitte le bord droit, sous les boutons TikTok */
+@media (max-aspect-ratio: 25/1) { .ib-clock { margin-left: .5em; } }

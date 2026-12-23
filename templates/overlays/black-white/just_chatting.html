@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- LiveSetup — décor Just Chatting · look {{theme}}. Sous l'écran partagé, la caméra et le chat (positions : layout.rs, INK_TALK_*). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Just Chatting — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr bwx jc" data-element="just_chatting">
+  <div class="bw" aria-hidden="true">
+    <div class="bw-spots"></div>
+    <div class="bw-mark"></div>
+    <div class="bw-lines"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bw-ink"></div>
+    <div class="bw-x"><i>×</i><i>×</i><i>×</i><i>×</i></div>
+    <div class="bw-code"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="jc-screen" aria-hidden="true"><div class="hud" data-hud="wide"></div></div>
+  <div class="jc-chat" aria-hidden="true"><div class="hud" data-hud="tall"></div></div>
+  <section class="jc-sign">
+    <h1 class="title" data-keep>On discute</h1>
+    <div class="jc-row"><span class="plate jc-name brand">{{pseudo}}</span><div class="socials">{{{socials}}}</div></div>
+  </section>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="ink.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

@@ -66,14 +66,30 @@ impl UserConfig {
         match std::fs::read_to_string(path) {
             Ok(s) => {
                 let mut cfg: Self = toml::from_str(&s).map_err(|e| Error::Config(format!("{} : {e}", path.display())))?;
-                // Thèmes renommés (ex. neon → studio) : la config d'avant reste valide.
-                if let Some(id) = crate::overlay::canonical_theme(&cfg.branding.theme) {
-                    cfg.branding.theme = id.to_string();
-                }
+                cfg.upgrade();
                 Ok(cfg)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e).ctx(path),
+        }
+    }
+
+    /// Réglages d'une version précédente : look renommé (ex. studio → relax-deluxe) et titres anglais
+    /// proposés par le premier Relax Deluxe. Un titre écrit par l'utilisateur n'est jamais modifié.
+    fn upgrade(&mut self) {
+        let b = &mut self.branding;
+        if let Some(id) = crate::overlay::canonical_theme(&b.theme) {
+            b.theme = id.to_string();
+        }
+        let fr = crate::overlay::THEMES[0].texts;
+        for (title, en, fr) in [
+            (&mut b.starting_title, "Stream is / starting.", fr[0]),
+            (&mut b.brb_title, "Quick break. / Have a stretch.", fr[2]),
+            (&mut b.ending_title, "Thanks for watching. / We had fun!", fr[4]),
+        ] {
+            if title == en {
+                *title = fr.to_string();
+            }
         }
     }
 
@@ -97,9 +113,7 @@ impl UserConfig {
     fn salvage(text: &str) -> Self {
         let table = salvage_table(text, |t| t.clone().try_into::<Self>().is_ok());
         let mut cfg: Self = table.try_into().unwrap_or_default();
-        if let Some(id) = crate::overlay::canonical_theme(&cfg.branding.theme) {
-            cfg.branding.theme = id.to_string();
-        }
+        cfg.upgrade();
         if !cfg.branding.validate().is_empty() {
             let with_name = Branding { pseudo: cfg.branding.pseudo.clone(), ..Default::default() };
             cfg.branding = if with_name.validate().is_empty() { with_name } else { Branding::default() };
@@ -201,5 +215,16 @@ mod tests {
         assert_eq!(UserConfig::load(&p).unwrap(), c);
         std::fs::remove_file(p).unwrap();
         assert_eq!(UserConfig::load(&std::env::temp_dir().join("ls-absent-dir").join("none.toml")).unwrap(), UserConfig::default());
+    }
+
+    #[test]
+    fn old_english_titles_become_french() {
+        let dir = std::env::temp_dir().join(format!("ls-titres-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("config.toml");
+        std::fs::write(&f, "[branding]\ntheme = \"tryhard\"\nstarting_title = \"Stream is / starting.\"\nbrb_title = \"Je mange / une pomme\"\n").unwrap();
+        let b = UserConfig::load(&f).unwrap().branding;
+        assert_eq!((b.theme.as_str(), b.starting_title.as_str(), b.brb_title.as_str()), ("black-white", "Le live / commence bientôt.", "Je mange / une pomme"));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

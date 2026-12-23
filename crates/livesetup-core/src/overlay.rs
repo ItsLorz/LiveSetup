@@ -19,6 +19,16 @@ use std::path::{Path, PathBuf};
 /// Éléments d'overlay. `chat` / `alerts` sont ajoutés à toutes les scènes et `backdrop` aux
 /// scènes verticales par [`crate::layout::adapt`]. `just_chatting` : décor de la scène Just
 /// Chatting, sous la capture d'écran et la caméra.
+/// Barre d'objectif seule (scènes de jeu et Just Chatting) : ajoutée par [`crate::layout::add_goal`]
+/// pour les looks `deluxe`, jamais écrite dans un style.
+pub const GOAL: &str = "goal";
+
+/// Pages d'overlay d'un look : [`ELEMENTS`], plus la barre d'objectif s'il en a une.
+pub fn elements_of(theme: &str) -> Vec<String> {
+    let goal = is_deluxe(theme).then_some(GOAL);
+    ELEMENTS.iter().copied().chain(goal).map(String::from).collect()
+}
+
 pub const ELEMENTS: &[&str] = &["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "chat", "alerts", "backdrop", "just_chatting"];
 
 /// Seuls scripts autorisés à joindre Internet : le client IRC Twitch (lecture seule) et les
@@ -42,23 +52,22 @@ const BASE: &[(&str, &str)] = &[
     ("chat.js", include_str!("../../../templates/overlays/_base/chat.js")),
     ("alerts.js", include_str!("../../../templates/overlays/_base/alerts.js")),
     ("overlay-api.js", include_str!("../../../templates/overlays/_base/overlay-api.js")),
+    // Barre d'objectif des looks `deluxe` : la page n'est rendue que si elle est demandée.
+    ("goal.html", include_str!("../../../templates/overlays/_base/goal.html")),
+    ("goal.js", include_str!("../../../templates/overlays/_base/goal.js")),
     ("theme.js", include_str!("../../../templates/overlays/_base/theme.js")),
 ];
 
-/// Three.js r188 (MIT, templates/overlays/_vendor/THREE-LICENSE.txt), modules ES aplatis,
-/// copiés uniquement pour les thèmes WebGL. Résolution de `three` : import map des pages.
-const VENDOR_THREE: &[(&str, &str)] = &[
-    ("three.module.js", include_str!("../../../templates/overlays/_vendor/three.module.js")),
-    ("three.core.js", include_str!("../../../templates/overlays/_vendor/three.core.js")),
-    ("three-room-environment.js", include_str!("../../../templates/overlays/_vendor/three-room-environment.js")),
-    ("three-gltf-loader.js", include_str!("../../../templates/overlays/_vendor/three-gltf-loader.js")),
-    ("three-buffer-geometry-utils.js", include_str!("../../../templates/overlays/_vendor/three-buffer-geometry-utils.js")),
-    ("three-skeleton-utils.js", include_str!("../../../templates/overlays/_vendor/three-skeleton-utils.js")),
-];
+/// Couleurs prêtes à l'emploi d'un look.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Palette {
+    pub name: &'static str,
+    /// accent, accent2, fond
+    pub colors: [&'static str; 3],
+}
 
-/// Fichiers tiers (bibliothèques) : non templatés, exemptés du contrôle « aucune URL » des tests.
-pub fn is_vendor_file(name: &str) -> bool {
-    VENDOR_THREE.iter().any(|(n, _)| *n == name)
+const fn palette(name: &'static str, accent: &'static str, accent2: &'static str, bg: &'static str) -> Palette {
+    Palette { name, colors: [accent, accent2, bg] }
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -66,43 +75,79 @@ pub struct ThemeInfo {
     pub id: &'static str,
     pub name: &'static str,
     pub description: &'static str,
-    /// Couleurs suggérées (accent, accent2, fond) pour un rendu fidèle à l'aperçu.
-    pub palette: [&'static str; 3],
-    /// Rendu Three.js (bibliothèque copiée avec le look), avec repli CSS sans WebGL.
-    pub webgl: bool,
+    /// Couleurs suggérées ; la première est celle de l'aperçu. Au moins une.
+    pub palettes: &'static [Palette],
+    /// Textes suggérés : titre puis texte sous le titre des écrans Starting Soon, Pause et Fin.
+    pub texts: [&'static str; 6],
+    /// Barre d'objectif et titres coupés par « / » (réglages « Plus d'options »).
+    pub deluxe: bool,
+    /// Alertes en blocs avec effets au choix ([`ALERT_FX`]).
+    pub alert_fx: bool,
+    /// Transition du look : identifiant du dessin ([`crate::transition::KINDS`]).
+    pub transition: &'static str,
+    /// Nom affiché dans l'interface.
+    pub transition_name: &'static str,
     /// Placement anti-occlusion des scènes de jeu en 16:9 ([`crate::layout::HUD_ZONES`]).
     pub hud_safe: bool,
-    /// Toutes les sources Navigateur à 60 i/s (sinon 30 i/s pour ce qui reste affiché en jeu).
-    pub smooth: bool,
 }
+
+const TEXTS_FR: [&str; 6] = [
+    "Le live commence bientôt",
+    "Installe-toi, prends à boire : on démarre très vite",
+    "Petite pause, je reviens",
+    "Reste dans le coin, le live reprend dans un instant",
+    "Merci d'avoir regardé !",
+    "À très vite pour le prochain live",
+];
 
 pub const THEMES: &[ThemeInfo] = &[
     ThemeInfo {
-        id: "studio",
-        name: "3D Studio",
-        description: "Plateau de rendu 3D temps réel : emblème en métal sculpté sur grille éditoriale, éclairage studio, cadre webcam biseauté.",
-        palette: ["#4F7CFF", "#FF9F43", "#0A0C12"],
-        webgl: true,
+        id: "relax-deluxe",
+        name: "Relax Deluxe",
+        description: "Nuit bleutée et grande courbe lumineuse, titres en deux lignes, barre d'objectif, alertes en blocs façon CRT et transition de rubans néon entre les scènes. Créé par Lorzkr.",
+        palettes: &[
+            palette("Electric Cyan", "#1FC8FF", "#FFB545", "#080C14"),
+            palette("Sunset Amber", "#FFB020", "#FF6B4A", "#0E0B10"),
+            palette("Neon Berry", "#F0379B", "#8F7BFF", "#0F0915"),
+            palette("Mint Pulse", "#2BE8A0", "#B8F34A", "#07110F"),
+        ],
+        // « / » : coupure entre les deux lignes du titre.
+        texts: ["Le live / commence bientôt.", "", "Petite pause. / Je reviens vite.", "", "Merci d'avoir regardé. / C'était top !", ""],
+        deluxe: true,
+        alert_fx: true,
+        transition: "ribbon",
+        transition_name: "Neon Ribbon",
         hud_safe: false,
-        smooth: false,
     },
     ThemeInfo {
-        id: "eclipse",
-        name: "Éclipse",
-        description: "Une éclipse solaire en temps réel : la lune glisse vers le soleil pendant le compte à rebours et la totalité tombe pile à zéro. Couronne à ta couleur.",
-        palette: ["#FF9A4D", "#7FA8FF", "#05060B"],
-        webgl: false,
+        id: "holo-topo",
+        name: "HOLO VIP",
+        description: "Relief topographique balayé par une lumière iridescente, anneau de chrome liquide en 3D temps réel, grands titres contour et plein, blocs blancs biseautés et transition en vague de chrome entre les scènes. Créé par Lorzkr.",
+        palettes: &[palette("Holo", "#8B5CFF", "#22D3FF", "#070709")],
+        texts: TEXTS_FR,
+        deluxe: false,
+        alert_fx: false,
+        transition: "holo",
+        transition_name: "Holo Wave",
         hud_safe: false,
-        smooth: true,
     },
     ThemeInfo {
-        id: "tryhard",
-        name: "FPS Tryhard",
-        description: "Habillage e-sport : briefing, pause technique et récap, repères de calibrage, télémétrie réelle ; minimap, killfeed et munitions toujours visibles.",
-        palette: ["#FF3B5C", "#38F2C4", "#07090D"],
-        webgl: false,
+        id: "black-white",
+        name: "Black and White",
+        description: "Noir et blanc radical : encre arrachée au pinceau, titres larges à découpes, contours biseautés, alertes peintes et transition d'encre tranchée par une lame. En FPS, minimap, killfeed et munitions restent visibles. Créé par Lorzkr.",
+        palettes: &[
+            palette("Monochrome", "#FFFFFF", "#FFFFFF", "#050507"),
+            palette("Rouge vif", "#FF2E43", "#FFFFFF", "#050507"),
+            palette("Bleu glacé", "#4CC3FF", "#FFFFFF", "#050507"),
+            palette("Jaune acide", "#E4FF2E", "#FFFFFF", "#050507"),
+        ],
+        // « / » : petite ligne, puis les deux grandes lignes du titre.
+        texts: ["Le live / Commence / Bientôt", "", "Je reviens vite / Petite / Pause", "", "Merci à tous / Fin du / Live", ""],
+        deluxe: true,
+        alert_fx: false,
+        transition: "ink",
+        transition_name: "Ink Slash",
         hud_safe: true,
-        smooth: false,
     },
 ];
 
@@ -110,52 +155,74 @@ pub const THEMES: &[ThemeInfo] = &[
 /// remplace le point d'entrée vide de la base.
 fn embedded_theme_files(id: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match id {
-        "studio" => Some(&[
-            ("theme.css", include_str!("../../../templates/overlays/studio/theme.css")),
-            ("theme.js", include_str!("../../../templates/overlays/studio/theme.js")),
-            ("studio-scene.js", include_str!("../../../templates/overlays/studio/studio-scene.js")),
-            ("studio-assets.js", include_str!("../../../templates/overlays/studio/studio-assets.js")),
-            // Écrans éditoriaux (plateau 3D), cadre webcam avec plaque d'angle et statut micro.
-            ("starting_soon.html", include_str!("../../../templates/overlays/studio/starting_soon.html")),
-            ("brb.html", include_str!("../../../templates/overlays/studio/brb.html")),
-            ("ending.html", include_str!("../../../templates/overlays/studio/ending.html")),
-            ("webcam_frame.html", include_str!("../../../templates/overlays/studio/webcam_frame.html")),
+        "relax-deluxe" => Some(&[
+            ("theme.css", include_str!("../../../templates/overlays/relax-deluxe/theme.css")),
+            ("theme.js", include_str!("../../../templates/overlays/relax-deluxe/theme.js")),
+            // Alertes en blocs (Canvas 2D).
+            ("alert-fx.js", include_str!("../../../templates/overlays/relax-deluxe/alert-fx.js")),
+            ("starting_soon.html", include_str!("../../../templates/overlays/relax-deluxe/starting_soon.html")),
+            ("brb.html", include_str!("../../../templates/overlays/relax-deluxe/brb.html")),
+            ("ending.html", include_str!("../../../templates/overlays/relax-deluxe/ending.html")),
+            ("just_chatting.html", include_str!("../../../templates/overlays/relax-deluxe/just_chatting.html")),
+            ("webcam_frame.html", include_str!("../../../templates/overlays/relax-deluxe/webcam_frame.html")),
+            ("alerts.html", include_str!("../../../templates/overlays/relax-deluxe/alerts.html")),
+            ("backdrop.html", include_str!("../../../templates/overlays/relax-deluxe/backdrop.html")),
         ]),
-        "eclipse" => Some(&[
-            ("theme.css", include_str!("../../../templates/overlays/eclipse/theme.css")),
-            ("theme.js", include_str!("../../../templates/overlays/eclipse/theme.js")),
-            // Ciel WebGL 2 en un seul shader, sans bibliothèque.
-            ("eclipse-sky.js", include_str!("../../../templates/overlays/eclipse/eclipse-sky.js")),
-            ("starting_soon.html", include_str!("../../../templates/overlays/eclipse/starting_soon.html")),
-            ("brb.html", include_str!("../../../templates/overlays/eclipse/brb.html")),
-            ("ending.html", include_str!("../../../templates/overlays/eclipse/ending.html")),
-            ("just_chatting.html", include_str!("../../../templates/overlays/eclipse/just_chatting.html")),
-            ("webcam_frame.html", include_str!("../../../templates/overlays/eclipse/webcam_frame.html")),
-            ("info_bar.html", include_str!("../../../templates/overlays/eclipse/info_bar.html")),
-            ("backdrop.html", include_str!("../../../templates/overlays/eclipse/backdrop.html")),
+        "holo-topo" => Some(&[
+            ("theme.css", include_str!("../../../templates/overlays/holo-topo/theme.css")),
+            ("theme.js", include_str!("../../../templates/overlays/holo-topo/theme.js")),
+            // Relief en courbes de niveau (Canvas), anneau de chrome liquide (WebGL 2 sans bibliothèque).
+            ("holo-topo.js", include_str!("../../../templates/overlays/holo-topo/holo-topo.js")),
+            ("holo-form.js", include_str!("../../../templates/overlays/holo-topo/holo-form.js")),
+            ("starting_soon.html", include_str!("../../../templates/overlays/holo-topo/starting_soon.html")),
+            ("brb.html", include_str!("../../../templates/overlays/holo-topo/brb.html")),
+            ("ending.html", include_str!("../../../templates/overlays/holo-topo/ending.html")),
+            ("just_chatting.html", include_str!("../../../templates/overlays/holo-topo/just_chatting.html")),
+            ("webcam_frame.html", include_str!("../../../templates/overlays/holo-topo/webcam_frame.html")),
+            ("info_bar.html", include_str!("../../../templates/overlays/holo-topo/info_bar.html")),
+            ("alerts.html", include_str!("../../../templates/overlays/holo-topo/alerts.html")),
+            ("backdrop.html", include_str!("../../../templates/overlays/holo-topo/backdrop.html")),
         ]),
-        "tryhard" => Some(&[
-            ("theme.css", include_str!("../../../templates/overlays/tryhard/theme.css")),
-            ("theme.js", include_str!("../../../templates/overlays/tryhard/theme.js")),
-            ("info_bar.html", include_str!("../../../templates/overlays/tryhard/info_bar.html")),
-            // Match Briefing / Tech Pause / Post-Match, webcam compacte (statut micro), fond vertical.
-            ("starting_soon.html", include_str!("../../../templates/overlays/tryhard/starting_soon.html")),
-            ("brb.html", include_str!("../../../templates/overlays/tryhard/brb.html")),
-            ("ending.html", include_str!("../../../templates/overlays/tryhard/ending.html")),
-            ("webcam_frame.html", include_str!("../../../templates/overlays/tryhard/webcam_frame.html")),
-            ("backdrop.html", include_str!("../../../templates/overlays/tryhard/backdrop.html")),
+        "black-white" => Some(&[
+            ("theme.css", include_str!("../../../templates/overlays/black-white/theme.css")),
+            ("theme.js", include_str!("../../../templates/overlays/black-white/theme.js")),
+            // Police dessinée pour LiveSetup (scripts/make-wide-font.mjs), encre calculée, alertes peintes.
+            ("font.css", include_str!("../../../templates/overlays/black-white/font.css")),
+            ("ink.js", include_str!("../../../templates/overlays/black-white/ink.js")),
+            ("alert-brush.js", include_str!("../../../templates/overlays/black-white/alert-brush.js")),
+            ("starting_soon.html", include_str!("../../../templates/overlays/black-white/starting_soon.html")),
+            ("brb.html", include_str!("../../../templates/overlays/black-white/brb.html")),
+            ("ending.html", include_str!("../../../templates/overlays/black-white/ending.html")),
+            ("just_chatting.html", include_str!("../../../templates/overlays/black-white/just_chatting.html")),
+            ("webcam_frame.html", include_str!("../../../templates/overlays/black-white/webcam_frame.html")),
+            ("info_bar.html", include_str!("../../../templates/overlays/black-white/info_bar.html")),
+            ("alerts.html", include_str!("../../../templates/overlays/black-white/alerts.html")),
+            ("backdrop.html", include_str!("../../../templates/overlays/black-white/backdrop.html")),
         ]),
         _ => None,
     }
 }
 
 /// Anciens identifiants de thème → thème qui les remplace.
-const RENAMED: &[(&str, &str)] = &[("neon", "studio"), ("glass", "eclipse"), ("liquid", "eclipse"), ("arena", "tryhard")];
+const RENAMED: &[(&str, &str)] = &[
+    ("neon", "relax-deluxe"),
+    ("studio", "relax-deluxe"),
+    ("glass", "holo-topo"),
+    ("liquid", "holo-topo"),
+    ("eclipse", "holo-topo"),
+    ("arena", "black-white"),
+    ("tryhard", "black-white"),
+];
 
 /// Identifiant actuel d'un thème (alias des anciens noms compris), `None` si inconnu.
 pub fn canonical_theme(id: &str) -> Option<&'static str> {
     let id = RENAMED.iter().find(|(old, _)| *old == id).map(|(_, new)| *new).unwrap_or(id);
     THEMES.iter().find(|t| t.id == id).map(|t| t.id)
+}
+
+/// Le look a-t-il la barre d'objectif ?
+pub fn is_deluxe(id: &str) -> bool {
+    THEMES.iter().any(|t| t.id == id && t.deluxe)
 }
 
 pub fn is_theme(id: &str) -> bool {
@@ -179,6 +246,31 @@ pub struct Social {
     pub handle: String,
 }
 
+/// Effets des alertes en blocs (looks `alert_fx`) : halo, franges rouge/bleue, écran cathodique, tranches VHS,
+/// double fantôme. Combinables, dessinés par `alert-fx.js`.
+pub const ALERT_FX: &[&str] = &["bloom", "split", "crt", "vhs", "ghost"];
+
+pub const GOAL_KINDS: &[&str] = &["followers", "subs", "custom"];
+
+/// Barre d'objectif des looks `deluxe`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields, default)]
+pub struct Goal {
+    pub enabled: bool,
+    /// `followers` (total suivi une fois Twitch connecté), `subs` (abonnements comptés par les
+    /// alertes, en plus de `current`) ou `custom` (valeurs fixes).
+    pub kind: String,
+    pub label: String,
+    pub current: u32,
+    pub target: u32,
+}
+
+impl Default for Goal {
+    fn default() -> Self {
+        Goal { enabled: true, kind: "followers".into(), label: "Objectif followers".into(), current: 0, target: 100 }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields, default)]
 pub struct Branding {
@@ -196,31 +288,42 @@ pub struct Branding {
     pub starting_subtitle: String,
     pub brb_subtitle: String,
     pub ending_subtitle: String,
-    /// Thème des overlays (`studio`, `eclipse`, `tryhard` ; anciens noms : `neon`, `glass`,
-    /// `liquid`, `arena`).
+    /// Thème des overlays (`relax-deluxe`, `holo-topo`, `black-white` ; anciens noms : [`RENAMED`]).
     pub theme: String,
     /// Compte à rebours de l'écran « Starting Soon » en minutes (0 = masqué).
     pub countdown_minutes: u32,
+    /// Barre d'objectif (looks `deluxe`).
+    pub goal: Goal,
+    /// Effets des alertes, parmi [`ALERT_FX`] (looks `alert_fx`).
+    pub alert_fx: Vec<String>,
+    /// Transition animée entre les scènes ([`crate::transition`]).
+    pub transition: bool,
 }
 
 impl Default for Branding {
     fn default() -> Self {
+        let t = &THEMES[0];
+        let [accent, accent2, background] = t.palettes[0].colors.map(String::from);
+        let [starting_title, starting_subtitle, brb_title, brb_subtitle, ending_title, ending_subtitle] = t.texts.map(String::from);
         Branding {
             pseudo: "MonPseudo".into(),
-            accent: "#7C5CFF".into(),
-            accent2: "#00E5FF".into(),
-            background: "#0D0D14".into(),
+            accent,
+            accent2,
+            background,
             text: "#FFFFFF".into(),
             font: "Segoe UI".into(),
             socials: vec![],
-            starting_title: "Le live commence bientôt".into(),
-            brb_title: "Petite pause, je reviens".into(),
-            ending_title: "Merci d'avoir regardé !".into(),
-            starting_subtitle: "Installe-toi, prends à boire : on démarre très vite".into(),
-            brb_subtitle: "Reste dans le coin, le live reprend dans un instant".into(),
-            ending_subtitle: "À très vite pour le prochain live".into(),
-            theme: "studio".into(),
+            starting_title,
+            brb_title,
+            ending_title,
+            starting_subtitle,
+            brb_subtitle,
+            ending_subtitle,
+            theme: t.id.into(),
             countdown_minutes: 5,
+            goal: Goal::default(),
+            alert_fx: vec!["bloom".into(), "split".into()],
+            transition: true,
         }
     }
 }
@@ -274,11 +377,29 @@ impl Branding {
         if self.countdown_minutes > 120 {
             e.push("compte à rebours : 120 minutes maximum".into());
         }
+        let g = &self.goal;
+        if !GOAL_KINDS.contains(&g.kind.as_str()) {
+            e.push(format!("objectif « {} » inconnu", g.kind));
+        }
+        if g.label.chars().count() > 40 {
+            e.push("nom de l'objectif trop long (40 max)".into());
+        }
+        if !(1..=10_000_000).contains(&g.target) || g.current > 10_000_000 {
+            e.push("objectif : un nombre entre 1 et 10 000 000".into());
+        }
+        if let Some(f) = self.alert_fx.iter().find(|f| !ALERT_FX.contains(&f.as_str())) {
+            e.push(format!("effet d'alerte « {f} » inconnu"));
+        }
         e
     }
 }
 
 impl Branding {
+    /// La barre d'objectif est-elle affichée avec ce look ?
+    pub fn shows_goal(&self, theme: &str) -> bool {
+        self.goal.enabled && is_deluxe(theme)
+    }
+
     /// Chaîne Twitch lue par le chat et les alertes : réseau « twitch » des réseaux renseignés,
     /// normalisé (`https://twitch.tv/Moi` ou `@Moi` → `moi`). `None` si absent ou invalide.
     pub fn twitch_channel(&self) -> Option<String> {
@@ -304,15 +425,17 @@ pub fn escape_html(s: &str) -> String {
     o
 }
 
-/// Pictogrammes génériques dessinés pour LiveSetup (pas de logos de marques déposées).
+/// Logos des réseaux, en une couleur : celle du look. Ils ne servent qu'à désigner la page de
+/// l'utilisateur ; les marques appartiennent à leurs propriétaires.
 fn icon(network: &str) -> &'static str {
     match network {
-        // écran + lecture : plateformes de live / vidéo
-        "twitch" | "kick" | "youtube" => r#"<svg viewBox="0 0 24 24"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5v9a2.5 2.5 0 0 1-2.5 2.5H13l-4 4v-4H5.5A2.5 2.5 0 0 1 3 14.5zm7 1.8v5.4l4.6-2.7z"/></svg>"#,
-        // deux bulles : communauté
-        "discord" => r#"<svg viewBox="0 0 24 24"><path d="M4 4h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm15 4h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-2-2h6a3 3 0 0 0 3-3z"/></svg>"#,
-        // arobase : réseaux sociaux
-        "x" | "instagram" | "tiktok" => r#"<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 5.3 18.5l-1-1.7A8 8 0 1 1 20 12v1.3a1.7 1.7 0 0 1-3.4 0V7.5h-2v.9A5 5 0 1 0 15.3 16a3.7 3.7 0 0 0 6.7-2.7V12A10 10 0 0 0 12 2zm0 13a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>"#,
+        "twitch" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5.36 1.5H22v13l-5 5h-4l-3 3H7v-3H2V6.14zM6 3.5v12h3v3l3-3h5l3-3v-9zM11 6.5h2v5h-2zM16 6.5h2v5h-2z"/></svg>"#,
+        "youtube" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>"#,
+        "kick" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 1h7.4v4.9H12V3.4h2.5V1H22v7.4h-2.5v2.4H17v2.4h2.5v2.4H22V23h-7.5v-2.4H12v-2.5H9.4V23H2z"/></svg>"#,
+        "tiktok" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>"#,
+        "x" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932zM17.61 20.644h2.039L6.486 3.24H4.298z"/></svg>"#,
+        "instagram" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 1h10a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H7a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6zm0 2.2A3.8 3.8 0 0 0 3.2 7v10A3.8 3.8 0 0 0 7 20.8h10a3.8 3.8 0 0 0 3.8-3.8V7A3.8 3.8 0 0 0 17 3.2zM12 6.3a5.7 5.7 0 1 1 0 11.4 5.7 5.7 0 0 1 0-11.4zm0 2.2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM18 4.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"/></svg>"#,
+        "discord" => r#"<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>"#,
         // globe : site web
         _ => r#"<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm7.9 9h-3.5a15 15 0 0 0-1.6-6.4A8 8 0 0 1 19.9 11zM12 4.2c.9 1.3 2.1 3.7 2.4 6.8H9.6c.3-3.1 1.5-5.5 2.4-6.8zM9.2 4.6A15 15 0 0 0 7.6 11H4.1a8 8 0 0 1 5.1-6.4zM4.1 13h3.5a15 15 0 0 0 1.6 6.4A8 8 0 0 1 4.1 13zm7.9 6.8c-.9-1.3-2.1-3.7-2.4-6.8h4.8c-.3 3.1-1.5 5.5-2.4 6.8zm2.8-.4a15 15 0 0 0 1.6-6.4h3.5a8 8 0 0 1-5.1 6.4z"/></svg>"#,
     }
@@ -372,6 +495,32 @@ fn socials_html(b: &Branding) -> String {
         .collect()
 }
 
+/// Compteur d'abonnements propre à cet objectif (clé du stockage local d'OBS, complétée par le dossier
+/// de la page) : changer l'objectif repart de la nouvelle valeur saisie.
+fn goal_key(b: &Branding, theme: &str) -> String {
+    if b.shows_goal(theme) && b.goal.kind == "subs" {
+        format!("livesetup.subs.{}.{}:", b.goal.current, b.goal.target)
+    } else {
+        String::new()
+    }
+}
+
+/// Barre d'objectif (lue et mise à jour par `goal.js`), vide si elle est désactivée.
+fn goal_html(b: &Branding, theme: &str) -> String {
+    if !b.shows_goal(theme) {
+        return String::new();
+    }
+    let g = &b.goal;
+    let label = escape_html(if g.label.trim().is_empty() { "Objectif" } else { g.label.trim() });
+    format!(
+        r#"<div class="goal" data-goal="{}" data-kind="{}" data-title="{label}" data-now="{now}" data-max="{max}"><span class="goal-t">{label}</span><span class="goal-n"><span class="goal-now">{now}</span> / <b class="goal-max">{max}</b></span><div class="goal-b"><i></i></div></div>"#,
+        escape_html(&goal_key(b, theme)),
+        escape_html(&g.kind),
+        now = g.current,
+        max = g.target
+    )
+}
+
 /// Remplace `{{{var}}}` (brut) puis `{{var}}` (échappé). Erreur si une variable est inconnue :
 /// un template cassé ne doit jamais produire un overlay silencieusement faux.
 pub fn render(template: &str, vars: &BTreeMap<&str, String>, raw: &BTreeMap<&str, String>) -> Result<String> {
@@ -406,6 +555,7 @@ script-src 'self' 'unsafe-inline' file: http://absolute http://overlay.localhost
 style-src 'self' 'unsafe-inline' file: http://absolute http://overlay.localhost; \
 font-src 'self' data: file: http://absolute http://overlay.localhost; \
 img-src 'self' data: blob: file: http://absolute http://overlay.localhost https://static-cdn.jtvnw.net; \
+media-src 'self' file: http://absolute http://overlay.localhost; \
 connect-src 'self' data: blob: file: http://absolute http://overlay.localhost ws://127.0.0.1:4466 wss://irc-ws.chat.twitch.tv; \
 base-uri 'none'; form-action 'none'";
 
@@ -438,16 +588,6 @@ pub fn theme_files(theme: &str, assets: Option<&Path>) -> Result<Vec<(String, St
         Some(d) => files.extend(read_dir_files(&d)?),
         None => files.extend(embedded_theme_files(theme).unwrap_or_default().iter().map(|(n, s)| (n.to_string(), s.to_string()))),
     }
-    if THEMES.iter().any(|t| t.id == theme && t.webgl) {
-        let disk = root.as_ref().map(|r| r.join("_vendor")).filter(|d| d.is_dir());
-        for (n, s) in VENDOR_THREE {
-            let content = match disk.as_ref().map(|d| d.join(n)).filter(|p| p.is_file()) {
-                Some(p) => fs::read_to_string(&p).ctx(&p)?,
-                None => s.to_string(),
-            };
-            files.insert(n.to_string(), content);
-        }
-    }
     if !files.contains_key("theme.css") {
         return Err(Error::NotFound(format!("{theme}/theme.css")));
     }
@@ -473,7 +613,7 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
     let mut out = Vec::new();
     for (name, tpl) in &files {
         let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
-        let is_element = ELEMENTS.contains(&stem);
+        let is_element = ELEMENTS.contains(&stem) || name == "goal.html";
         if is_element && !elements.iter().any(|e| e == stem) {
             continue;
         }
@@ -488,6 +628,8 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
             "ending" => ("Fin du live", b.ending_title.as_str(), b.ending_subtitle.as_str()),
             _ => ("", "", ""),
         };
+        // « / » coupe un titre en deux lignes (looks `deluxe`) ; ailleurs, une simple espace.
+        let title = if is_deluxe(theme) { title.to_string() } else { title.replace(" / ", " ") };
         let vars: BTreeMap<&str, String> = [
             ("pseudo", b.pseudo.clone()),
             ("accent", b.accent.clone()),
@@ -499,15 +641,17 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
             ("accent2_rgb", rgb_triplet(&b.accent2)),
             ("bg_rgb", rgb_triplet(&b.background)),
             ("kicker", kicker.to_string()),
-            ("title", title.to_string()),
+            ("title", title),
             ("subtitle", subtitle.to_string()),
             ("countdown", b.countdown_minutes.to_string()),
             ("theme", theme_label(theme).to_string()),
             ("twitch", b.twitch_channel().unwrap_or_default()),
+            ("alert_fx", b.alert_fx.join(" ")),
+            ("goal_key", goal_key(b, theme)),
         ]
         .into_iter()
         .collect();
-        let raw: BTreeMap<&str, String> = [("socials", socials.clone())].into_iter().collect();
+        let raw: BTreeMap<&str, String> = [("socials", socials.clone()), ("goal", goal_html(b, theme))].into_iter().collect();
         let page = render(tpl, &vars, &raw).map_err(|e| Error::Other(format!("{theme}/{name} : {e}")))?;
         out.push((name.clone(), if name.ends_with(".html") { with_csp(page) } else { page }));
     }
@@ -519,6 +663,10 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
     Ok(out)
 }
 
+/// Boucles vidéo de l'utilisateur, posées dans le dossier des overlays : elles remplacent l'anneau
+/// 3D du look HOLO VIP (`holo-topo/theme.js`) et survivent à chaque nouvelle génération.
+pub const LOOP_FILES: &[&str] = &["holo-loop.webm", "holo-loop.mp4"];
+
 /// Écrit un jeu d'overlays rendu dans `dest` de façon atomique : dossier de staging voisin,
 /// puis échange (l'ancien dossier est supprimé seulement après le renommage réussi).
 /// Retourne élément → chemin absolu du HTML.
@@ -528,7 +676,7 @@ pub fn write_set(dest: &Path, files: &[(String, String)]) -> Result<BTreeMap<Str
 
 /// Comme [`write_set`], avec les images de masque de la caméra ([`crate::camframe`]).
 pub fn write_set_with(dest: &Path, files: &[(String, String)], masks: &[(String, Vec<u8>)]) -> Result<BTreeMap<String, PathBuf>> {
-    util::write_dir_atomic_with(dest, files, masks)?;
+    util::write_dir_atomic_with(dest, files, masks, LOOP_FILES)?;
     Ok(file_map(dest, files))
 }
 
@@ -555,14 +703,11 @@ mod tests {
         for t in THEMES {
             b.theme = t.id.into();
             let files = render_set(t.id, &all(), &b, None).unwrap();
-            // base.css + theme.css + 6 scripts communs + 9 éléments HTML (+ moteur 3D et Three.js,
-            // ou ciel de l'éclipse)
-            let expected = 17 + match t.id { "studio" => 2 + VENDOR_THREE.len(), "eclipse" => 1, _ => 0 };
+            // base.css + theme.css + 7 scripts communs + 9 éléments HTML (+ alertes de Relax Deluxe,
+            // relief et anneau de HOLO VIP, ou police, encre et alertes de Black and White)
+            let expected = 18 + match t.id { "relax-deluxe" => 1, "holo-topo" => 2, _ => 3 };
             assert_eq!(files.len(), expected, "{}", t.id);
             for (n, c) in &files {
-                if is_vendor_file(n) {
-                    continue; // bibliothèque tierce copiée telle quelle
-                }
                 assert!(!c.contains("{{"), "{}/{n} contient un placeholder", t.id);
                 if n.ends_with(".html") {
                     let csp = c.find(PAGE_CSP).unwrap_or_else(|| panic!("{}/{n} : politique de sécurité absente", t.id));
@@ -576,12 +721,12 @@ mod tests {
             let chat = &files.iter().find(|(n, _)| n == "chat.html").unwrap().1;
             assert!(chat.contains(r#"data-twitch="moi""#), "chaîne Twitch transmise au chat");
             let subs = &files.iter().find(|(n, _)| n == "brb.html").unwrap().1;
-            assert!(subs.contains("Reste dans le coin"));
+            assert!(subs.contains(if t.deluxe { "Petite pause. / Je reviens vite." } else { "Petite pause. Je reviens vite." }));
             let start = &files.iter().find(|(n, _)| n == "starting_soon.html").unwrap().1;
             assert!(start.contains("twitch.tv/moi") && start.contains("MonPseudo"));
             assert!(start.contains(r#"data-countdown="5""#));
             let css = &files.iter().find(|(n, _)| n == "base.css").unwrap().1;
-            assert!(css.contains("--accent-rgb: 124, 92, 255;"));
+            assert!(css.contains("--accent-rgb: 31, 200, 255;"));
             let js = &files.iter().find(|(n, _)| n == "livesetup.js").unwrap().1;
             assert!(js.contains("setInterval"), "JS copié sans templating");
         }
@@ -590,26 +735,30 @@ mod tests {
     #[test]
     fn unknown_theme_is_rejected_and_pick_falls_back() {
         assert!(render_set("inexistant", &all(), &Branding::default(), None).is_err());
-        assert_eq!(pick_theme("tryhard", "studio"), "tryhard");
-        assert_eq!(pick_theme("arena", "studio"), "tryhard");
-        assert_eq!(pick_theme("", "studio"), "studio");
+        assert_eq!(pick_theme("black-white", "relax-deluxe"), "black-white");
+        for old in ["arena", "tryhard"] {
+            assert_eq!(pick_theme(old, "relax-deluxe"), "black-white");
+        }
+        assert_eq!(pick_theme("", "relax-deluxe"), "relax-deluxe");
         // ancien nom → thème qui le remplace
-        assert_eq!(pick_theme("neon", "tryhard"), "studio");
-        assert_eq!(pick_theme("glass", "tryhard"), "eclipse");
-        assert_eq!(pick_theme("liquid", "tryhard"), "eclipse", "look retiré → son remplaçant");
+        assert_eq!(pick_theme("neon", "black-white"), "relax-deluxe");
+        assert_eq!(pick_theme("studio", "black-white"), "relax-deluxe", "3D Studio → Relax Deluxe");
+        for old in ["glass", "liquid", "eclipse"] {
+            assert_eq!(pick_theme(old, "black-white"), "holo-topo", "look retiré → son remplaçant");
+        }
         assert!(render_set("neon", &["brb".into()], &Branding::default(), None).is_ok());
-        // Un thème peut remplacer une page de base : Éclipse a son propre bandeau.
-        let set = render_set("eclipse", &["info_bar".into()], &Branding::default(), None).unwrap();
+        // Un thème peut remplacer une page de base : HOLO VIP a son propre bandeau.
+        let set = render_set("holo-topo", &["info_bar".into()], &Branding::default(), None).unwrap();
         let bar = &set.iter().find(|(n, _)| n == "info_bar.html").unwrap().1;
-        assert!(bar.contains("ib-moon") && bar.contains("overlay-api.js") && bar.contains("data-rotate"));
-        assert_eq!(pick_theme("nope", "eclipse"), "eclipse");
+        assert!(bar.contains("ib-main") && bar.contains("overlay-api.js") && bar.contains("data-rotate"));
+        assert_eq!(pick_theme("nope", "holo-topo"), "holo-topo");
     }
 
     #[test]
     fn user_input_is_escaped() {
         let mut b = Branding::default();
         b.pseudo = "<script>alert(1)</script>".into();
-        let files = render_set("studio", &["brb".into()], &b, None).unwrap();
+        let files = render_set("relax-deluxe", &["brb".into()], &b, None).unwrap();
         let brb = &files.iter().find(|(n, _)| n == "brb.html").unwrap().1;
         assert!(!brb.contains("<script>alert"));
         assert!(brb.contains("&lt;script&gt;"));
@@ -621,7 +770,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ls-old-{}", util::short_id()));
         assert!(!scripts_outdated(&d), "rien d'installé");
         let el: Vec<String> = ["chat", "alerts"].iter().map(|s| s.to_string()).collect();
-        write_set(&d, &render_set("tryhard", &el, &Branding::default(), None).unwrap()).unwrap();
+        write_set(&d, &render_set("black-white", &el, &Branding::default(), None).unwrap()).unwrap();
         assert!(!scripts_outdated(&d), "à jour");
         fs::write(d.join("chat.js"), "// v1.0.0").unwrap();
         assert!(scripts_outdated(&d));
@@ -632,7 +781,7 @@ mod tests {
     fn subtitles_are_editable_and_twitch_channel_normalized() {
         let mut b = Branding::default();
         b.brb_subtitle = "Je reviens après le café <3".into();
-        let files = render_set("eclipse", &["brb".into()], &b, None).unwrap();
+        let files = render_set("holo-topo", &["brb".into()], &b, None).unwrap();
         let brb = &files.iter().find(|(n, _)| n == "brb.html").unwrap().1;
         assert!(brb.contains("Je reviens après le café &lt;3"));
         b.brb_subtitle = "x".repeat(141);
@@ -666,19 +815,25 @@ mod tests {
     fn invalid_colors_are_rejected() {
         let mut b = Branding::default();
         b.accent = "red;} body{display:none".into();
-        assert!(render_set("studio", &all(), &b, None).is_err());
+        assert!(render_set("relax-deluxe", &all(), &b, None).is_err());
     }
 
     #[test]
     fn write_set_swaps_atomically() {
         let root = std::env::temp_dir().join(format!("ls-ov-{}", util::short_id()));
         let dest = root.join("fps");
-        let files = render_set("studio", &all(), &Branding::default(), None).unwrap();
+        let files = render_set("relax-deluxe", &all(), &Branding::default(), None).unwrap();
         let map = write_set(&dest, &files).unwrap();
         assert!(map["starting_soon"].exists());
         let map2 = write_set(&dest, &files[..2]).unwrap(); // regénération partielle
         assert_eq!(fs::read_dir(&dest).unwrap().count(), 2);
         assert_eq!(map2.len(), 1);
+        // La boucle vidéo posée par l'utilisateur reste ; tout autre fichier étranger est remplacé.
+        fs::write(dest.join("holo-loop.webm"), b"video").unwrap();
+        fs::write(dest.join("autre.txt"), b"x").unwrap();
+        write_set(&dest, &files[..2]).unwrap();
+        assert_eq!(fs::read(dest.join("holo-loop.webm")).unwrap(), b"video");
+        assert_eq!(fs::read_dir(&dest).unwrap().count(), 3);
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1, "pas de staging/old résiduel");
         fs::remove_dir_all(root).unwrap();
     }
@@ -690,11 +845,45 @@ mod tests {
         let h = socials_html(&b);
         assert!(h.contains(r#"data-network="x""#), "{h}");
         assert!(h.contains(r#"data-handle="a&quot;&lt;b""#), "{h}");
-        // Éclipse : écrans plein cadre propres au thème, mêmes crochets que la base.
-        let files = render_set("eclipse", &all(), &b, None).unwrap();
+        // HOLO VIP : écrans plein cadre propres au thème, mêmes crochets que la base.
+        let files = render_set("holo-topo", &all(), &b, None).unwrap();
         let get = |n: &str| files.iter().find(|(f, _)| f == n).map(|(_, c)| c.clone()).unwrap();
-        assert!(get("starting_soon.html").contains("data-sky=\"starting\"") && get("starting_soon.html").contains("data-countdown=\"5\""));
+        assert!(get("starting_soon.html").contains("data-holo") && get("starting_soon.html").contains("data-countdown=\"5\""));
         assert!(get("brb.html").contains("data-countup"));
         assert!(get("ending.html").contains("class=\"signature\""));
+    }
+
+    /// Barre d'objectif, effets d'alerte : présents avec un look `deluxe`, absents ailleurs.
+    #[test]
+    fn goal_and_alert_effects_follow_the_look() {
+        let mut b = Branding::default();
+        b.goal = Goal { enabled: true, kind: "subs".into(), label: "Objectif <subs>".into(), current: 12, target: 50 };
+        b.alert_fx = vec!["crt".into(), "vhs".into()];
+        let page = |b: &Branding, t: &str, n: &str| render_set(t, &elements_of(t), b, None).unwrap().into_iter().find(|(f, _)| f == n).map(|(_, c)| c);
+        for t in THEMES.iter().filter(|t| t.deluxe) {
+            for n in ["goal.html", "starting_soon.html", "brb.html", "ending.html"] {
+                let p = page(&b, t.id, n).unwrap();
+                assert!(p.contains(r#"data-now="12" data-max="50""#) && p.contains("Objectif &lt;subs&gt;"), "{} {n}", t.id);
+            }
+            assert!(page(&b, t.id, "alerts.html").unwrap().contains(r#"data-goal-key="livesetup.subs.12.50:""#));
+        }
+        let al = page(&b, "relax-deluxe", "alerts.html").unwrap();
+        assert!(al.contains(r#"data-fx="crt vhs""#) && al.contains(r#"data-goal-key="livesetup.subs.12.50:""#));
+        assert!(page(&b, "holo-topo", "goal.html").is_none() && !page(&b, "holo-topo", "brb.html").unwrap().contains("data-goal"));
+        b.goal.enabled = false;
+        assert!(!page(&b, "relax-deluxe", "brb.html").unwrap().contains("data-goal="));
+        assert!(page(&b, "relax-deluxe", "alerts.html").unwrap().contains(r#"data-goal-key="""#));
+        b.goal.target = 0;
+        b.goal.kind = "likes".into();
+        b.alert_fx.push("feu".into());
+        assert_eq!(b.validate().len(), 3);
+    }
+
+    /// Configuration d'une version précédente (sans ces champs) : lue, avec les valeurs par défaut.
+    #[test]
+    fn older_branding_still_loads() {
+        let b: Branding = toml::from_str("pseudo = \"Moi\"\ntheme = \"studio\"").unwrap();
+        assert!(b.validate().is_empty() && b.goal == Goal::default() && b.transition);
+        assert_eq!(canonical_theme(&b.theme), Some("relax-deluxe"));
     }
 }

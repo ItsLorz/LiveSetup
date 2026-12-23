@@ -65,7 +65,7 @@ monitoring = "off"                          # off | monitor_only | monitor_and_o
   settings = { method = "rnnoise" }         # transmis tel quel à OBS
 
 [overlay]
-theme = "studio"                            # templates/overlays/<theme>/
+theme = "relax-deluxe"                      # templates/overlays/<theme>/
 elements = ["webcam_frame", "starting_soon", "brb", "ending", "info_bar"]
 
 [[sources]]

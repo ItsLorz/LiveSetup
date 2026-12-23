@@ -235,7 +235,7 @@
         case 'dual-prepare': {
           const dockMode = M?.dual?.mode === 'dock';
           if (!(await confirmBox('Préparer le 9:16 ?', 'LiveSetup écrit un profil, une collection et des overlays 1080×1920 séparés, sans fermer ton OBS. Un snapshot est pris avant : tout est annulable depuis l\'historique.' + (dockMode ? ' Puis il ajoute les overlays 9:16 comme sources dans la scène « LiveSetup · Overlays 9:16 » de ton OBS ouvert.' : ''), 'Préparer'))) return;
-          await busy(el, async () => { const r = await invoke('dual_prepare', { presetId: S.preset || '' }); toast(r.notes?.length ? r.notes[r.notes.length - 1] : `9:16 prêt : « ${r.profile_name} » (sauvegarde ${r.snapshot_id}).`, 'good'); });
+          await busy(el, async () => { await buildTransition(true); const r = await invoke('dual_prepare', { presetId: S.preset || '' }); toast(r.notes?.length ? r.notes[r.notes.length - 1] : `9:16 prêt : « ${r.profile_name} » (sauvegarde ${r.snapshot_id}).`, 'good'); });
           return render(body, true);
         }
         case 'dual-launch':

@@ -85,7 +85,7 @@ L'état de chaque correction est en fin de document.
 
 - Clés du module Aitum Vertical (`update_stream_server`, `update_stream_key`).
 - Nom de la clé `ConfirmOnExit` (section `General`) dans `user.ini` / `global.ini`.
-- Raccourcis dans les jeux qui bloquent les touches globales (`RIDEV_NOHOTKEYS`) : limite de Windows, sans contournement propre.
+- Raccourcis dans les jeux qui bloquent les touches globales (`RIDEV_NOHOTKEYS`) : réglé en v1.1 par un crochet clavier bas niveau. Reste à essayer avec un anti-triche.
 - La musique jouée sur la même sortie que le jeu reste captée par « Audio Bureau », donc présente dans la rediffusion : l'interface l'indique.
 
 ## État des corrections

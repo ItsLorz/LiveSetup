@@ -580,6 +580,7 @@
 
   // ── Préparer et lancer ─────────────────────────────────────────────────────
   const RUN_STEPS = [
+    ['transition', 'Création de ta transition animée (une dizaine de secondes)'],
     ['closing', 'Fermeture propre d\'OBS'],
     ['snapshot', 'Sauvegarde de ta configuration actuelle'],
     ['writing', 'Création de tes scènes et de ton look'],
@@ -610,11 +611,13 @@
     if (!(await saveCfg())) { S.busy = false; return; }
     showView('run');
     $('#run-steps').innerHTML = RUN_STEPS.map(([k, label]) => {
-      const skip = (k === 'closing' && !S.status?.obs_running) || (k === 'vertical' && dest !== 'both');
+      const skip = k === 'transition' || (k === 'closing' && !S.status?.obs_running) || (k === 'vertical' && dest !== 'both');
       return `<li data-k="${k}" class="${skip ? 'skip' : ''}"><span class="st"></span><span>${label}</span></li>`;
     }).join('');
     const unlisten = await T.event.listen('inject-progress', (e) => markStep(e.payload));
     try {
+      const making = () => { $('#run-steps [data-k="transition"]').classList.remove('skip'); markStep('transition'); };
+      if (await buildTransition(S.cfg.format === 'vertical', making) && dest === 'both') await buildTransition(true, making);
       // Pilotage d'OBS toujours activé : nécessaire pour vérifier et brancher les clés.
       const rep = await invoke('inject_preset', { presetId: S.preset, closeObs: true, autoContext: true });
       await finish(dest, rep);

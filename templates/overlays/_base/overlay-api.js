@@ -12,6 +12,7 @@
        configure(cfg)                     // même forme que config (thème, pseudo, compte à rebours)
        setCountdown(sec)                  // relance le compte à rebours (Starting Soon) → 'countdown'
        triggerAlert(payload)              // { kind: sub|gift|raid|bits, kicker, name, detail, msg, test } → 'alert'
+       setGoal(g)                         // barre d'objectif : { followers } (total Twitch) ou { title, now, max } → 'goal'
        setSafeZones(enabled)              // repères de cadrage (titre/action 16:9, interface TikTok 9:16)
        on(event, fn) / off(event, fn)
        loop(fn(dt, t)) → stop()           // boucle rAF partagée : dt borné à 50 ms, arrêtée page
@@ -30,7 +31,7 @@
       obs-websocket ne peut pas atteindre. Reconnexion 5 s → 60 s, aucun coût hors message.
    Un appel peut arriver par deux chemins (2 et 4) : `id` sert à ignorer le doublon.
    Appelables de l'extérieur : setState, setTheme, configure, setCountdown, triggerAlert,
-   setSafeZones, setPaused (rien d'autre). */
+   setGoal, setSafeZones, setPaused (rien d'autre). */
 (function () {
   'use strict';
   var listeners = {};
@@ -156,6 +157,19 @@
       emit('countdown', sec);
     },
 
+    // Total de followers : gardé par le navigateur d'OBS, pour les pages ouvertes plus tard (goal.js).
+    setGoal: function (g) {
+      if (!g || typeof g !== 'object') return;
+      var n = function (v) { v = Math.round(+v); return isFinite(v) && v >= 0 && v <= 1e9 ? v : null; };
+      if (n(g.followers) !== null && g.followers !== null) {
+        try { localStorage.setItem('livesetup.followers', String(n(g.followers))); } catch (e) { /* aperçu */ }
+      }
+      emit('goal', {
+        title: typeof g.title === 'string' ? g.title.slice(0, 40) : '',
+        now: g.now == null ? null : n(g.now), max: g.max == null ? null : n(g.max),
+      });
+    },
+
     // Aperçu de l'application : met en pause les animations coûteuses (vignette non survolée).
     setPaused: function (p) {
       api.paused = p === true;
@@ -202,7 +216,7 @@
   document.body.setAttribute('data-state', api.state.phase);
   if (/[?&]safe\b/.test(location.search)) api.setSafeZones(true);
 
-  var CALLABLE = ['setState', 'setTheme', 'configure', 'setCountdown', 'triggerAlert', 'setSafeZones', 'setPaused'];
+  var CALLABLE = ['setState', 'setTheme', 'configure', 'setCountdown', 'triggerAlert', 'setGoal', 'setSafeZones', 'setPaused'];
   var seen = [];
   function call(msg) {
     if (!msg || CALLABLE.indexOf(msg.method) < 0) return;

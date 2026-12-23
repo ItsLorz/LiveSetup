@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.1.0 — 2026-12-23
+
+### Raccourcis du Mode Live
+
+- **Une touche par scène** : F1 Starting Soon, F2 Jeu, F3 Just Chatting, F4 Pause, F5 Fin du live, en plus de F9 (Pause / Reprendre) et F10 (micro). Le changement passe par la transition de ton look.
+- **N'importe quelle touche** : pavé numérique seul (même Verr Num éteint), F13 à F24, touches multimédia, Inser, Début, boutons latéraux de la souris, combinaisons… Une lettre seule donne un avertissement, plus un refus.
+- **Touches macro** : les touches G des claviers Corsair et les touches en plus d'autres marques sont captées directement quand le clavier les envoie au PC (confirmé sur un Corsair K95 RGB Platinum, sans iCUE). Sinon, LiveSetup explique comment passer par F13 à F18 dans iCUE.
+- **Capture plus claire** : « Appuie sur une touche… », Échap pour annuler, doublon proposé à la réassignation, bouton × pour effacer, « Réinitialiser par défaut ».
+- **Touche réservée ou partagée avec le jeu**, au choix. Et quand OBS est fermé, toutes tes touches gardent leur rôle habituel : F5 actualise toujours ta page.
+
+### Trois nouveaux looks
+
+- **Nouveau look « Black and White »**, à la place de FPS Tryhard : noir et blanc radical, encre arrachée au pinceau, titres larges, contours biseautés, chat à étiquettes blanches. En 16:9 et en 9:16. Une couleur peut teinter quelques détails.
+- **Transition « Ink Slash »** pour ce look : deux coups de pinceau, puis une lame blanche en diagonale. **Alertes peintes** : un coup de pinceau blanc, ton viewer en noir dessus.
+- Tu utilisais FPS Tryhard ? LiveSetup passe tout seul à Black and White et garde tes couleurs et tes textes. Clique sur « couleurs du look » pour le noir et blanc d'origine.
+- **Nouveau look « Relax Deluxe »**, à la place de 3D Studio : nuit bleutée, grande courbe lumineuse, titres sur deux lignes et 4 ambiances de couleurs (Electric Cyan, Sunset Amber, Neon Berry, Mint Pulse). En 16:9 et en 9:16.
+- **Alertes en blocs de pixels**, avec 5 effets au choix : Bloom, Color Split, CRT, VHS Slice et Ghost Rift.
+- Tu utilisais 3D Studio ? LiveSetup passe tout seul à Relax Deluxe et garde tes couleurs et tes textes.
+- **Nouveau look « HOLO VIP »**, à la place d'Éclipse : relief topographique balayé par une lumière iridescente, anneau de chrome liquide en 3D, grands titres contour et plein, blocs blancs biseautés. En 16:9 et en 9:16.
+- **Transition « Holo Wave »** pour ce look : une vague de chrome liquide suit le relief, recouvre l'écran de courbes de niveau, puis découvre la scène suivante.
+- **Ta propre boucle vidéo** peut remplacer l'anneau : `holo-loop.webm` ou `holo-loop.mp4` dans le dossier des overlays.
+- Tu utilisais Éclipse ? LiveSetup passe tout seul à HOLO VIP et garde tes couleurs. Clique sur « couleurs du look » pour prendre les siennes.
+
+### Pour tous les looks
+
+- **Transition animée entre les scènes**, propre à chaque look. Avec Relax Deluxe, des rubans néon balayent l'écran et cachent le changement de scène. LiveSetup la fabrique sur ton PC à tes couleurs et la règle tout seul dans OBS. « Tester la transition » la montre à l'étape 2.
+- **Vrais logos des réseaux** (Twitch, YouTube, TikTok, Kick, X, Instagram, Discord), dans tous les looks.
+- **Barre d'objectif** : followers (le vrai total, une fois Twitch connecté), abonnés ou objectif libre.
+- **Aperçus plus parlants** : une vraie image de jeu remplace le décor dessiné, dans l'étape 2 et la galerie.
+- **En FPS**, webcam, bandeau, chat, alertes et barre d'objectif laissent toujours voir minimap, killfeed et munitions.
+- **Chat et webcam de HOLO VIP** : le dernier message ressort dans un bloc blanc ; barre avec ton pseudo sous l'image, caméra découpée à la forme exacte du cadre.
+- **Webcam** : dans Let's Play et Just Chatting, le bandeau ne recouvre plus le bas du cadre.
+- **Plus léger** : Three.js et les scripts Blender ont disparu.
+
+**Tu as déjà LiveSetup ?** Clique sur « Vérifier les mises à jour » (à partir de la v1.0.1) ou installe cette version par-dessus. Clique ensuite sur « Préparer et lancer mon OBS » (étape 4) pour recevoir les nouveaux looks et leurs transitions dans OBS.
+
 ## v1.0.1 — 2026-12-22
 
 - **Chat corrigé** : si tu avais écrit ton pseudo sans ajouter Twitch dans tes réseaux, le chat et les alertes restaient vides, sans explication. Ton pseudo sert maintenant de chaîne Twitch, et tu peux la changer aux étapes 2 et 4.
@@ -107,7 +143,7 @@ Détail, causes et contrôles : `docs/AUDIT_V1.md`.
 - **Webcam compacte** : filet 1 px, crochets, biseaux pleins, **statut du micro** (`setState({ mic })`), envoyé par le daemon (relevé toutes les 3 s, rappel toutes les 20 s) et par le Mode Live.
 - **Bandeau ultra-fin** hors jeu ; plaque compacte sous la webcam en jeu, pour ne jamais couvrir minimap, killfeed, score ni munitions.
 - **Glitch borné à 160 ms**, uniquement sur les transitions et les alertes ; coupé si « réduire les animations » est actif.
-- Fond vertical tactique. Détails : `docs/OVERLAYS_V2_PART2.md`.
+- Fond vertical tactique. Look retiré depuis.
 
 ### Overlays « studio » — partie 1 (en cours, 2026-12-22)
 

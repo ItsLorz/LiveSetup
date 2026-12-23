@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran de pause · look {{theme}}. Même décor, chrono de pause. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pause — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr bwx scr-brb" data-element="brb">
+  <div class="bw" aria-hidden="true">
+    <div class="bw-spots"></div>
+    <div class="bw-mark"></div>
+    <div class="bw-lines"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bw-ink"></div>
+    <div class="bw-x"><i>×</i><i>×</i><i>×</i><i>×</i></div>
+    <div class="bw-code"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <main class="bw-main">
+    <h1 class="title">{{title}}</h1>
+    <p class="subtitle">{{subtitle}}</p>
+    <div class="cd" data-countup>
+      <span class="cd-l">En pause</span><span class="cd-n"><span class="t-min">00</span><span class="t-sep">:</span><span class="t-sec">00</span></span>
+    </div>
+    {{{goal}}}
+  </main>
+  <div class="socials">{{{socials}}}</div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script src="ink.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

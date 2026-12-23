@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran « Fin du live » · thème {{theme}} · 100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fin du live — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr rdx flip scr-ending" data-element="ending">
+  <div class="rd" aria-hidden="true">
+    <div class="rd-dust"></div>
+    <div class="curve"></div>
+  </div>
+  <main class="rd-main">
+    <div class="rd-head"><div class="rd-bar" aria-hidden="true"><i></i><b></b><i></i><i></i></div>
+      <h1 class="title">{{title}}</h1>
+    </div>
+    <p class="subtitle">{{subtitle}}</p>
+    <div class="pill"><span class="pill-l">Stream par</span><span class="signature">{{pseudo}}</span></div>
+    {{{goal}}}
+  </main>
+  <div class="socials">{{{socials}}}</div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

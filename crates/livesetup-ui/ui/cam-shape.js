@@ -4,9 +4,9 @@
 (function () {
   'use strict';
   const SHAPES = /*json*/{
-    "studio": { "inset": [0.0225, 3.0, 9999.0, 0.0], "cut": false, "corners": [[0.0525, 4.0, 9999.0, 0.0], [0.0525, 4.0, 9999.0, 0.0], [0.0525, 4.0, 9999.0, 0.0], [0.0525, 4.0, 9999.0, 0.0]] },
-    "eclipse": { "inset": [0.05, 8.0, 30.0, 0.0], "cut": false, "corners": [[0.11, 12.0, 72.0, 0.0], [0.11, 12.0, 72.0, 0.0], [0.11, 12.0, 72.0, 0.0], [0.11, 12.0, 72.0, 0.0]] },
-    "tryhard": { "inset": [0.0, 1.0, 1.0, 0.0], "cut": true, "corners": [[0.0, 0.0, 0.0, 0.0], [0.06, 10.0, 28.0, -3.0], [0.0, 0.0, 0.0, 0.0], [0.06, 10.0, 28.0, -3.0]] }
+    "relax-deluxe": { "inset": [0.0, 1.0, 1.0, 0.0], "foot": [0.0, 0.0, 0.0, 0.0], "cut": false, "corners": [[0.07, 14.0, 34.0, -1.0], [0.07, 14.0, 34.0, -1.0], [0.07, 14.0, 34.0, -1.0], [0.07, 14.0, 34.0, -1.0]] },
+    "holo-topo": { "inset": [0.01, 3.0, 5.0, 0.0], "foot": [0.145, 32.0, 66.0, 0.0], "cut": true, "corners": [[0.0, 0.0, 0.0, 0.0], [0.09, 16.0, 46.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]] },
+    "black-white": { "inset": [0.0, 1.0, 1.0, 0.0], "foot": [0.0, 0.0, 0.0, 0.0], "cut": true, "corners": [[0.07, 12.0, 30.0, 0.0], [0.07, 12.0, 30.0, 0.0], [0.07, 12.0, 30.0, 0.0], [0.07, 12.0, 30.0, 0.0]] }
   }/*json*/;
   const px = (d, w, h) => Math.max(0, Math.round(Math.min(d[2], Math.max(d[1], d[0] * Math.min(w, h))) + d[3]));
 
@@ -14,7 +14,7 @@
   window.camWindow = function (theme, w, h) {
     const s = SHAPES[theme];
     if (!s) return { x: 0, y: 0, w, h, clip: 'none' };
-    const i = px(s.inset, w, h), iw = w - 2 * i, ih = h - 2 * i;
+    const i = px(s.inset, w, h), iw = w - 2 * i, ih = h - 2 * i - px(s.foot, w, h);
     const [a, b, c, d] = s.corners.map((k) => Math.min(px(k, w, h), Math.floor(Math.min(iw, ih) / 2)));
     const X = (v) => (v / iw) * 100 + '%', Y = (v) => (v / ih) * 100 + '%';
     const clip = s.cut

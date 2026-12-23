@@ -45,6 +45,18 @@
     } catch (e) { /* pas d'audio : l'alerte visuelle suffit */ }
   }
 
+  // Prévient le look (effets d'entrée et de sortie, ex. relax-deluxe/alert-fx.js).
+  function phase(name) { card.dispatchEvent(new CustomEvent('ls-alert', { detail: name })); }
+
+  // Objectif « abonnés » : compteur lu par goal.js. Clé propre au dossier et à l'objectif : la page
+  // d'alertes du format vertical compte de son côté, jamais deux fois le même abonnement.
+  var goalKey = document.body.getAttribute('data-goal-key');
+  if (goalKey) goalKey += location.pathname.replace(/[^/]*$/, '');
+  function countSubs(n) {
+    if (!goalKey) return;
+    try { localStorage.setItem(goalKey, String((parseInt(localStorage.getItem(goalKey), 10) || 0) + n)); } catch (e) { /* pas de stockage */ }
+  }
+
   function next() {
     if (busy || !queue.length) return;
     busy = true;
@@ -60,10 +72,12 @@
     card.hidden = false;
     void card.offsetWidth; // relance l'animation d'entrée
     card.classList.add('show');
+    phase('show');
     chime(a.kind);
     setTimeout(function () {
       card.classList.remove('show');
       card.classList.add('hide');
+      phase('hide');
       setTimeout(function () {
         card.hidden = true;
         busy = false;
@@ -94,6 +108,7 @@
     var plan = PLANS[t['msg-param-sub-plan']] || '';
     switch (t['msg-id']) {
       case 'sub':
+        countSubs(1);
         push({ kind: 'sub', kicker: 'Nouvel abonné', name: who(t), detail: plan ? 'Abonnement ' + plan : 'Merci pour le soutien !', msg: m.trailing });
         break;
       case 'resub':
@@ -105,6 +120,7 @@
         // Les abonnements du lot arrivent dans les secondes qui suivent. Au-delà d'une minute, un
         // reste (message perdu) ne doit plus masquer un vrai cadeau.
         var g = giftSuppress[login];
+        countSubs(n);
         giftSuppress[login] = { n: (g && Date.now() < g.until ? g.n : 0) + n, until: Date.now() + 60000 };
         push({ kind: 'gift', kicker: 'Abonnements offerts', name: who(t), detail: n + ' abonnement' + (n > 1 ? 's' : '') + ' offert' + (n > 1 ? 's' : '') + ' à la commu !' });
         break;
@@ -112,6 +128,7 @@
         var lot = giftSuppress[login];
         if (lot && lot.n > 0 && Date.now() < lot.until) { lot.n--; break; } // déjà annoncé en lot
         delete giftSuppress[login];
+        countSubs(1);
         push({ kind: 'gift', kicker: 'Abonnement offert', name: who(t), detail: 'à ' + (t['msg-param-recipient-display-name'] || 'un viewer') });
         break;
       case 'giftpaidupgrade':

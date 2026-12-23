@@ -25,7 +25,7 @@ A) Fichier .mp4 de 10 Mo ou moins (le plus simple : la vidéo se lit dans le REA
 B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquable)
    [![Voir la démo](docs/screenshots/2-look.png)](https://www.youtube.com/watch?v=IDENTIFIANT)
 -->
-<img src="docs/screenshots/2-look.png" alt="Choix du look dans LiveSetup, avec l'aperçu du look Éclipse" width="820">
+<img src="docs/screenshots/2-look.png" alt="Choix du look dans LiveSetup, avec l'aperçu du look Relax Deluxe" width="820">
 
 *Développé par **Lorzkr***
 
@@ -70,14 +70,14 @@ Compare le résultat avec la ligne `LiveSetup-Setup.exe` du fichier `SHA256SUMS.
 | 1. Destination | 2. Look |
 |---|---|
 | <img src="docs/screenshots/1-style.png" alt="Étape 1 : destination et style" width="420"> | <img src="docs/screenshots/2-just-chatting.png" alt="Étape 2 : look et aperçu" width="420"> |
-| Twitch, TikTok ou les deux, puis ton style : FPS Compétitif, Just Chatting, Let's Play ou Live IRL. | 3 looks animés : **3D Studio**, **Éclipse** et **FPS Tryhard**. Tes couleurs, tes textes et tes réseaux, avec un aperçu en direct. |
+| Twitch, TikTok ou les deux, puis ton style : FPS Compétitif, Just Chatting, Let's Play ou Live IRL. | 3 looks animés : **Relax Deluxe**, **HOLO VIP** et **Black and White**. Tes couleurs, tes textes et tes réseaux, avec un aperçu en direct. |
 | **3. Matériel** | **4. Lancement** |
 | Carte graphique, micro, son du jeu, webcam et écran sont détectés tout seuls. Une case retire ta musique de la rediffusion Twitch. | <img src="docs/screenshots/4-lancement.png" alt="Étape 4 : checklist et lancement" width="420"> |
 
 - **Scènes prêtes** : *Starting Soon*, *Jeu*, *Just Chatting*, *Pause* et *Fin du live*, avec une qualité réglée pour ta carte graphique et ta connexion.
 - **Micro nettoyé** : bruit de fond, souffle et volume.
 - **Chat et alertes Twitch** (abonnements, raids, bits) sur toutes les scènes, sans compte à connecter. Les **alertes de follow** se branchent à l'étape 4, car Twitch demande ton accord. Les liens StreamElements et Streamlabs marchent aussi.
-- **Mode Live** : live, micro, pause, scènes, santé du stream et délai anti stream-hack dans un seul panneau.
+- **Mode Live** : live, micro, pause, scènes, santé du stream et délai anti stream-hack dans un seul panneau. Une touche par scène (F1 à F5 par défaut), à changer pour n'importe quelle autre : pavé numérique, F13 à F24, souris, touches macro.
 - **Guide de lancement** : pas à pas, avec « Tester ma config » avant ton premier live.
 - **Mon espace** : nom, photo, mode Jour ou Nuit, et réinitialisation d'OBS ou de LiveSetup.
 - **Retour en arrière** : ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic.
@@ -159,4 +159,4 @@ Si ta toolchain par défaut est GNU, ajoute `+stable-x86_64-pc-windows-msvc` apr
 
 [MIT](LICENSE) © 2026 Lorzkr. LiveSetup est un projet indépendant, sans lien avec OBS Studio, Twitch ou TikTok.
 
-Composant embarqué : [Three.js](https://threejs.org) r188 (MIT), avec sa licence dans `templates/overlays/_vendor/`. Les licences des autres bibliothèques sont dans `LICENCES-TIERCES.txt`, livré avec le programme.
+Les licences des bibliothèques utilisées sont dans `LICENCES-TIERCES.txt`, livré avec le programme.

@@ -5,13 +5,13 @@
 | Brique | Fichier | Rôle |
 |---|---|---|
 | Santé du stream | `livesetup-core/src/health.rs` (déplacé depuis le daemon) | Deltas d'images perdues réseau / encodage / rendu → niveau + **cause** + phrase débutant (`Report::human`) |
-| Raccourcis | `livesetup-core/src/hotkeys.rs` | Format texte (`F9`, `Ctrl+Shift+M`), analyse → `RegisterHotKey`, garde-fous (pas de lettre seule, pas de doublon) |
+| Raccourcis | `livesetup-core/src/hotkeys.rs`, `keywatch.rs` | Format texte des touches ; écoute globale (depuis la v1.1, voir « Raccourcis » plus bas) |
 | Pause / Reprendre | `livesetup-core/src/live.rs` | Scène Pause du style (`auto_context.json` → `pause_scene`), retour à la scène d'avant (mémoire partagée daemon ⇄ interface : `state\pause_return.txt`) |
 | Auto-Bitrate | `livesetup-core/src/autobitrate.rs` | Paliers 6000 / 4500 / 3500 / 2500 kb/s sur 75 % de l'envoi mesuré, jamais au-dessus du style ; lecture de la sortie curl |
 | Requêtes OBS | `livesetup-core/src/obsws.rs` | `GetSceneList`, `GetSpecialInputs`, `GetInputMute`, `ToggleInputMute`, `StartStream`, `StopStream` |
 | Config | `config.rs` (`bitrate_kbps`, `hotkeys`), `inject.rs` (débit effectif + `pause_scene`), `share.rs` (`hotkeys` optionnel) | — |
-| Daemon | `livesetup-daemon/src/main.rs`, `engine.rs` | `WM_HOTKEY` → action ; (ré)enregistrement des touches ; état `state\hotkeys.json` ; entrée de menu « Mode Live… » ; confirmation 4 s dans l'infobulle |
-| Commandes UI | `livesetup-ui/src/live.rs` | `live_state`, `live_scene`, `live_toggle_mute`, `live_pause`, `live_stream`, `live_set_hotkeys`, `easy_upload_test`, `easy_upload_known` |
+| Daemon | `livesetup-daemon/src/main.rs`, `engine.rs` | Touche → action ; écoute armée quand OBS est ouvert ; état `state\hotkeys.json` ; entrée de menu « Mode Live… » ; confirmation 4 s dans l'infobulle |
+| Commandes UI | `livesetup-ui/src/live.rs` | `live_state`, `live_scene`, `live_toggle_mute`, `live_pause`, `live_stream`, `live_set_hotkeys`, `live_capture_key`, `live_capture_cancel`, `live_key_help`, `easy_upload_test`, `easy_upload_known` |
 | Interface | `ui/live.js`, `index.html` (bouton d'en-tête, `#net-test`, `#done-live`), `style.css` | Panneau Mode Live, capture de touche, carte « Ta connexion » |
 
 ## 2. Comportements
@@ -25,8 +25,26 @@
 **Raccourcis** :
 - gérés par le daemon, donc actifs même fenêtre fermée et en plein jeu ;
 - changer un raccourci l'enregistre dans `config.toml` puis **redémarre le daemon** s'il tourne (il lit les touches au démarrage) ;
-- `MOD_NOREPEAT` : garder la touche enfoncée ne déclenche qu'une fois ;
-- la Pause n'agit que sur la collection LiveSetup (même garde-fou que les scènes automatiques).
+- garder la touche enfoncée ne déclenche qu'une fois ;
+- scènes et Pause n'agissent que sur la collection LiveSetup (même garde-fou que les scènes automatiques) ;
+- une scène choisie au clavier passe par `SetCurrentProgramScene` : OBS joue la transition active, celle du look.
+
+**Écoute des touches (v1.1, `core/keywatch.rs`)** :
+
+| Touche | Mécanisme |
+|---|---|
+| Clavier, pavé numérique, F13-F24, multimédia, touches étendues | crochet `WH_KEYBOARD_LL`, dans un thread à part |
+| Mouse4 / Mouse5 | crochet `WH_MOUSE_LL`, posé seulement si un de ces boutons est choisi |
+| Touches G Corsair (rapport HID 0x03, collections constructeur) | Raw Input `WM_INPUT`, `RIDEV_INPUTSINK` |
+| Touche macro d'une autre marque, Consumer Control | Raw Input ; emplacement appris à la capture |
+| Fenêtre lancée en administrateur, que le crochet ne voit pas | `RegisterHotKey` en secours, en mode « réservée » |
+
+- Aucun polling : le thread dort entre deux touches. OBS fermé, aucun crochet n'est posé.
+- « Réserver ces touches à LiveSetup » : la touche est avalée (appui, répétition et relâchement). Sinon elle continue vers le jeu. Une touche lue par Raw Input n'est jamais avalée : elle ne produit rien d'autre.
+- Combinaison exacte : Alt+F4 ne déclenche pas F4. Exception : touches macro, F13-F24 et souris marchent aussi avec Maj ou Ctrl tenus.
+- La capture tourne dans un second `LiveSetup.exe --capture-touche`, sans fenêtre, le temps d'un appui. Au premier plan, un processus qui reçoit du Raw Input ne voit plus aucune touche ordinaire par `WH_KEYBOARD_LL`. Il s'arrête si l'interface se ferme.
+- Pendant une capture, ce processus tient le mutex `Local\LiveSetup.Capture` : le daemon laisse passer les touches.
+- Le clavier est lu passivement, aucune commande ne lui est envoyée.
 
 **Test de connexion** :
 - sonde de 1 Mo, puis envoi dimensionné pour ~4 s (2 à 12 Mo) de données aléatoires vers `speed.cloudflare.com/__up`, par le `curl.exe` de Windows ;
@@ -59,8 +77,8 @@ Avant : ferme LiveSetup v6 (fenêtre + icône près de l'horloge → Quitter), p
 4. « Pause » puis « Reprendre » : retour sur la scène d'avant.
 
 **C. Raccourcis**
-1. Activer « Scènes auto » (le daemon doit tourner) ; dans le Mode Live, les deux badges doivent afficher « Actif ».
-2. Dans un jeu ou une autre fenêtre : F9 → scène Pause ; F9 → retour ; F10 → micro coupé / rétabli.
+1. Activer « Scènes auto » (le daemon doit tourner) ; dans le Mode Live, les badges affichent « Prêt », puis « Actif » dès qu'OBS est ouvert.
+2. Dans un jeu ou une autre fenêtre : F1 à F5 → les cinq scènes ; F9 → scène Pause ; F9 → retour ; F10 → micro coupé / rétabli.
 3. Survole l'icône près de l'horloge : « Micro coupé » apparaît 4 s.
 4. « Changer » → Ctrl+Shift+P : le badge redevient « Actif » après ~1 s.
 
@@ -77,5 +95,6 @@ Avant : ferme LiveSetup v6 (fenêtre + icône près de l'horloge → Quitter), p
 | `speed.cloudflare.com/__up` | Point de mesure public de Cloudflare, utilisé par leur site, mais pas documenté comme une API. Il a répondu HTTP 200 pendant le test. En cas d'échec, la saisie manuelle reste proposée. |
 | Compteurs de santé | `GetStreamStatus.outputSkippedFrames` / `GetStats.renderSkippedFrames` : sémantique exacte sur OBS 33 (déjà marqué VERIFY dans `health.rs`). |
 | `GetSpecialInputs.mic1` | Doit renvoyer « Micro » (source globale créée par LiveSetup). Si ton micro est ailleurs, le bouton Micro coupe `mic1` uniquement. |
-| F9 / F10 dans les jeux | Une fois réservées par LiveSetup, ces touches n'arrivent plus au jeu. Certains jeux anti-triche ou en plein écran exclusif peuvent aussi bloquer les raccourcis globaux. |
+| Raccourcis dans les jeux | Le crochet clavier marche dans les jeux en plein écran, mais un anti-triche peut refuser les crochets. Jeu en administrateur : seul le secours `RegisterHotKey` répond (pas les touches macro ni la souris). |
+| Touches G | Le rapport HID 0x03 vient de ckb-next et du pilote Linux `hid-corsair`. Confirmé sur un K95 RGB Platinum, iCUE fermé : G1 à G6 captées directement (23/12/2026). Autres modèles Corsair à vérifier ; repli : F13 à F18 dans iCUE. |
 | `StartStream` sans clé | OBS affiche sa propre erreur si aucune clé n'est configurée : LiveSetup montre « OBS a refusé ». |

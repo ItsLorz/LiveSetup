@@ -65,6 +65,8 @@ enum Role {
 /// Champs de `setState` rejoués aux nouvelles pages. Pas `scene` ni `phase` : ils déclenchent une
 /// animation de sortie.
 const STICKY: [&str; 3] = ["mic", "live", "streamStart"];
+/// Dernier total de followers (`setGoal`), rejoué aussi : barre d'objectif.
+const FOLLOWERS: &str = "followers";
 const MAX_CLIENTS: usize = 64;
 
 #[derive(Default)]
@@ -136,6 +138,9 @@ fn broadcast(clients: &Clients, msg: &str) {
 
 fn remember(state: &mut Map<String, Value>, msg: &str) {
     let Ok(v) = serde_json::from_str::<Value>(msg) else { return };
+    if let Some(n) = v["args"][0]["followers"].as_u64().filter(|_| v["method"] == "setGoal") {
+        state.insert(FOLLOWERS.into(), json!(n));
+    }
     let Some(o) = v["args"][0].as_object().filter(|_| v["method"] == "setState") else { return };
     for k in STICKY {
         if let Some(x) = o.get(k) {

@@ -41,6 +41,16 @@ Cet audit complète `AUDIT_V1.md` : seuls les défauts trouvés cette fois sont 
 | Fichier verrouillé en cours de route | Tout est d'abord mis de côté ; au premier échec, tout est remis en place. | `nothing_changes_while_obs_is_open_or_when_a_step_fails` |
 | Lien ou jonction dans un dossier effacé | Le lien est retiré, sa cible n'est jamais suivie. | `deletion_never_leaves_its_folders` |
 
+## Écoute du clavier (v1.1.0)
+
+| Sujet | Protection | Test |
+|---|---|---|
+| Lecture de ce qui est tapé | Chaque touche est comparée aux touches choisies puis oubliée. Rien n'est écrit, journalisé ni envoyé ; le journal ne note que l'action lancée. | relu ; `one_press_fires_once_and_is_swallowed_whole` |
+| Écoute permanente | Crochets et Raw Input retirés dès qu'OBS est fermé, ou si aucun raccourci n'en a besoin. | `keys_are_watched_only_while_obs_is_open` |
+| Clavier ralenti ou bloqué | Thread séparé, prioritaire, sans disque ni réseau dans le crochet. Windows retire tout seul un crochet trop lent. | réponse en moins de 1 ms, crochet réel |
+| Capture dans l'interface | Une seule à la fois, 20 s au plus, annulée si la fenêtre perd le focus. | essai dans l'app |
+| Clavier endommagé | Lecture seule : aucune commande HID envoyée. | relu |
+
 ## Connexion Twitch (v1.0.1)
 
 - Facultative, une seule permission en lecture (`moderator:read:followers`). Autorisation par code : ni mot de passe, ni secret d'application.
@@ -68,4 +78,4 @@ Cet audit complète `AUDIT_V1.md` : seuls les défauts trouvés cette fois sont 
 ## Choix techniques
 
 - **Lien Discord** : ouvert par une commande Rust à liste fermée, pas par le plugin `opener`. La page envoie seulement le nom `discord`, elle ne peut donc ouvrir aucune autre adresse. Il n'y a pas de version web, donc pas de `rel="noopener"` à poser.
-- **Look Éclipse** : il remplace Liquid Glass depuis une demande précédente. Les trois looks actuels sont 3D Studio, Éclipse et FPS Tryhard.
+- **Look HOLO VIP** : il remplace Éclipse, qui avait remplacé Liquid Glass. Sa politique de sécurité autorise en plus une vidéo **locale** (`media-src`), jamais une vidéo distante.

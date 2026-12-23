@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- LiveSetup — alertes Twitch. Le texte (HTML) sert de modèle à alert-fx.js, qui l'assemble en blocs sur un canevas. Chaîne : {{twitch}} · thème {{theme}} · 100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alertes — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="alb" data-element="alerts" data-twitch="{{twitch}}" data-fx="{{alert_fx}}" data-goal-key="{{goal_key}}">
+  <div class="al" data-alert hidden>
+    <div class="al-card">
+      <div class="al-icon" aria-hidden="true"></div>
+      <div class="al-body">
+        <div class="al-kicker" data-fx-text></div>
+        <div class="al-name" data-fx-text></div>
+        <div class="al-detail"></div>
+        <div class="al-msg" hidden></div>
+      </div>
+    </div>
+    <canvas class="al-canvas" aria-hidden="true"></canvas>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="alerts.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

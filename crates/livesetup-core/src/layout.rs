@@ -19,6 +19,7 @@ use crate::preset::{ItemSpec, Preset, Res, SourceSpec};
 
 pub const CHAT_SOURCE: &str = "Chat";
 pub const ALERTS_SOURCE: &str = "Alertes";
+pub const GOAL_SOURCE: &str = "Barre d'objectif";
 pub const BACKDROP_SOURCE: &str = "Fond vertical";
 /// Rôle de la scène « Just Chatting » (caméra + écran).
 pub const TALK_ROLE: &str = "just_chatting";
@@ -62,6 +63,33 @@ const TALK_CHAT_H: (f64, f64) = (1160.0 / 1920.0, 480.0 / 1080.0);
 // 9:16 : caméra 1000×562 sous l'en-tête TikTok, écran 1000×562 dessous, puis bandeau et chat.
 pub const TALK_CAM_V: [f64; 4] = [40.0 / 1080.0, 185.0 / 1920.0, 1000.0 / 1080.0, 562.0 / 1920.0];
 pub const TALK_SCREEN_V: [f64; 4] = [40.0 / 1080.0, 787.0 / 1920.0, 1000.0 / 1080.0, 562.0 / 1920.0];
+
+// Relax Deluxe, 16:9 : tout tient dans le grand cadre arrondi. Titre et chat à gauche, écran
+// 1200×675, caméra 496×279 dessous, objectif à droite sur la courbe. Mêmes cotes dans
+// `relax-deluxe/theme.css` (.jc-screen), contrôlées par un test.
+const RELAX_TALK_SCREEN: [f64; 4] = [524.0 / 1920.0, 52.0 / 1080.0, 1200.0 / 1920.0, 675.0 / 1080.0];
+const RELAX_TALK_CAM: [f64; 4] = [524.0 / 1920.0, 750.0 / 1080.0, 496.0 / 1920.0, 279.0 / 1080.0];
+const RELAX_TALK_CHAT: (f64, f64) = (62.0 / 1920.0, 200.0 / 1080.0);
+/// Starting Soon, Pause et Fin : entre la colonne de texte (titre, minuteur, objectif) et la courbe.
+const RELAX_PAGE_CHAT: [f64; 4] = [1160.0 / 1920.0, 380.0 / 1080.0, 0.22, 0.52];
+
+// Black and White, 16:9 : grande fenêtre à gauche, caméra en haut à droite, chat encadré dessous,
+// bandeau du titre en bas. Mêmes cotes dans `black-white/theme.css` (.jc-screen), contrôlées par un test.
+const INK_TALK_SCREEN: [f64; 4] = [56.0 / 1920.0, 60.0 / 1080.0, 1248.0 / 1920.0, 702.0 / 1080.0];
+const INK_TALK_CAM: [f64; 4] = [1368.0 / 1920.0, 60.0 / 1080.0, 512.0 / 1920.0, 288.0 / 1080.0];
+/// Cadre du chat : le chat y est centré et posé en bas, quelle que soit sa taille (normale ou FPS).
+const INK_TALK_CHAT_BOX: [f64; 4] = [1368.0 / 1920.0, 384.0 / 1080.0, 512.0 / 1920.0, 602.0 / 1080.0];
+/// Starting Soon, Pause et Fin : à droite de la colonne de texte.
+const INK_PAGE_CHAT: (f64, f64) = (1440.0 / 1920.0, 300.0 / 1080.0);
+
+// ── Barre d'objectif (5:1, une seule taille par format) ───────────────────
+const GOAL_SIZE_H: (f64, f64) = (400.0 / 1920.0, 80.0 / 1080.0);
+const GOAL_TALK_H: (f64, f64) = (1444.0 / 1920.0, 949.0 / 1080.0);
+const GOAL_TALK_INK: (f64, f64) = (904.0 / 1920.0, 948.0 / 1080.0);
+const GOAL_GAP: f64 = 10.0 / 1080.0;
+/// 9:16 : dans le bas de la caméra, ou au-dessus du bandeau si la caméra est en plein cadre.
+const GOAL_CAM_V: [f64; 4] = [0.05, 0.3315, 480.0 / 1080.0, 96.0 / 1920.0];
+const GOAL_FULL_V: [f64; 4] = [0.05, 0.664, 480.0 / 1080.0, 96.0 / 1920.0];
 
 // ── Anti-occlusion FPS (16:9) ─────────────────────────────────────────────
 // Zones d'interface communes aux FPS en 16:9 (Valorant, CS2, Apex, Overwatch, Fortnite ;
@@ -109,9 +137,17 @@ fn is_talk(sc: &crate::preset::SceneSpec) -> bool {
     sc.role.as_deref() == Some(TALK_ROLE)
 }
 
+/// Écran plein cadre : Starting Soon, Pause ou Fin.
+fn is_page(sources: &[SourceSpec], it: &ItemSpec) -> bool {
+    matches!(kind_of(sources, &it.source).1, Some("starting_soon" | "brb" | "ending"))
+}
+
 /// Scène Just Chatting : écran et caméra à leur place, chat et alertes par-dessus.
-fn place_talk(sc: &mut crate::preset::SceneSpec, sources: &[SourceSpec], format: Format, hud: bool) {
+fn place_talk(sc: &mut crate::preset::SceneSpec, sources: &[SourceSpec], format: Format, hud: bool, theme: &str) {
+    let (relax, ink) = (theme == "relax-deluxe", theme == "black-white");
     let (screen, cam) = match format {
+        Format::Horizontal if relax => (RELAX_TALK_SCREEN, RELAX_TALK_CAM),
+        Format::Horizontal if ink => (INK_TALK_SCREEN, INK_TALK_CAM),
         Format::Horizontal => (TALK_SCREEN_H, TALK_CAM_H),
         Format::Vertical => (TALK_SCREEN_V, TALK_CAM_V),
     };
@@ -136,7 +172,13 @@ fn place_talk(sc: &mut crate::preset::SceneSpec, sources: &[SourceSpec], format:
             let (c, a) = if hud { (CHAT_HUD, ALERTS_HUD) } else { (CHAT_H_LEFT, ALERTS_H) };
             // Même taille que dans les autres scènes ; alertes centrées sur l'écran partagé.
             let x = screen[0] + (screen[2] - a[2]) / 2.0;
-            ([TALK_CHAT_H.0, TALK_CHAT_H.1, c[2], c[3]], [x, screen[1] + 0.02, a[2], a[3]])
+            let b = INK_TALK_CHAT_BOX;
+            let at = match theme {
+                "relax-deluxe" => RELAX_TALK_CHAT,
+                "black-white" => (b[0] + (b[2] - c[2]) / 2.0, b[1] + b[3] - c[3] - 20.0 / 1080.0),
+                _ => TALK_CHAT_H,
+            };
+            ([at.0, at.1, c[2], c[3]], [x, screen[1] + 0.02, a[2], a[3]])
         }
     };
     sc.items.push(item(CHAT_SOURCE, chat));
@@ -199,7 +241,7 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
     p.sources.push(overlay_source(ALERTS_SOURCE, "alerts"));
     for sc in &mut p.scenes {
         if is_talk(sc) {
-            place_talk(sc, &sources, format, hud);
+            place_talk(sc, &sources, format, hud, theme);
             continue;
         }
         // Scène de jeu avec webcam en incrustation : placement anti-occlusion.
@@ -220,8 +262,10 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
         }
         // Une source Navigateur n'a qu'une taille (celle de son premier emplacement) : en mode
         // anti-occlusion, chat et alertes gardent donc les rectangles HUD dans toutes les scènes.
+        let page = sc.items.iter().any(|it| is_page(&sources, it));
+        let page_chat = |r: [f64; 4]| if theme == "black-white" && page && format == Format::Horizontal { [INK_PAGE_CHAT.0, INK_PAGE_CHAT.1, r[2], r[3]] } else { r };
         if hud {
-            sc.items.push(item(CHAT_SOURCE, CHAT_HUD));
+            sc.items.push(item(CHAT_SOURCE, page_chat(CHAT_HUD)));
             sc.items.push(item(ALERTS_SOURCE, ALERTS_HUD));
             continue;
         }
@@ -235,13 +279,61 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
                     Some(None) => false,
                     None => true,
                 };
-                (if left { CHAT_H_LEFT } else { CHAT_H_RIGHT }, ALERTS_H)
+                let chat = if theme == "relax-deluxe" && page { RELAX_PAGE_CHAT } else if left { CHAT_H_LEFT } else { CHAT_H_RIGHT };
+                (page_chat(chat), ALERTS_H)
             }
         };
         sc.items.push(item(CHAT_SOURCE, chat));
         sc.items.push(item(ALERTS_SOURCE, alerts));
     }
     p
+}
+
+/// Ajoute la barre d'objectif (looks `deluxe`) aux scènes de jeu, de discussion et Just Chatting ; les
+/// écrans plein cadre l'ont dans leur page. Au-dessus de la caméra en incrustation (dessous si elle
+/// est en haut de l'image), sinon dans le coin libre au-dessus du bandeau.
+pub fn add_goal(p: &mut Preset, format: Format, theme: &str) {
+    let Some(ov) = p.overlay.as_mut() else { return };
+    let sources = p.sources.clone();
+    let kind = |it: &ItemSpec| kind_of(&sources, &it.source);
+    let mut used = false;
+    for sc in &mut p.scenes {
+        if sc.items.iter().any(|it| is_page(&sources, it)) {
+            continue;
+        }
+        let pip = sc.items.iter().find(|it| kind(it).0 == "webcam").and_then(|it| it.rect);
+        let rect = match format {
+            Format::Vertical if is_talk(sc) || pip.is_some() => GOAL_CAM_V,
+            Format::Vertical => GOAL_FULL_V,
+            Format::Horizontal => {
+                let (w, h) = GOAL_SIZE_H;
+                let (x, y) = match pip {
+                    _ if is_talk(sc) => if theme == "black-white" { GOAL_TALK_INK } else { GOAL_TALK_H },
+                    // Placement FPS : sous le bandeau, hors du killfeed.
+                    Some(r) if r == CAM_HUD => (r[0] + r[2] - w, BAR_HUD[1] + BAR_HUD[3] + GOAL_GAP),
+                    Some([cx, cy, cw, ch]) => {
+                        let right = cx + cw / 2.0 > 0.5;
+                        let y = if cy >= h + GOAL_GAP + 0.05 { cy - h - GOAL_GAP } else { cy + ch + GOAL_GAP };
+                        (if right { cx + cw - w } else { cx }, y)
+                    }
+                    // Caméra plein cadre : coin opposé au chat.
+                    None => {
+                        let chat_right = sc.items.iter().find(|it| it.source == CHAT_SOURCE).and_then(|it| it.rect).is_some_and(|r| r[0] > 0.5);
+                        (if chat_right { 0.012 } else { 0.988 - w }, 0.945 - h)
+                    }
+                };
+                [x, y, w, h]
+            }
+        };
+        // Sous le chat et les alertes, qui restent au-dessus de tout.
+        let at = sc.items.iter().position(|it| it.source == CHAT_SOURCE).unwrap_or(sc.items.len());
+        sc.items.insert(at, item(GOAL_SOURCE, rect));
+        used = true;
+    }
+    if used {
+        ov.elements.push(crate::overlay::GOAL.into());
+        p.sources.push(overlay_source(GOAL_SOURCE, crate::overlay::GOAL));
+    }
 }
 
 /// Emplacement des éléments d'une scène, pour l'aperçu de l'application : mêmes
@@ -257,6 +349,7 @@ pub struct PreviewLayout {
     pub bar: Option<[f64; 4]>,
     pub chat: Option<[f64; 4]>,
     pub alerts: Option<[f64; 4]>,
+    pub goal: Option<[f64; 4]>,
     pub backdrop: bool,
     /// Scène Just Chatting : décor `just_chatting` sous l'écran et la caméra.
     pub talk: bool,
@@ -289,6 +382,7 @@ fn preview_scene(adapted: &Preset, sc: &crate::preset::SceneSpec) -> PreviewLayo
         bar: overlay("info_bar"),
         chat,
         alerts: overlay("alerts"),
+        goal: overlay(crate::overlay::GOAL),
         backdrop: sc.items.iter().any(|it| kind(&it.source).1 == Some("backdrop")),
         talk,
         hud: chat == Some(CHAT_HUD),
@@ -304,17 +398,17 @@ mod tests {
     fn preview_uses_the_injected_positions() {
         let all = |id: &str, f, th: &str| preview(&adapt(&preset::find(id, None).unwrap(), f, th));
         let get = |id: &str, f, th: &str| all(id, f, th).remove(0);
-        let p = get("fps-competitif", Format::Horizontal, "tryhard");
+        let p = get("fps-competitif", Format::Horizontal, "black-white");
         assert!(p.hud && p.scene == "Jeu" && p.cam == Some(CAM_HUD) && p.frame == Some(CAM_HUD) && p.bar == Some(BAR_HUD));
-        let p = get("lets-play", Format::Horizontal, "tryhard");
+        let p = get("lets-play", Format::Horizontal, "black-white");
         assert!(!p.hud && p.chat == Some(CHAT_H_RIGHT), "webcam à gauche : chat à droite");
-        let p = get("fps-competitif", Format::Vertical, "studio");
+        let p = get("fps-competitif", Format::Vertical, "holo-topo");
         assert!(p.backdrop && p.cam == Some(CAM_V) && p.game == Some(GAME_V));
-        assert_eq!(get("just-chatting", Format::Horizontal, "studio").scene, "Discussion");
-        assert_eq!(get("live-irl", Format::Horizontal, "studio").scene, "IRL");
+        assert_eq!(get("just-chatting", Format::Horizontal, "holo-topo").scene, "Discussion");
+        assert_eq!(get("live-irl", Format::Horizontal, "holo-topo").scene, "IRL");
         for id in ["fps-competitif", "lets-play", "just-chatting", "live-irl"] {
             for (f, cam, screen) in [(Format::Horizontal, TALK_CAM_H, TALK_SCREEN_H), (Format::Vertical, TALK_CAM_V, TALK_SCREEN_V)] {
-                let v = all(id, f, "tryhard");
+                let v = all(id, f, "holo-topo");
                 assert_eq!(v.len(), 2, "{id}");
                 assert!(v[1].talk && v[1].scene == "Just Chatting" && v[1].cam == Some(cam) && v[1].frame == Some(cam) && v[1].game == Some(screen), "{id} {f:?}");
                 assert!(!v[0].talk);
@@ -386,7 +480,7 @@ mod tests {
 
     #[test]
     fn vertical_stacks_cam_game_bar_chat() {
-        let p = adapt(&preset::find("fps-competitif", None).unwrap(), Format::Vertical, "tryhard");
+        let p = adapt(&preset::find("fps-competitif", None).unwrap(), Format::Vertical, "black-white");
         assert_eq!(rect_of(&p, "Jeu", "Webcam"), Some(CAM_V));
         assert_eq!(rect_of(&p, "Jeu", "Cadre Webcam"), Some(CAM_V));
         assert_eq!(rect_of(&p, "Jeu", "Capture Écran"), Some(GAME_V));
@@ -412,7 +506,8 @@ mod tests {
     #[test]
     fn hud_safe_theme_keeps_fps_hud_clear() {
         let base = preset::find("fps-competitif", None).unwrap();
-        let p = adapt(&base, Format::Horizontal, "tryhard");
+        let mut p = adapt(&base, Format::Horizontal, "black-white");
+        add_goal(&mut p, Format::Horizontal, "black-white");
         let jeu = p.scenes.iter().find(|s| s.name == "Jeu").unwrap();
         let mut checked = 0;
         for it in &jeu.items {
@@ -422,19 +517,19 @@ mod tests {
             }
             checked += 1;
         }
-        assert_eq!(checked, 5, "webcam, cadre, bandeau, chat, alertes");
+        assert_eq!(checked, 6, "webcam, cadre, bandeau, chat, alertes, objectif");
         // webcam et cadre restent superposés, le bandeau est sous la webcam
         assert_eq!(rect_of(&p, "Jeu", "Webcam"), rect_of(&p, "Jeu", "Cadre Webcam"));
         const { assert!(BAR_HUD[1] >= CAM_HUD[1] + CAM_HUD[3]) };
         // les autres thèmes et le vertical gardent leur placement
-        assert_eq!(rect_of(&adapt(&base, Format::Horizontal, "studio"), "Jeu", CHAT_SOURCE), Some(CHAT_H_LEFT));
-        assert_eq!(rect_of(&adapt(&base, Format::Vertical, "tryhard"), "Jeu", CHAT_SOURCE), Some(CHAT_V));
-        // hors FPS (tag absent) : placement habituel, même avec FPS Tryhard
+        assert_eq!(rect_of(&adapt(&base, Format::Horizontal, "holo-topo"), "Jeu", CHAT_SOURCE), Some(CHAT_H_LEFT));
+        assert_eq!(rect_of(&adapt(&base, Format::Vertical, "black-white"), "Jeu", CHAT_SOURCE), Some(CHAT_V));
+        // hors FPS (tag absent) : placement habituel, même avec Black and White
         let lp = preset::find("lets-play", None).unwrap();
         assert!(!is_fps(&lp) && is_fps(&base));
-        assert!(adapt(&lp, Format::Horizontal, "tryhard").scenes.iter().flat_map(|s| s.items.iter()).all(|it| it.rect != Some(CHAT_HUD)));
+        assert!(adapt(&lp, Format::Horizontal, "black-white").scenes.iter().flat_map(|s| s.items.iter()).all(|it| it.rect != Some(CHAT_HUD)));
         // chat et alertes : même taille dans toutes les scènes (une source = une taille)
-        assert_eq!(rect_of(&p, "Starting Soon", CHAT_SOURCE), Some(CHAT_HUD));
+        assert_eq!(rect_of(&p, "Starting Soon", CHAT_SOURCE), Some([INK_PAGE_CHAT.0, INK_PAGE_CHAT.1, CHAT_HUD[2], CHAT_HUD[3]]));
     }
 
     /// Une source Navigateur OBS n'a qu'une taille (width/height, prise au premier emplacement) :
@@ -455,6 +550,44 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Looks `deluxe` : objectif visible hors écrans plein cadre, sans gêner le reste, et cotes de
+    /// l'écran partagé identiques à celles du décor (theme.css).
+    #[test]
+    fn goal_bar_has_a_clear_place_everywhere() {
+        for base in preset::load_all(None).0 {
+            for (f, th) in [Format::Horizontal, Format::Vertical].into_iter().flat_map(|f| crate::overlay::THEMES.iter().filter(|t| t.deluxe).map(move |t| (f, t.id))) {
+                let mut p = adapt(&base, f, th);
+                add_goal(&mut p, f, th);
+                let mut sizes = vec![];
+                for sc in &p.scenes {
+                    let goal = sc.items.iter().find(|i| i.source == GOAL_SOURCE).and_then(|i| i.rect);
+                    let full = sc.items.iter().any(|i| is_page(&p.sources, i));
+                    let chat = sc.items.iter().find(|i| i.source == CHAT_SOURCE).and_then(|i| i.rect).unwrap();
+                    assert!(!full || f == Format::Vertical || chat[0] >= 1156.0 / 1920.0, "chat sur le texte de « {} »", sc.name);
+                    assert_eq!(goal.is_none(), full, "{} / {}", p.meta.id, sc.name);
+                    assert_eq!(sc.items.last().unwrap().source, ALERTS_SOURCE);
+                    let Some(g) = goal else { continue };
+                    assert!(g[0] >= 0.0 && g[1] >= 0.0 && g[0] + g[2] <= 1.0 && g[1] + g[3] <= 1.0, "{g:?}");
+                    sizes.push([g[2], g[3]]);
+                    for it in sc.items.iter().filter(|i| i.source != GOAL_SOURCE && i.source != ALERTS_SOURCE) {
+                        let cam = kind_of(&p.sources, &it.source).0 == "webcam" || kind_of(&p.sources, &it.source).1 == Some("webcam_frame") || it.source.starts_with("Flux");
+                        // En 9:16, elle est posée sur le bas de la caméra, faute d'autre place sûre.
+                        if let Some(r) = it.rect.filter(|_| !(cam && f == Format::Vertical)) {
+                            assert!(!overlaps(g, r), "{} / {} : objectif sur « {} »", p.meta.id, sc.name, it.source);
+                        }
+                    }
+                }
+                assert!(!sizes.is_empty() && sizes.windows(2).all(|w| w[0] == w[1]), "une source Navigateur = une taille");
+                assert!(preview(&p).iter().all(|v| v.goal.is_some()));
+            }
+        }
+        let rem = |v: f64| (v * 10.0).round() / 10.0;
+        for (css, r) in [(include_str!("../../../templates/overlays/relax-deluxe/theme.css"), RELAX_TALK_SCREEN), (include_str!("../../../templates/overlays/black-white/theme.css"), INK_TALK_SCREEN), (include_str!("../../../templates/overlays/black-white/theme.css"), INK_TALK_CHAT_BOX)] {
+            let want = format!("left: {}rem; top: {}rem; width: {}rem; height: {}rem;", rem(r[0] * 192.0), rem(r[1] * 108.0), rem(r[2] * 192.0), rem(r[3] * 108.0));
+            assert!(css.contains(&want), "theme.css .jc-* ≠ {want}");
         }
     }
 }

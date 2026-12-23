@@ -67,9 +67,8 @@ $list = foreach ($p in ($meta.packages | Where-Object source | Sort-Object name,
         $texts[$t].Add("$($p.name) $($p.version)")
     }
 }
-$three = [IO.File]::ReadAllText((Join-Path $root 'templates\overlays\_vendor\THREE-LICENSE.txt')).Trim()
 $sep = "`n`n" + ('=' * 78) + "`n"
-$body = "LiveSetup v$version : composants tiers`n`nThree.js r188 - MIT - https://threejs.org`n" + ($list -join "`n") + $sep + "Three.js`n`n$three"
+$body = "LiveSetup v$version : composants tiers`n`n" + ($list -join "`n")
 foreach ($t in $texts.Keys) { $body += $sep + ($texts[$t] -join ', ') + "`n`n$t" }
 [IO.File]::WriteAllText((Join-Path $out 'LICENCES-TIERCES.txt'), $body.Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding $true))
 

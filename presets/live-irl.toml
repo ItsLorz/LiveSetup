@@ -49,7 +49,7 @@ kind = "global_desktop"
 volume_db = -10.0
 
 [overlay]
-theme = "studio"
+theme = "relax-deluxe"
 elements = ["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "just_chatting"]
 
 [[sources]]

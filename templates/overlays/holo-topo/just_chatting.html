@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- LiveSetup — HOLO VIP · décor de la scène « Just Chatting ». Sous la capture d'écran et la caméra (positions :
+     layout.rs, TALK_*) : relief topographique, filet fin autour de l'écran, titre éditorial dessous.
+     100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Just Chatting — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr jc ht" data-element="just_chatting" data-topo="full">
+  <div class="fx" aria-hidden="true"><div class="fx-bg"></div><div class="topo"><div class="topo-light"><i></i></div></div></div>
+  <div class="jc-screen" aria-hidden="true"><i class="k1"></i><i class="k2"></i></div>
+  <section class="jc-sign">
+    <div class="jc-head" style="--i:1"><i class="arw"><svg viewBox="0 0 24 24"><path d="M7 5h12v12h-3.2V10.5L7.3 19 5 16.7l8.5-8.5H7z"/></svg></i><h1 class="jc-title"><span class="out">Just</span> <span>Chatting</span></h1></div>
+    <div class="jc-line" style="--i:2"><div class="jc-name brand">{{pseudo}}</div><div class="socials">{{{socials}}}</div></div>
+  </section>
+  <i class="dots d3" aria-hidden="true"></i>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

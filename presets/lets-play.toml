@@ -66,7 +66,7 @@ app = "Spotify.exe"
 volume_db = -20.0
 
 [overlay]
-theme = "studio"
+theme = "relax-deluxe"
 elements = ["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "just_chatting"]
 
 [[sources]]
@@ -123,8 +123,8 @@ name = "Jeu"
 role = "game"
 items = [
   { source = "Capture Écran", fit = "canvas" },
-  { source = "Webcam", rect = [0.015, 0.66, 0.26, 0.31], scale = "cover" },
-  { source = "Cadre Webcam", rect = [0.015, 0.66, 0.26, 0.31] },
+  { source = "Webcam", rect = [0.015, 0.63, 0.26, 0.31], scale = "cover" },
+  { source = "Cadre Webcam", rect = [0.015, 0.63, 0.26, 0.31] },
   { source = "Bandeau Infos", rect = [0.0, 0.955, 1.0, 0.045] },
 ]
 

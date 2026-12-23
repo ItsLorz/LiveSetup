@@ -1,7 +1,7 @@
 // LiveSetup — galerie d'aperçu des overlays (voir preview-gallery.html).
 'use strict';
 const OV = 'http://overlay.localhost';
-const LOOKS = [['studio', '3D Studio'], ['eclipse', 'Éclipse'], ['tryhard', 'FPS Tryhard']];
+const LOOKS = [['relax-deluxe', 'Relax Deluxe'], ['holo-topo', 'HOLO VIP'], ['black-white', 'Black and White']];
 const SCENES = [['starting', 'Starting Soon'], ['game', 'Jeu'], ['talk', 'Just Chatting'], ['brb', 'Pause'], ['ending', 'Fin'], ['webcam', 'Webcam'], ['chat', 'Chat'], ['alerts', 'Alertes']];
 // Mêmes rectangles que l'injection (crates/livesetup-core/src/layout.rs) : [x, y, w, h] en fraction du canvas.
 const LAYOUT = {
@@ -15,8 +15,14 @@ const TALK = {
   h: { screen: [40 / 1920, 40 / 1080, 1088 / 1920, 612 / 1080], cam: [1160 / 1920, 40 / 1080, 720 / 1920, 405 / 1080], chat: [1160 / 1920, 480 / 1080, 0.22, 0.52] },
   v: { screen: [40 / 1080, 787 / 1920, 1000 / 1080, 562 / 1920], cam: [40 / 1080, 185 / 1920, 1000 / 1080, 562 / 1920], chat: [0.03, 0.765, 0.62, 0.165] },
 };
-const HUD = [['minimap', [0.015, 0.03, 0.15, 0.27]], ['killfeed', [0.76, 0.04, 0.225, 0.13]], ['score', [0.40, 0.01, 0.20, 0.06]], ['vie', [0.02, 0.9, 0.16, 0.07]], ['munitions', [0.82, 0.9, 0.16, 0.07]]];
+// Black and White : écran à gauche, caméra et chat encadré à droite (layout.rs, INK_TALK_*).
+const INK_TALK = { screen: [56 / 1920, 60 / 1080, 1248 / 1920, 702 / 1080], cam: [1368 / 1920, 60 / 1080, 512 / 1920, 288 / 1080], chat: [1432 / 1920, 534 / 1080, 0.2, 0.40] };
+// Relax Deluxe : écran, caméra et chat dans le grand cadre ; barre d'objectif (layout.rs, RELAX_*, GOAL_*).
+const RELAX_TALK = { screen: [524 / 1920, 52 / 1080, 1200 / 1920, 675 / 1080], cam: [524 / 1920, 750 / 1080, 496 / 1920, 279 / 1080], chat: [62 / 1920, 200 / 1080, 0.22, 0.52] };
+const GOAL = { h: [0.985 - 400 / 1920, 0.735 - 90 / 1080, 400 / 1920, 80 / 1080], hud: [0.985 - 400 / 1920, 0.636 + 10 / 1080, 400 / 1920, 80 / 1080], talk: [1444 / 1920, 949 / 1080, 400 / 1920, 80 / 1080], ink: [904 / 1920, 948 / 1080, 400 / 1920, 80 / 1080], v: [0.05, 0.3315, 480 / 1080, 96 / 1920] };
+const HUD = [['killfeed', [0.76, 0.04, 0.225, 0.13]]]; // le reste de l'interface est déjà sur l'image
 const ALERTS = {
+  follow: { kind: 'follow', kicker: 'Nouveau follow', name: 'Lunaa', detail: 'suit la chaîne', test: true },
   sub: { kind: 'sub', kicker: 'Nouvel abonné', name: 'Kaelyn', detail: 'Abonnement Tier 1', test: true },
   gift: { kind: 'gift', kicker: 'Abonnements offerts', name: 'NoxFR', detail: '5 abonnements offerts à la commu !', test: true },
   raid: { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !', test: true },
@@ -24,7 +30,7 @@ const ALERTS = {
 };
 const q = new URLSearchParams(location.search);
 const S = {
-  look: LOOKS.some((l) => l[0] === q.get('look')) ? q.get('look') : 'eclipse',
+  look: LOOKS.some((l) => l[0] === q.get('look')) ? q.get('look') : 'relax-deluxe',
   fmt: q.get('fmt') === 'v' ? 'v' : 'h',
   scene: SCENES.some((s) => s[0] === q.get('scene')) ? q.get('scene') : 'starting',
   phase: 'live', ver: 0,
@@ -94,7 +100,7 @@ function render() {
   // Caméra factice : dans la fenêtre du cadre, découpée comme dans OBS (cam-shape.js).
   const cam = (r) => { const p = px(r), c = camWindow(S.look, p.w, p.h); return `<div class="cam" style="left:${p.x + c.x}px;top:${p.y + c.y}px;width:${c.w}px;height:${c.h}px;clip-path:${c.clip}"></div>`; };
   const full = [0, 0, 1, 1];
-  const hud = !vert && S.look === 'tryhard';
+  const ink = S.look === 'black-white', hud = !vert && ink, relax = S.look === 'relax-deluxe', goal = ink || relax;
   const L = LAYOUT[vert ? 'v' : hud ? 'hud' : 'h'];
   let html = '', note = '';
   switch (S.scene) {
@@ -106,13 +112,13 @@ function render() {
         ? frame('backdrop', full) + `<div class="game" style="${box(L.game)}"></div>`
         : `<div class="game hud" style="${box(full)}">${hud ? HUD.map(([n, r]) => `<i style="${box(r)}">${n}</i>`).join('') : ''}</div>`;
       html += cam(L.cam) + frame('webcam_frame', L.cam) + frame('info_bar', L.bar)
-        + frame('chat', L.chat, true) + frame('alerts', L.alerts, true);
-      note = hud ? 'Jeu · placement « hors interface FPS » (minimap, killfeed, score, munitions dégagés)' : 'Jeu · jeu et webcam fictifs (dessinés en CSS)';
+        + (goal ? frame('goal', vert ? GOAL.v : hud ? GOAL.hud : GOAL.h) : '') + frame('chat', L.chat, true) + frame('alerts', L.alerts, true);
+      note = hud ? 'Jeu · placement « hors interface FPS » (minimap, killfeed, score, munitions dégagés)' : 'Jeu · image et webcam fictives';
       break;
     case 'talk': {
-      const t = TALK[S.fmt], chat = hud ? [t.chat[0], t.chat[1], L.chat[2], L.chat[3]] : t.chat;
+      const t = vert ? TALK.v : relax ? RELAX_TALK : ink ? INK_TALK : TALK.h, chat = t.chat;
       html = frame('just_chatting', full) + `<div class="game" style="${box(t.screen)}"></div>` + cam(t.cam) + frame('webcam_frame', t.cam)
-        + (vert ? frame('info_bar', L.bar) : '') + frame('chat', chat, true);
+        + (vert ? frame('info_bar', L.bar) : '') + (goal ? frame('goal', vert ? GOAL.v : ink ? GOAL.ink : GOAL.talk) : '') + frame('chat', chat, true);
       note = 'Just Chatting · caméra et écran visibles ensemble';
       break;
     }

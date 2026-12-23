@@ -4,7 +4,7 @@
 'use strict';
 
 const T = window.__TAURI__;
-const invoke = (cmd, args) => T.core.invoke(cmd, args);
+const invoke = (cmd, args, options) => T.core.invoke(cmd, args, options);
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -255,15 +255,48 @@ function renderInstalledBanner() {
 
 // ── 2. Look ───────────────────────────────────────────────────────────────
 const BRAND_TEXT = ['pseudo', 'starting_title', 'starting_subtitle', 'brb_title', 'brb_subtitle', 'ending_title', 'ending_subtitle', 'font'];
+const LOOK_TEXTS = BRAND_TEXT.slice(1, 7); // même ordre que ThemeInfo.texts
 const BRAND_COLORS = ['accent', 'accent2', 'background'];
 
+// Réglages propres au look : barre d'objectif (looks « deluxe »), effets d'alerte, transition et ambiances.
+const look = () => S.themes.find((x) => x.id === S.cfg.branding.theme) || S.themes[0];
+const ALERT_FX = [['bloom', 'Bloom'], ['split', 'Color Split'], ['crt', 'CRT / Scanlines'], ['vhs', 'VHS Slice'], ['ghost', 'Ghost Rift']];
+const GOAL_LABELS = { followers: 'Objectif followers', subs: 'Objectif abonnés', custom: 'Objectif du live' };
+$('#fx-chips').innerHTML = ALERT_FX.map(([id, name]) => `<label class="afx"><input type="checkbox" value="${id}"><span>${name}</span></label>`).join('');
+function renderPalettes() {
+  const list = look().palettes, b = S.cfg.branding;
+  $('#palette-field').hidden = list.length < 2;
+  $('#palettes').innerHTML = list.length < 2 ? '' : list.map((p, i) => {
+    const on = [b.accent, b.accent2, b.background].every((c, k) => c.toUpperCase() === p.colors[k]);
+    return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-i="${i}"><i style="background:linear-gradient(135deg, ${p.colors[0]} 0 58%, ${p.colors[1]} 58%)"></i>${esc(p.name)}</button>`;
+  }).join('');
+}
+function renderDeluxe() {
+  const tr = !!look().transition, g = S.cfg.branding.goal;
+  $('#deluxe').hidden = !look().deluxe;
+  $('#tr-field').hidden = $('#act-transition').hidden = !tr;
+  $('#fx-field').hidden = !look().alert_fx;
+  $('#tr-name').textContent = look().transition_name;
+  $('#pv-actions [data-act="scene"]').hidden = tr;
+  $('#goal-form').hidden = !g.enabled;
+  $('#g-hint').hidden = !g.enabled;
+  $('#g-hint').textContent = g.kind === 'followers' ? 'Une fois Twitch connecté (étape 4), le vrai total s\'affiche et suit chaque nouveau follow.'
+    : g.kind === 'subs' ? 'Chaque abonnement reçu pendant tes lives s\'ajoute au nombre de départ.'
+    : 'Tu mets les chiffres à jour ici.';
+}
 function fillBrandForm() {
   const b = S.cfg.branding;
   BRAND_TEXT.forEach((f) => { $('#b-' + f).value = b[f]; });
   BRAND_COLORS.forEach((f) => { $('#b-' + f).value = b[f].toLowerCase(); });
   $('#b-countdown').value = Math.min(b.countdown_minutes, 30);
+  $('#g-enabled').checked = b.goal.enabled;
+  ['kind', 'label', 'current', 'target'].forEach((k) => { $('#g-' + k).value = b.goal[k]; });
+  $$('#fx-chips input').forEach((i) => { i.checked = b.alert_fx.includes(i.value); });
+  $('#b-transition').checked = b.transition;
   renderCountdown();
   renderSocials();
+  renderPalettes();
+  renderDeluxe();
 }
 function renderCountdown() {
   const v = +$('#b-countdown').value;
@@ -276,6 +309,10 @@ function readBrand() {
   BRAND_COLORS.forEach((f) => { b[f] = $('#b-' + f).value.toUpperCase(); });
   b.countdown_minutes = +$('#b-countdown').value;
   b.pseudo = b.pseudo.trim();
+  const int = (id, min) => Math.min(9999999, Math.max(min, Math.round(+$(id).value) || 0));
+  b.goal = { enabled: $('#g-enabled').checked, kind: $('#g-kind').value, label: $('#g-label').value.trim() || GOAL_LABELS[$('#g-kind').value], current: int('#g-current', 0), target: int('#g-target', 1) };
+  b.alert_fx = $$('#fx-chips input').filter((i) => i.checked).map((i) => i.value);
+  b.transition = $('#b-transition').checked;
 }
 function renderSocials() {
   const list = S.cfg.branding.socials;
@@ -288,12 +325,10 @@ function renderSocials() {
   $('#add-social').hidden = list.length >= 6;
 }
 
-// Vignettes : rendu réduit (`?thumb` : 3D à ~0,4 px/px, 24 i/s) et **une seule vignette animée à
+// Vignettes : rendu réduit (`?thumb` : décor à ~0,4 px/px, 24 i/s) et **une seule vignette animée à
 // la fois** (celle survolée) ; les autres s'arrêtent sur leur image après l'entrée (setPaused).
-// Diagnostic (2026-12-22) : 3 rendus Three.js 1920×1080 pleine définition + ceux de l'aperçu
-// saturent le GPU quand un jeu tourne et dépassent la limite de contextes WebGL de WebView2 lors
-// des rechargements rapides → contexte perdu = vignette noire. Le thème bascule désormais sur
-// son décor CSS si le contexte est perdu (studio-scene.js), jamais sur du noir.
+// Trois écrans animés en 1920×1080 en plus de l'aperçu chargeraient la carte graphique pour rien
+// quand un jeu tourne.
 const THUMB_SETTLE_MS = 2600; // durée de l'animation d'entrée avant la pause
 let thumbHover = null;
 function thumbPause(btn, paused) {
@@ -308,7 +343,7 @@ function renderThemes() {
     <button class="theme ${t.id === S.cfg.branding.theme ? 'sel' : ''}" data-id="${t.id}" aria-pressed="${t.id === S.cfg.branding.theme}">
       <div class="thumb">${frame(`${OV}/${t.id}/palette/starting_soon.html?thumb&v=${S.thumbVer}`, 1920, 1080)}</div>
       <div class="theme-info"><span><b>${esc(t.name)}</b><small>${esc(t.description)}</small></span>
-        <span class="swatches">${t.palette.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>
+        <span class="swatches">${t.palettes[0].colors.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>
     </button>`).join('');
   $$('.thumb').forEach((el) => {
     ro.observe(el);
@@ -329,16 +364,32 @@ $('#themes').addEventListener('click', (e) => {
   const b = e.target.closest('.theme');
   if (!b || b.dataset.id === S.cfg.branding.theme) return;
   readBrand();
+  const before = look().texts;
   S.cfg.branding.theme = b.dataset.id;
+  // Textes jamais personnalisés : ceux du nouveau look. Les tiens ne bougent pas.
+  LOOK_TEXTS.forEach((f, i) => { if (S.cfg.branding[f].trim() === before[i]) S.cfg.branding[f] = look().texts[i]; });
+  LOOK_TEXTS.forEach((f) => { $('#b-' + f).value = S.cfg.branding[f]; });
+  renderDeluxe();
   applyPalette();
   $$('.theme').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b); });
   pushPreview(true);
 });
-function applyPalette() {
-  const t = S.themes.find((x) => x.id === S.cfg.branding.theme);
-  if (!t) return;
-  [S.cfg.branding.accent, S.cfg.branding.accent2, S.cfg.branding.background] = t.palette;
+function applyPalette(i = 0) {
+  [S.cfg.branding.accent, S.cfg.branding.accent2, S.cfg.branding.background] = look().palettes[i].colors;
   BRAND_COLORS.forEach((f) => { $('#b-' + f).value = S.cfg.branding[f].toLowerCase(); });
+  renderPalettes();
+}
+$('#palettes').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  applyPalette(+b.dataset.i);
+  liveColors();
+});
+// Couleurs appliquées à chaud (setTheme) : l'aperçu ne se recharge pas.
+function liveColors() {
+  const b = S.cfg.branding;
+  pvCall('setTheme', [{ accent: b.accent, accent2: b.accent2, bg: b.background }]);
+  pushPreview(false, false, false);
 }
 $('#reset-palette').addEventListener('click', () => { applyPalette(); pushPreview(true); });
 
@@ -357,19 +408,19 @@ function camMock(r, cw, ch) {
 const LAYOUTS = {};
 let layoutPending = '';
 function layoutFor(theme, fmt) {
-  const key = [S.preset, fmt, theme].join('|');
+  const goal = S.cfg.branding.goal.enabled, key = [S.preset, fmt, theme, goal].join('|');
   if (LAYOUTS[key]) return LAYOUTS[key];
   if (layoutPending !== key) {
     layoutPending = key;
-    invoke('preview_layout', { presetId: S.preset || '', format: fmt, theme })
+    invoke('preview_layout', { presetId: S.preset || '', format: fmt, theme, goal })
       .then((l) => { LAYOUTS[key] = l; if (layoutPending === key) { layoutPending = ''; if (l) renderPreview(); } })
       .catch((e) => { layoutPending = ''; $('#brand-err').textContent = 'Aperçu indisponible : ' + e; });
   }
   return null;
 }
 
-// Interface type d'un FPS (indicative) : montre que le placement « hud_safe » la laisse visible.
-const HUD_GHOSTS = [['minimap', [0.015, 0.03, 0.15, 0.27]], ['killfeed', [0.76, 0.04, 0.225, 0.13]], ['score', [0.40, 0.01, 0.20, 0.06]], ['vie', [0.02, 0.9, 0.16, 0.07]], ['munitions', [0.82, 0.9, 0.16, 0.07]]]
+// L'image de jeu montre minimap, score, vie et munitions ; le killfeed, absent, est indiqué en pointillés.
+const HUD_GHOSTS = [['killfeed', [0.76, 0.04, 0.225, 0.13]]]
   .map(([n, r]) => `<i class="ghost" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%">${n}</i>`).join('');
 
 function renderPreview() {
@@ -402,6 +453,7 @@ function renderPreview() {
       + (L.cam ? camMock(L.cam, cw, ch) : '')
       + (L.frame ? at('webcam_frame', L.frame) : '')
       + (L.bar ? at('info_bar', L.bar) : '')
+      + (L.goal ? at('goal', L.goal) : '')
       + (L.chat ? at('chat', L.chat, true) : '')
       + (L.alerts ? at('alerts', L.alerts, true) : '');
   } else if (S.pvEl === 'webcam_frame') {
@@ -413,11 +465,52 @@ function renderPreview() {
   if (vert && $('#opt-safe').checked) {
     html += '<div class="safe top">En-tête TikTok</div><div class="safe right">Boutons</div><div class="safe bottom">Commentaires · saisie</div>';
   }
-  c.innerHTML = html;
+  // Pendant une transition, la nouvelle scène se charge dessous et n'apparaît qu'au point de coupure.
+  const layer = document.createElement('div'), hold = pvTr && !pvTr.covered;
+  layer.className = 'pv-layer' + (hold ? ' wait' : '');
+  layer.innerHTML = html;
+  $$(hold ? '.pv-layer.wait' : '.pv-layer', c).forEach((x) => x.remove());
+  c.prepend(layer);
+  // Couleurs changées pendant que les pages se chargeaient : appliquées dès leur arrivée.
+  const colors = () => { const b = S.cfg.branding; return { accent: b.accent, accent2: b.accent2, bg: b.background }; }, drawn = JSON.stringify(colors());
+  $$('iframe', layer).forEach((f) => f.addEventListener('load', () => {
+    if (f.contentWindow && JSON.stringify(colors()) !== drawn) f.contentWindow.postMessage({ livesetup: { method: 'setTheme', args: [colors()] } }, '*');
+  }, { once: true }));
   fitFrames(c);
   syncPvActions();
 }
 $('#opt-safe').addEventListener('change', () => renderPreview());
+
+// ── Transition de scène dans l'aperçu : même dessin et même point de coupure que le Stinger d'OBS ──
+let pvTr = null;
+function pvStop() { if (pvTr) pvTr.stop(); }
+function pvTransition(el) {
+  pvStop();
+  const c = $('#pv-canvas'), canvas = document.createElement('canvas'), b = S.cfg.branding;
+  const tr = { covered: false, stop: () => {} };
+  canvas.className = 'pv-tr';
+  c.append(canvas);
+  pvTr = tr;
+  showTab(el);
+  pvCall('setState', [{ scene: 'LiveSetup:' + el }]);
+  tr.stop = Stinger.play(look().transition, canvas, { accent: b.accent, accent2: b.accent2, bg: b.background }, () => {
+    tr.covered = true;
+    const next = $('.pv-layer.wait', c);
+    if (!next) return; // positions pas encore reçues : renderPreview() remplacera la scène
+    $$('.pv-layer:not(.wait)', c).forEach((x) => x.remove());
+    next.classList.remove('wait');
+  }, () => { canvas.remove(); if (pvTr === tr) pvTr = null; });
+}
+// Change l'élément affiché : onglet, scène, puis dessin.
+function showTab(el) {
+  S.pvEl = el;
+  $$('#pv-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.el === el));
+  renderPreview();
+}
+const nextScene = () => {
+  const list = ['starting_soon', 'scene', 'talk', 'brb', 'ending'].filter((el) => !$(`#pv-tabs [data-el="${el}"]`).hidden);
+  return list[(list.indexOf(S.pvEl) + 1) % list.length];
+};
 
 // ── Format de l'aperçu (Twitch + TikTok : bascule 16:9 / 9:16) ──
 $('#pv-fmt').addEventListener('click', (e) => {
@@ -430,9 +523,8 @@ $('#pv-fmt').addEventListener('click', (e) => {
 // Cliquer dans les textes d'un écran affiche cet écran dans l'aperçu.
 $$('.txt-group').forEach((g) => g.addEventListener('focusin', () => {
   if (S.pvEl === g.dataset.pv) return;
-  S.pvEl = g.dataset.pv;
-  $$('#pv-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.el === S.pvEl));
-  renderPreview();
+  pvStop();
+  showTab(g.dataset.pv);
 }));
 
 // ── Chat & alertes ──
@@ -502,10 +594,12 @@ $('#chat-status').addEventListener('click', (e) => {
 ro.observe($('#pv-canvas'));
 $('#pv-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
-  S.pvEl = b.dataset.el;
-  $$('#pv-tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  renderPreview();
+  if (!b || b.dataset.el === S.pvEl) return;
+  // Changer de scène joue la transition, comme dans OBS (la webcam seule n'est pas une scène).
+  const plays = look().transition && S.cfg.branding.transition && !Stinger.reduced() && ![S.pvEl, b.dataset.el].includes('webcam_frame');
+  if (plays) return pvTransition(b.dataset.el);
+  pvStop();
+  showTab(b.dataset.el);
 });
 
 // ── Contrat des overlays dans l'aperçu ──────────────────────────────────────
@@ -530,16 +624,18 @@ $('#pv-actions').addEventListener('click', (e) => {
   const act = (e.target.closest('button') || {}).dataset?.act;
   if (act === 'alert') {
     const fresh = S.pvEl !== 'scene' && S.pvEl !== 'talk';
-    if (fresh) { S.pvEl = 'scene'; $$('#pv-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.el === 'scene')); renderPreview(); }
+    if (fresh) { pvStop(); showTab('scene'); }
     // Laisse le temps aux iframes rechargées de brancher le contrat.
     setTimeout(() => pvCall('triggerAlert', [DEMO_ALERTS[demoAlert++ % DEMO_ALERTS.length]], 'alerts'), fresh ? 900 : 0);
+  } else if (act === 'transition') {
+    pvTransition(nextScene());
   } else if (act === 'scene') {
     // Comme OBS : la page reçoit le changement de scène (sortie, glitch…), puis la source de la
     // scène suivante redémarre (`restart_when_active`) et rejoue son entrée.
     pvCall('setState', [{ scene: 'LiveSetup:aperçu-' + Date.now() }]);
     setTimeout(renderPreview, 900);
   } else if (act === 'countdown') {
-    if (S.pvEl !== 'starting_soon') { S.pvEl = 'starting_soon'; $$('#pv-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.el === 'starting_soon')); renderPreview(); setTimeout(() => pvCall('setCountdown', [10]), 1200); }
+    if (S.pvEl !== 'starting_soon') { pvStop(); showTab('starting_soon'); setTimeout(() => pvCall('setCountdown', [10]), 1200); }
     else pvCall('setCountdown', [10]);
   }
 });
@@ -574,17 +670,19 @@ $('#brand-form').addEventListener('input', (e) => {
     if (t.dataset.k === 'network') renderSocials();
   }
   if (t.id === 'b-countdown') renderCountdown();
+  if (t.id === 'g-kind' && Object.values(GOAL_LABELS).includes($('#g-label').value.trim())) $('#g-label').value = GOAL_LABELS[t.value];
+  if (t.id.startsWith('g-')) { readBrand(); renderDeluxe(); }
+  // La transition ne change rien aux pages : inutile de les recharger.
+  if (t.id === 'b-transition') return pushPreview(false, false, false);
   if (t.dataset.k) renderChatStatus();
-  // Couleurs : appliquées à chaud par setTheme (aucun rechargement : la 3D ne clignote pas).
+  // Couleurs : appliquées à chaud, sans rechargement ni clignotement.
   if (BRAND_COLORS.some((c) => t.id === 'b-' + c)) {
     readBrand();
     const b = S.cfg.branding;
-    if ([b.accent, b.accent2, b.background].every((c) => /^#[0-9A-F]{6}$/.test(c))) {
-      pvCall('setTheme', [{ accent: b.accent, accent2: b.accent2, bg: b.background }]);
-      return pushPreview(false, false, false);
-    }
+    renderPalettes();
+    if ([b.accent, b.accent2, b.background].every((c) => /^#[0-9A-F]{6}$/.test(c))) return liveColors();
   }
-  // Pseudo : mis à jour à chaud partout (vignettes comprises), sans recharger aucune page 3D.
+  // Pseudo : mis à jour à chaud partout (vignettes comprises), sans recharger aucune page.
   if (t.id === 'b-pseudo') {
     readBrand();
     renderChatStatus();
@@ -594,6 +692,7 @@ $('#brand-form').addEventListener('input', (e) => {
   }
   pushPreview();
 });
+$('#fx-test').addEventListener('click', () => $('#pv-actions [data-act="alert"]').click());
 $('#socials').addEventListener('click', (e) => {
   if (e.target.dataset.del === undefined) return;
   const [gone] = S.cfg.branding.socials.splice(+e.target.dataset.del, 1);
@@ -759,6 +858,31 @@ function readDevices() {
   S.cfg.devices.webcam_device_id = $('#map-webcam').value || null;
   S.cfg.calibrated = true;
 }
+
+// Transition d'OBS : fabriquée ici (≈ 10 s, une fois par couleurs et format), puis gardée par Rust.
+// Un échec ne bloque jamais le lancement : OBS garde alors son fondu.
+async function buildTransition(vert, onStart) {
+  try {
+    const want = await invoke('transition_wanted', { presetId: S.preset || '', vertical: vert });
+    if (!want) return true;
+    if (onStart) onStart();
+    const bytes = await new Promise((ok, ko) => {
+      const w = new Worker('transition-worker.js');
+      const end = (f, v) => { clearTimeout(timer); w.terminate(); f(v); };
+      const timer = setTimeout(() => end(ko, new Error('fabrication trop longue')), 120000);
+      w.onmessage = (e) => (e.data.bytes ? end(ok, e.data.bytes) : end(ko, new Error(e.data.error)));
+      w.onerror = (e) => end(ko, new Error(e.message || 'fabrication impossible'));
+      w.postMessage({ id: want.id, w: want.w, h: want.h, colors: { accent: want.accent, accent2: want.accent2, bg: want.bg } });
+    });
+    await invoke('transition_store', bytes, { headers: { 'x-key': want.key } });
+    return true;
+  } catch (e) {
+    console.error('transition', e);
+    toast('La transition animée n\'a pas pu être créée : OBS gardera son fondu.', 'bad');
+    return false;
+  }
+}
+window.buildTransition = buildTransition;
 
 // ── 4. Lancement : voir easy.js (checklist, clés, « Préparer et lancer mon OBS », écran final) ──
 $('#obs-test').addEventListener('click', async (e) => {
@@ -943,7 +1067,7 @@ new PerformanceObserver((_, o) => { o.disconnect(); invoke('page_ready').catch((
   const modal = $('#gallery-modal'), frameEl = $('#gallery-modal iframe');
   const close = () => { modal.hidden = true; frameEl.src = 'about:blank'; };
   $('#open-gallery').addEventListener('click', () => {
-    const look = (S.cfg && S.cfg.branding && S.cfg.branding.theme) || 'eclipse';
+    const look = (S.cfg && S.cfg.branding && S.cfg.branding.theme) || 'relax-deluxe';
     frameEl.src = `preview-gallery.html?look=${encodeURIComponent(look)}&fmt=${vertical() ? 'v' : 'h'}&pal=0`;
     modal.hidden = false;
   });

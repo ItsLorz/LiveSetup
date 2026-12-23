@@ -1,4 +1,4 @@
-//! Mode Live : logique commune à l'interface (boutons) et au daemon (raccourcis F9 / F10).
+//! Mode Live : logique commune à l'interface (boutons) et au daemon (raccourcis).
 //!
 //! « Pause » bascule entre la scène Pause du style et la scène d'avant. La scène d'avant est
 //! gardée dans `state\pause_return.txt` : un F9 (daemon) puis un clic « Reprendre » (interface)
@@ -8,8 +8,11 @@
 //! L'interface et le daemon le lisent et l'écrivent tous les deux : il n'y a qu'une vérité, elle
 //! survit à un redémarrage, et le daemon la relit avant chaque action.
 
+use crate::hotkeys::Action;
 use crate::obsws::{ObsClient, WsError};
 use crate::paths::AppPaths;
+use crate::preset::SceneSpec;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 fn return_file(app: &AppPaths) -> PathBuf {
@@ -47,6 +50,69 @@ pub fn resolve_pause(from_style: Option<&str>, scenes: &[String]) -> Option<Stri
         .find(|s| s.as_str() == "Pause")
         .or_else(|| scenes.iter().find(|s| s.to_lowercase().contains("pause")))
         .cloned()
+}
+
+/// Rôles d'un style qui conviennent à une action, par préférence. « Scène Jeu » est la scène
+/// principale : le jeu, sinon le flux IRL, sinon la discussion.
+fn roles(a: Action) -> &'static [&'static str] {
+    match a {
+        Action::Starting => &["starting"],
+        Action::Game => &["game", "irl", "chatting"],
+        Action::JustChatting => &["just_chatting"],
+        Action::PauseScene => &["brb"],
+        Action::Ending => &["ending"],
+        Action::Pause | Action::Mute => &[],
+    }
+}
+
+/// Scène de chaque raccourci pour un style (écrit dans `auto_context.json` à la préparation).
+pub fn scene_keys(scenes: &[SceneSpec]) -> BTreeMap<String, String> {
+    let find = |a: Action| roles(a).iter().find_map(|r| scenes.iter().find(|s| s.role.as_deref() == Some(*r)));
+    Action::ALL.into_iter().filter_map(|a| find(a).map(|s| (a.key().to_string(), s.name.clone()))).collect()
+}
+
+/// Scène d'un raccourci dans la collection ouverte : celle du style, sinon une scène au nom évident.
+pub fn resolve_scene(a: Action, known: &BTreeMap<String, String>, scenes: &[String]) -> Option<String> {
+    let from_style = known.get(a.key()).map(String::as_str);
+    if a == Action::PauseScene {
+        return resolve_pause(from_style, scenes);
+    }
+    if let Some(s) = from_style.filter(|n| scenes.iter().any(|s| s == n)) {
+        return Some(s.to_string());
+    }
+    let (exact, start): (&[&str], &[&str]) = match a {
+        Action::Starting => (&["starting soon"], &["starting", "démarrage", "le live commence"]),
+        Action::Game => (&["jeu", "irl", "discussion", "game"], &["jeu ", "game", "gameplay"]),
+        Action::JustChatting => (&["just chatting"], &["just chat", "discussion"]),
+        Action::Ending => (&["fin du live"], &["fin ", "ending"]),
+        _ => return None,
+    };
+    let low: Vec<String> = scenes.iter().map(|s| s.to_lowercase()).collect();
+    let pos = exact.iter().find_map(|e| low.iter().position(|s| s == e)).or_else(|| start.iter().find_map(|p| low.iter().position(|s| s.starts_with(p))));
+    pos.map(|i| scenes[i].clone())
+}
+
+/// Passe sur la scène d'un raccourci, avec la transition active d'OBS (celle du look). Renvoie son nom.
+///
+/// Aller sur la scène Pause mémorise la scène quittée, comme la touche Pause / Reprendre : celle-ci
+/// ramène donc toujours au bon endroit.
+pub fn go_to(app: &AppPaths, c: &mut ObsClient, a: Action, known: &BTreeMap<String, String>) -> Result<String, WsError> {
+    let scenes = c.scene_names()?;
+    let Some(target) = resolve_scene(a, known, &scenes) else {
+        return Err(WsError::Request { request_type: a.label().into(), code: 0, comment: format!("aucune scène « {} » dans cette collection", a.label()) });
+    };
+    let current = c.current_program_scene()?;
+    if current == target {
+        return Ok(target);
+    }
+    c.set_program_scene(&target)?;
+    if a == Action::PauseScene {
+        let _ = std::fs::create_dir_all(&app.state_dir);
+        let _ = crate::util::write_atomic(&return_file(app), current.as_bytes());
+    } else {
+        let _ = std::fs::remove_file(return_file(app));
+    }
+    Ok(target)
 }
 
 /// Où aller : (scène cible, scène à mémoriser pour le retour).
@@ -117,6 +183,29 @@ mod tests {
         assert_eq!(resolve_pause(None, &s(&["Jeu", "Petite pause"])).as_deref(), Some("Petite pause"));
         assert_eq!(resolve_pause(None, &s(&["Jeu"])), None);
         assert_eq!(resolve_pause(Some("Connexion perdue"), &s(&["IRL", "Connexion perdue"])).as_deref(), Some("Connexion perdue"));
+    }
+
+    #[test]
+    fn every_style_gives_a_scene_to_each_key() {
+        for p in crate::preset::load_all(None).0 {
+            let known = scene_keys(&p.scenes);
+            let scenes: Vec<String> = p.scenes.iter().map(|s| s.name.clone()).collect();
+            for a in Action::ALL.into_iter().filter(|a| a.is_scene()) {
+                let got = resolve_scene(a, &known, &scenes).unwrap_or_else(|| panic!("{} : {a:?}", p.meta.id));
+                // Collection préparée par une version plus ancienne : même résultat par le nom.
+                assert_eq!(resolve_scene(a, &BTreeMap::new(), &scenes), if got == "Connexion perdue" { None } else { Some(got) }, "{} : {a:?}", p.meta.id);
+            }
+        }
+    }
+
+    #[test]
+    fn renamed_or_missing_scenes() {
+        let known = BTreeMap::from([("game".to_string(), "Mon jeu".to_string())]);
+        assert_eq!(resolve_scene(Action::Game, &known, &s(&["Jeu", "Mon jeu"])).as_deref(), Some("Mon jeu"));
+        assert_eq!(resolve_scene(Action::Game, &known, &s(&["Pause", "JEU"])).as_deref(), Some("JEU"), "scène du style supprimée");
+        assert_eq!(resolve_scene(Action::Ending, &known, &s(&["Finale", "Fin de soirée"])).as_deref(), Some("Fin de soirée"));
+        assert_eq!(resolve_scene(Action::Starting, &known, &s(&["Jeu"])), None);
+        assert_eq!(resolve_scene(Action::Mute, &known, &s(&["Jeu"])), None);
     }
 
     #[test]

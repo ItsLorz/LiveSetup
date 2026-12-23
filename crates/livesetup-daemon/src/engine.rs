@@ -16,7 +16,8 @@
 //! Le mode manuel est lu dans `state\scenes-manuel` à chaque réveil, avant toute action.
 
 use livesetup_core::health::{self, Health};
-use livesetup_core::hotkeys::{Action, Binding};
+use livesetup_core::hotkeys::{parse, Action};
+use livesetup_core::keywatch::Watch;
 use crate::rules::{self, Debouncer, Observed};
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::inject::{load_auto_context, AutoContextFile};
@@ -33,10 +34,14 @@ pub enum Event {
     /// Le mode manuel a changé (menu de l'icône) : relire l'état tout de suite.
     Wake,
     Reload,
-    /// Raccourci global pressé (WM_HOTKEY reçu par le thread principal).
+    /// Raccourci global pressé (thread d'écoute, voir `livesetup_core::keywatch`).
     Hotkey(Action),
+    /// État de chaque raccourci, pour l'interface.
+    Keys(Vec<(Action, &'static str)>),
     /// Nouveau follow Twitch (thread `follows`) : pseudo affiché.
     Follow(String),
+    /// Nombre total de followers (barre d'objectif des overlays).
+    Followers(u64),
     /// Ligne de journal d'un autre thread.
     Note(String),
     Quit,
@@ -46,8 +51,10 @@ pub enum Event {
 pub enum Ui {
     /// (texte d'infobulle, état)
     Status(String, State),
-    /// Raccourcis à (ré)enregistrer par le thread principal (RegisterHotKey est lié au thread).
-    Hotkeys(Vec<(Action, Binding)>),
+    /// Touches à écouter.
+    Hotkeys(Watch),
+    /// Renouveler les crochets clavier (Windows retire en silence celui qui a trop tardé).
+    Rehook,
     /// Mode manuel : coche du menu de l'icône.
     Manual(bool),
 }
@@ -66,6 +73,8 @@ const AUTH_RETRY: Duration = Duration::from_secs(300);
 const TODO_RETRY: Duration = Duration::from_secs(5);
 /// Port du bus occupé (ancienne instance en cours d'arrêt, autre programme) : nouvel essai.
 const BUS_RETRY: Duration = Duration::from_secs(15);
+/// Renouvellement des crochets clavier : au plus une fois par minute, sur un changement de fenêtre.
+const REHOOK_EVERY: Duration = Duration::from_secs(60);
 /// Délai maximum avant de voir un changement de mode fait dans l'interface.
 const MODE_EVERY: Duration = Duration::from_secs(5);
 
@@ -125,8 +134,10 @@ pub struct Engine<F: Fn(Ui)> {
     next_ms: Instant,
     /// Confirmation brève d'un raccourci (« Micro coupé »), affichée 4 s dans l'infobulle.
     flash: Option<(String, Instant)>,
-    /// Raccourcis actuellement demandés au thread principal.
-    hotkeys: Vec<(Action, Binding)>,
+    /// Touches choisies, écoutées seulement quand OBS est ouvert : le reste du temps, F5 actualise
+    /// toujours la page du navigateur.
+    watch: Watch,
+    next_rehook: Instant,
     /// Micro global (mic1) : Some(true) = ouvert. Diffusé aux overlays (setState { mic }).
     mic: Option<bool>,
     next_mic: Instant,
@@ -161,7 +172,8 @@ impl<F: Fn(Ui)> Engine<F> {
             ms: None,
             next_ms: now,
             flash: None,
-            hotkeys: Vec::new(),
+            watch: Watch::default(),
+            next_rehook: now + REHOOK_EVERY,
             mic: None,
             next_mic: now,
         };
@@ -191,7 +203,7 @@ impl<F: Fn(Ui)> Engine<F> {
         true
     }
 
-    /// Relit les raccourcis de `config.toml` et les transmet au thread principal s'ils ont changé.
+    /// Relit les raccourcis de `config.toml` et les transmet au thread d'écoute s'ils ont changé.
     fn load_hotkeys(&mut self) {
         // Fichier illisible : on garde les raccourcis en place (jamais les touches par défaut, que
         // l'utilisateur a peut-être désactivées). LiveSetup répare le fichier à son ouverture.
@@ -202,15 +214,25 @@ impl<F: Fn(Ui)> Engine<F> {
                 return;
             }
         };
-        let wanted = cfg.hotkeys.bindings();
-        if wanted != self.hotkeys {
-            (self.log)(&if cfg.hotkeys.enabled {
-                format!("raccourcis : Pause = {}, Micro = {}", cfg.hotkeys.pause, cfg.hotkeys.mute)
+        let h = &cfg.hotkeys;
+        let wanted = Watch { keys: h.bindings(), consume: h.consume, armed: self.watch.armed };
+        if wanted != self.watch {
+            (self.log)(&if h.enabled {
+                let list: Vec<String> = Action::ALL.into_iter().filter_map(|a| parse(h.get(a)).ok().map(|b| format!("{} = {}", a.label(), b.label()))).collect();
+                format!("raccourcis ({}) : {}", if h.consume { "réservés à LiveSetup" } else { "aussi transmis au jeu" }, list.join(", "))
             } else {
                 "raccourcis désactivés".into()
             });
-            self.hotkeys = wanted.clone();
+            self.watch = wanted.clone();
             (self.ui)(Ui::Hotkeys(wanted));
+        }
+    }
+
+    /// OBS vient de s'ouvrir ou de se fermer : l'écoute des touches suit.
+    fn arm(&mut self, obs_open: bool) {
+        if self.watch.armed != obs_open {
+            self.watch.armed = obs_open;
+            (self.ui)(Ui::Hotkeys(self.watch.clone()));
         }
     }
 
@@ -232,6 +254,10 @@ impl<F: Fn(Ui)> Engine<F> {
         }
         let expected = self.ctx.as_ref().map(|c| c.collection.clone());
         let pause_scene = self.ctx.as_ref().and_then(|c| c.pause_scene.clone());
+        let mut known = self.ctx.as_ref().map(|c| c.scenes.clone()).unwrap_or_default();
+        if let Some(p) = &pause_scene {
+            known.entry(Action::PauseScene.key().into()).or_insert_with(|| p.clone());
+        }
         let Some(c) = self.client.as_mut() else {
             (self.log)(&format!("raccourci {} : OBS non connecté", a.key()));
             self.flash = Some(("OBS n'est pas ouvert".into(), Instant::now()));
@@ -247,6 +273,12 @@ impl<F: Fn(Ui)> Engine<F> {
                     _ => livesetup_core::live::toggle_pause(&self.app, c, pause_scene.as_deref()).map(|s| format!("Scène « {s} »")),
                 }
             }
+            Action::Starting | Action::Game | Action::JustChatting | Action::PauseScene | Action::Ending => match (expected, open) {
+                (Some(exp), Some(Ok(cur))) if exp != cur => Err(refuse("Scène", format!("collection « {cur} » ≠ « {exp} » : ignorée"))),
+                (_, Some(Err(e))) => Err(e),
+                // SetCurrentProgramScene joue la transition active d'OBS : celle du look.
+                _ => livesetup_core::live::go_to(&self.app, c, a, &known).map(|s| format!("Scène « {s} »")),
+            },
             Action::Mute => match c.mic_input() {
                 Ok(Some(mic)) => c.toggle_mute(&mic).map(|m| {
                     self.mic = Some(!m);
@@ -260,6 +292,9 @@ impl<F: Fn(Ui)> Engine<F> {
             Ok(text) => {
                 (self.log)(&format!("raccourci {} : {text}", a.key()));
                 self.flash = Some((text, Instant::now()));
+                if a != Action::Mute {
+                    self.todo = None; // la scène choisie à la main passe avant un contexte en attente
+                }
                 if a == Action::Mute {
                     if let Some(on) = self.mic {
                         self.overlay("setState", serde_json::json!([{ "mic": on }]));
@@ -363,6 +398,7 @@ impl<F: Fn(Ui)> Engine<F> {
         self.next_connect = now + RECONNECT;
         // OBS fermé : pas de tentative réseau du tout.
         let pids = livesetup_core::process::obs_pids();
+        self.arm(!pids.is_empty());
         if pids.is_empty() {
             self.auth_block = None;
             self.connect_fails = 0;
@@ -669,6 +705,14 @@ impl<F: Fn(Ui)> Engine<F> {
             match rx.recv_timeout(wait.max(Duration::from_millis(50))) {
                 Ok(Event::Quit) | Err(RecvTimeoutError::Disconnected) => break,
                 Ok(Event::Foreground { exe, title }) => {
+                    let now = Instant::now();
+                    if self.client.is_none() && exe.eq_ignore_ascii_case(livesetup_core::process::OBS_EXE) {
+                        self.next_connect = now; // OBS vient d'apparaître : raccourcis prêts tout de suite
+                    }
+                    if self.watch.armed && now >= self.next_rehook {
+                        self.next_rehook = now + REHOOK_EVERY;
+                        (self.ui)(Ui::Rehook);
+                    }
                     self.fg = Some((exe, title));
                     event = true;
                 }
@@ -685,7 +729,15 @@ impl<F: Fn(Ui)> Engine<F> {
                 Ok(Event::Hotkey(a)) => {
                     self.hotkey(a);
                 }
+                Ok(Event::Keys(list)) => {
+                    if list.iter().any(|s| s.1 == "error") {
+                        (self.log)("Windows refuse l'écoute du clavier : nouvel essai toutes les 30 s");
+                    }
+                    let st: serde_json::Map<_, _> = list.iter().map(|(a, s)| (a.key().to_string(), serde_json::json!(s))).collect();
+                    let _ = livesetup_core::util::write_atomic(&self.app.state_dir.join("hotkeys.json"), serde_json::Value::Object(st).to_string().as_bytes());
+                }
                 Ok(Event::Follow(name)) => self.overlay("triggerAlert", livesetup_core::twitch::alert(&name)),
+                Ok(Event::Followers(n)) => self.overlay("setGoal", serde_json::json!([{ "followers": n }])),
                 Ok(Event::Note(line)) => (self.log)(&line),
                 Err(RecvTimeoutError::Timeout) => {}
             }
@@ -751,6 +803,7 @@ mod tests {
                         code = 207;
                     }
                     "GetSceneCollectionList" => data = json!({ "currentSceneCollectionName": "LiveSetup" }),
+                    "GetSceneList" => data = json!({ "scenes": (["Fin du live", "Pause", "Just Chatting", "Jeu", "Starting Soon"].map(|s| json!({ "sceneName": s }))) }),
                     "GetCurrentProgramScene" => data = json!({ "currentProgramSceneName": log.lock().unwrap().last().cloned().unwrap_or_else(|| "Discussion".into()) }),
                     "CallVendorRequest" => {
                         let ev = &r["d"]["requestData"]["requestData"]["event_data"];
@@ -898,11 +951,59 @@ mod tests {
     #[test]
     fn unreadable_settings_keep_current_hotkeys() {
         let (mut e, dir) = engine();
-        assert!(!e.hotkeys.is_empty(), "touches par défaut au premier lancement");
-        let before = e.hotkeys.clone();
+        assert_eq!(e.watch.keys.len(), 7, "touches par défaut au premier lancement");
+        let before = e.watch.clone();
         std::fs::write(e.app.config_file(), "hotkeys = [[[").unwrap();
         e.load_hotkeys();
-        assert_eq!(e.hotkeys, before);
+        assert_eq!(e.watch, before);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Chaque raccourci de scène demande la bonne scène ; Pause / Reprendre revient à la précédente.
+    #[test]
+    fn scene_keys_change_the_scene() {
+        let (mut e, dir) = engine();
+        let (port, seen) = fake_obs(0, "-");
+        e.client = connect(port);
+        e.todo = Some(("jeu".into(), Instant::now()));
+        for a in [Action::Starting, Action::Game, Action::JustChatting, Action::PauseScene] {
+            e.hotkey(a);
+        }
+        assert_eq!(*seen.lock().unwrap(), ["Starting Soon", "Jeu", "Just Chatting", "Pause"]);
+        assert!(e.todo.is_none(), "un contexte en attente ne remplace pas la scène choisie");
+        assert_eq!(e.flash.as_ref().unwrap().0, "Scène « Pause »");
+        e.hotkey(Action::PauseScene);
+        assert_eq!(seen.lock().unwrap().len(), 4, "déjà sur cette scène : rien à faire");
+        e.hotkey(Action::Pause);
+        assert_eq!(seen.lock().unwrap().last().unwrap(), "Just Chatting", "Reprendre après la touche Pause (scène)");
+        e.hotkey(Action::Ending);
+        assert_eq!(seen.lock().unwrap().last().unwrap(), "Fin du live");
+        // Autre collection ouverte dans OBS : les scènes de l'utilisateur ne sont pas touchées.
+        e.ctx.as_mut().unwrap().collection = "Autre".into();
+        e.hotkey(Action::Game);
+        assert_eq!(seen.lock().unwrap().last().unwrap(), "Fin du live");
+        assert!(e.flash.as_ref().unwrap().0.contains("sans effet"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Les touches ne sont écoutées que quand OBS est ouvert.
+    #[test]
+    fn keys_are_watched_only_while_obs_is_open() {
+        let dir = std::env::temp_dir().join(format!("ls-engine-{}", livesetup_core::util::short_id()));
+        let app = AppPaths::at(&dir);
+        app.ensure().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = sent.clone();
+        let ui = move |u: Ui| {
+            if let Ui::Hotkeys(w) = u {
+                log.lock().unwrap().push((w.keys.len(), w.armed));
+            }
+        };
+        let mut e = Engine::new(app, None, ui, Box::new(|_| {}));
+        for open in [true, true, false] {
+            e.arm(open);
+        }
+        assert_eq!(*sent.lock().unwrap(), [(7, false), (7, true), (7, false)]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

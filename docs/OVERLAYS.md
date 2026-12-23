@@ -1,4 +1,4 @@
-# Overlays : architecture, contrat commun, thème 3D Studio
+# Overlays : architecture, contrat commun, looks
 
 > Légende : ✅ vérifié sur la machine de dev (OBS 33.0.3, CEF/Chromium 150) · 🔶 VERIFY : à confirmer lors des tests réels.
 
@@ -10,30 +10,34 @@ templates/overlays/
 │   ├── *.html             9 éléments : starting_soon, brb, ending, just_chatting, webcam_frame, info_bar, chat, alerts, backdrop
 │   ├── base.css           mise en page 16:9 + portrait 9:16 (zoom .5625, zones TikTok)
 │   ├── overlay-api.js     contrat window.LiveSetupOverlay (chargé avant tout le reste)
+│   ├── goal.html goal.js  barre d'objectif (looks `deluxe`)
 │   ├── livesetup.js       horloge, compte à rebours, rotation des réseaux
 │   ├── twitch.js chat.js alerts.js   seuls scripts autorisés à joindre Internet (IRC Twitch anonyme)
 │   └── theme.js           point d'entrée de thème vide (module ES)
-├── _vendor/               Three.js r188 (MIT), modules ES aplatis, copiés seulement pour les thèmes WebGL
-├── studio/                3D Studio : theme.css, theme.js, studio-scene.js, studio-assets.js
-├── eclipse/              Éclipse : theme.css, theme.js, eclipse-sky.js (WebGL2), pages dédiées
-├── tryhard/              FPS Tryhard : theme.css, theme.js (télémétrie, glitch), info_bar.html (bande / plaque)
-scripts/blender/studio_assets.py   génération headless des assets 3D
+├── relax-deluxe/          Relax Deluxe : theme.css, theme.js, alert-fx.js (alertes), pages dédiées
+├── holo-topo/             HOLO VIP : theme.css, theme.js, holo-topo.js (relief), holo-form.js (anneau WebGL2), pages dédiées
+├── black-white/          Black and White : theme.css, theme.js, ink.js (pinceau), alert-brush.js (alertes), font.css (police), pages dédiées
+crates/livesetup-ui/ui/stinger.js             registre des transitions et lecture dans l'aperçu
+crates/livesetup-ui/ui/ribbon.js              « Neon Ribbon » (Relax Deluxe)
+crates/livesetup-ui/ui/holo-wave.js           « Holo Wave » (HOLO VIP)
+crates/livesetup-ui/ui/ink-slash.js           « Ink Slash » (Black and White), avec ink.js, copie de celui du look
+crates/livesetup-ui/ui/transition-worker.js   encode la transition en WebM transparent pour le Stinger d'OBS
+scripts/make-wide-font.mjs                    dessine la police large de Black and White (font.css)
 ```
 
-**Génération** (`crates/livesetup-core/src/overlay.rs`) : `_base` + fichiers du thème (le thème peut remplacer un fichier de base) + `_vendor` si `ThemeInfo.webgl`. Les `.html` / `.css` sont templatés (`{{var}}` échappé, `{{{var}}}` brut) ; les `.js` sont copiés tels quels. Sortie : un dossier plat, écrit de façon atomique. Tout est embarqué dans l'exécutable ; `LIVESETUP_ASSETS=<repo>` lit les fichiers du disque pour itérer sans recompiler.
+**Génération** (`crates/livesetup-core/src/overlay.rs`) : `_base` + fichiers du thème (le thème peut remplacer un fichier de base). Les `.html` / `.css` sont templatés (`{{var}}` échappé, `{{{var}}}` brut) ; les `.js` sont copiés tels quels. Sortie : un dossier plat, écrit de façon atomique. Tout est embarqué dans l'exécutable ; `LIVESETUP_ASSETS=<repo>` lit les fichiers du disque pour itérer sans recompiler.
 
 **Chargement dans une page** :
 
 ```html
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="theme.css">
-<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <body data-element="starting_soon"> …
 <script src="overlay-api.js"></script>      <!-- contrat -->
 <script src="livesetup.js"></script>        <!-- + chat/alertes selon l'élément -->
 <script type="module" src="theme.js"></script>
 ```
 
-**Injection OBS** : une source Navigateur par élément, fichier local (`is_local_file`), à la taille exacte de son emplacement. 60 i/s pour Starting Soon / Pause / Fin / Just Chatting et pour tout le look Éclipse (`ThemeInfo.smooth`), 30 i/s pour ce qui reste à l'écran pendant la partie avec les autres looks. Les sources plein cadre redémarrent à l'activation (`restart_when_active`) : l'entrée 3D est rejouée à chaque passage sur la scène. Une source n'a qu'une taille (celle de son premier emplacement) : chaque overlay garde les mêmes dimensions dans toutes les scènes (test `overlay_sources_keep_one_size_across_scenes`), donc rendu à l'échelle 1, texte net. CSS personnalisé = CSS par défaut d'obs-browser (fond `rgba(0,0,0,0)`) : l'alpha reste garanti. Permissions de page (`webpage_control_level`) : 1 « lecture du statut d'OBS » pour les overlays LiveSetup, 0 pour un widget tiers. ✅ OBS 33.0.3 : `GetInputDefaultSettings(browser_source)` renvoie ce CSS par défaut et `webpage_control_level` = 1. 🔶 OBS charge les fichiers locaux via `http://absolute/…` : modules ES et import map fonctionnent dans CEF 150, à confirmer dans le journal OBS (les erreurs console y sont reportées).
+**Injection OBS** : une source Navigateur par élément, fichier local (`is_local_file`), à la taille exacte de son emplacement. 60 i/s partout (jamais plus que la cadence du stream) ; une page immobile n'est pas redessinée. Les sources plein cadre redémarrent à l'activation (`restart_when_active`) : l'entrée est rejouée à chaque passage sur la scène. Une source n'a qu'une taille (celle de son premier emplacement) : chaque overlay garde les mêmes dimensions dans toutes les scènes (test `overlay_sources_keep_one_size_across_scenes`), donc rendu à l'échelle 1, texte net. CSS personnalisé = CSS par défaut d'obs-browser (fond `rgba(0,0,0,0)`) : l'alpha reste garanti. Permissions de page (`webpage_control_level`) : 1 « lecture du statut d'OBS » pour les overlays LiveSetup, 0 pour un widget tiers. ✅ OBS 33.0.3 : `GetInputDefaultSettings(browser_source)` renvoie ce CSS par défaut et `webpage_control_level` = 1. 🔶 OBS charge les fichiers locaux via `http://absolute/…` : modules ES et import map fonctionnent dans CEF 150, à confirmer dans le journal OBS (les erreurs console y sont reportées).
 
 ## 2. Contrat `window.LiveSetupOverlay` (v2)
 
@@ -58,13 +62,14 @@ Ajouts de la v2 (le tableau ci-dessous reste valable) : `config` (pseudo, couleu
 | Membre | Effet |
 |---|---|
 | `element`, `format` | élément courant ; `horizontal` / `vertical` d'après la taille de la source |
-| `setState({ scene, live, … })` | fusionne l'état, pose `body[data-scene]`, émet `state` (le thème 3D joue sa sortie au changement de scène) |
-| `setTheme({ accent, accent2, bg, text, pseudo })` | met à jour les variables CSS (`#RRGGBB` uniquement) et le pseudo, émet `theme` (matériaux et lumières 3D recolorés à chaud) |
+| `setState({ scene, live, … })` | fusionne l'état, pose `body[data-scene]`, émet `state` (un look peut jouer sa sortie au changement de scène) |
+| `setTheme({ accent, accent2, bg, text, pseudo })` | met à jour les variables CSS (`#RRGGBB` uniquement) et le pseudo, émet `theme` (décor recoloré à chaud) |
 | `setCountdown(sec)` | relance le compte à rebours (0 à 7200 s) |
 | `triggerAlert({ kind, kicker, name, detail, msg, test })` | affiche une alerte dans la file (`kind` : sub, gift, raid, bits ; textes tronqués) ; `test: true` (boutons de LiveSetup) : jamais retenue comme dernière alerte |
-| `on(ev, fn)` / `off(ev, fn)` | abonnement : `state`, `theme`, `countdown`, `alert` |
+| `setGoal({ followers })` / `setGoal({ title, now, max })` | total de followers (gardé par la page, partagé entre les scènes) ou valeurs libres de la barre d'objectif |
+| `on(ev, fn)` / `off(ev, fn)` | abonnement : `state`, `theme`, `countdown`, `alert`, `goal` |
 
-Branchements, tous locaux et limités aux 4 méthodes ci-dessus :
+Branchements, tous locaux et limités aux méthodes ci-dessus :
 
 1. **OBS (obs-browser)** : `obsSceneChanged` → `setState({ scene })` ; `obsStreamingStarted/Stopped` → `live`. ✅ événements documentés d'obs-browser.
 2. **obs-websocket v5** 🔶 :
@@ -75,32 +80,53 @@ Branchements, tous locaux et limités aux 4 méthodes ci-dessus :
          "event_data": { "method": "triggerAlert", "args": [{ "kind": "raid", "name": "Lorzkr", "detail": "42 viewers" }] } } } } }
    ```
    La page reçoit `window` → événement `livesetup` (`detail` objet ou chaîne JSON, les deux sont acceptés).
-3. **Aperçu de l'application** : `iframe.contentWindow.postMessage({ livesetup: { method, args } }, '*')`, accepté seulement depuis la fenêtre parente. L'étape 2 s'en sert : couleurs appliquées à chaud par `setTheme` (aucun rechargement, la 3D ne clignote pas), boutons « Tester une alerte » (`triggerAlert`, 4 types à tour de rôle), « Changer de scène » (`setState`, puis rechargement comme `restart_when_active`), « Fin du compte à rebours » (`setCountdown(10)`).
+3. **Aperçu de l'application** : `iframe.contentWindow.postMessage({ livesetup: { method, args } }, '*')`, accepté seulement depuis la fenêtre parente. L'étape 2 s'en sert : couleurs appliquées à chaud par `setTheme` (aucun rechargement ni clignotement), boutons « Tester une alerte » (`triggerAlert`, 4 types à tour de rôle), « Tester la transition » (Relax Deluxe) ou « Changer de scène » (`setState`, puis rechargement comme `restart_when_active`), « Fin du compte à rebours » (`setCountdown(10)`).
 4. **Depuis LiveSetup vers OBS** (`ObsClient::overlay_call`, même requête que ci-dessus, méthodes limitées à `OVERLAY_METHODS`) : écran final → « Envoyer une alerte test » / « Relancer le compte à rebours » ; Auto-Context (daemon) → `setState({ live, streamStart })` au début et à la fin du live (`streamStart` = heure actuelle − `outputDuration` de `GetStreamStatus`), un seul appel par changement d'état. Les sources masquées (arrêtées) ne reçoivent rien.
 
 ### Bus local (v0.5.0, Dual-Preview)
 
 Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:4466/overlay` (daemon) : c'est le seul chemin qui atteint une 2e instance « OBS Vertical ». Chaque appel porte un `id` : reçu deux fois (bus + obs-websocket), il n'est exécuté qu'une fois. Détails, sécurité et points à vérifier : [MULTISTREAM.md](MULTISTREAM.md).
 
-## 3. Thème « 3D Studio »
+## 3. Look « Relax Deluxe »
 
-- **Rendu** (`studio-scene.js`) : `WebGLRenderer({ alpha: true, premultipliedAlpha: true })`, fond effacé à alpha 0, tone mapping ACES, environnement `RoomEnvironment` passé dans `PMREMGenerator` (HDRI procédural, aucun fichier). Matériaux `MeshPhysicalMaterial` : chrome (clearcoat), anodisé (couleur 1), gemme irisée facettée ; lumières rim aux couleurs 1 et 2.
-- **Mouvement** : micro-parallaxe (orbite de Lissajous ±0,35 unité), bokeh dont la taille et la douceur dépendent de l'écart au plan de netteté (profondeur de champ simulée, sans post-traitement), entrée 3D (dézoom + rotation sur 2,2 s), chorégraphie par écran (Starting Soon : gyroscope ; Pause : respiration lente ; Fin : ouverture), sortie 0,8 s sur changement de scène.
-- **Cadre webcam** : caméra orthographique au pixel près, biseau extrudé (ou `LS_Frame_16x9` de Blender si la source est en 16:9), liseré couleur 2, reflet qui fait le tour. Centre vide : la webcam reste intacte. Mélange normal (pas d'additif) au-dessus de la webcam.
-- **Replis déterministes** : pas de WebGL 2, échec de chargement ou `?nogl` → `body.no-webgl` et décor CSS équivalent (anneaux en `conic-gradient` masqué, biseau CSS). Pas de `studio-assets.js` Blender → géométrie procédurale identique. Aucune ressource réseau.
-- **Coût** : rendu plafonné à 60 i/s (30 pour le cadre webcam et le fond vertical) ; pire image mesurée 7,3 ms à 1920×1080 (GPU de dev, Chromium).
+- **Idée** : calme, chaleureux, moderne. Nuit bleutée, poussière qui dérive, grand cadre arrondi à filet lumineux, et une grande courbe pleine qui respire dans un coin (en bas à droite ; en bas à gauche pour la fin).
+- **4 ambiances** (`ThemeInfo.palettes`) : Electric Cyan, Sunset Amber, Neon Berry, Mint Pulse. La couleur principale reste libre.
+- **Titres sur deux lignes** : « / » dans le texte marque la coupure (`Le live / commence bientôt.`). Les autres looks l'affichent comme une espace. Changer de look remplace seulement les textes jamais personnalisés (`ThemeInfo.texts`).
+- **Barre d'objectif** (`goal.js`) : dans la page pour Starting Soon, Pause et Fin ; source « Barre d'objectif » ailleurs (`layout::add_goal`). Followers : vrai total envoyé par le programme de fond quand Twitch est connecté. Abonnés : nombre de départ + abonnements vus par la page des alertes. Libre : valeurs saisies.
+- **Alertes** (`alert-fx.js`) : le texte se construit et se défait par blocs, sur un seul canevas actif pendant l'apparition et la disparition. Effets au choix : Bloom, Color Split, CRT / Scanlines, VHS Slice, Ghost Rift.
+- **Webcam** : contour fin, coins arrondis, courbe en bas à droite. La caméra est découpée par le masque commun (voir plus bas).
 
-## 4. Thème « Éclipse »
+### Transitions animées
 
-- **Idée** : une éclipse solaire qui raconte le live. Avant le live, la lune glisse vers le soleil et le compte à rebours s'affiche dedans ; la totalité tombe à zéro. Pause = totalité, temps de pause dans le disque. Fin = la lune s'écarte, anneau de diamant.
-- **Rendu** (`eclipse-sky.js`) : un seul contexte WebGL2 et un seul shader (couronne, chromosphère, étoiles, grain anti-banding), aux couleurs 1 et 2. Libéré à la fermeture de la page.
-- **Just Chatting** : horizon de planète éclairé par la couronne, sous l'écran et la caméra.
-- **Cadre webcam** : anneau de lumière et point lumineux qui en fait le tour, centre vide. Chat à croissants, alertes en éclipse, bandeau avec phase de lune.
-- **Repli** : sans WebGL2 (`?nogl`), éclipse en dégradés CSS. « Réduire les animations » est respecté.
+`transition::KINDS` : « Neon Ribbon » (Relax Deluxe) et « Ink Slash » (Black and White). Un seul dessin par transition, `draw(ctx, w, h, t, couleurs)`, sert à l'aperçu et à OBS.
+
+1. **Fabrication** : au clic sur « Préparer et lancer mon OBS », si le fichier n'existe pas encore pour ces couleurs et ce format, l'interface dessine chaque image (84 ou 72) et les encode en WebM VP9 transparent (WebCodecs dans un Worker, deux pistes : couleur et transparence). Quelques secondes, aucun outil externe, aucun réseau.
+2. **Cache** : `%LOCALAPPDATA%\LiveSetup\transitions\<clé>.webm`. La clé dépend des couleurs, du format et du dessin ; les 8 derniers sont gardés.
+3. **OBS** : l'injection copie `transition.webm` à côté des overlays et déclare dans la collection un `obs_stinger_transition` nommé « LiveSetup - Neon Ribbon » ou « LiveSetup - Ink Slash », choisi comme transition courante. OBS le joue à chaque changement de scène, quelle qu'en soit l'origine (clic, raccourci, Stream Deck, LiveSetup).
+4. **Synchronisation** (`tp_type` 0) : l'écran est entièrement couvert autour de la coupure, avec une marge qui absorbe un léger retard de lecture. `preload` garde le fichier en mémoire. Un test compare ces nombres au dessin.
+
+   | Transition | Durée | Coupure (`transition_point`) | Écran couvert |
+   |---|---|---|---|
+   | Neon Ribbon | 1400 ms | 620 ms | 400 à 830 ms |
+   | Ink Slash | 1200 ms | 550 ms | 456 à 672 ms |
+   | Holo Wave | 1500 ms | 720 ms | 600 à 870 ms |
+5. **Repli** : pas de fichier (outil en ligne de commande, échec d'encodage) → OBS garde son fondu. L'option se coupe dans « Plus d'options ».
+
+## 4. Thème « HOLO VIP »
+
+- **Idée** : éditorial, topographique, holographique. Noir profond, blanc pur, gris techniques ; la couleur n'existe que dans la lumière. Elle part des couleurs 1 et 2, puis file vers le magenta et le pêche. Signature : bloc blanc au coin coupé avec `↗`.
+- **Relief** (`holo-topo.js`) : courbes de niveau tracées une seule fois (Canvas 2D). Le reflet iridescent est un dégradé qui glisse derrière ces mêmes lignes utilisées en masque : seul un `transform` est animé.
+- **Anneau de chrome liquide** (`holo-form.js`, Starting Soon / Pause / Fin) : un contexte WebGL2, une grille déformée, un MatCap chromatique procédural. Sans bibliothèque ni texture. Résolution adaptative (100 → 75 → 50 %), libéré à la fermeture de la page.
+- **Boucle vidéo à la place de l'anneau** : pose `holo-loop.webm` ou `holo-loop.mp4` dans le dossier des overlays du style (`…\LiveSetup\overlays\<preset>\`). Cadrage carré, fond noir (mélange « screen ») ou transparent. Le fichier est conservé à chaque « Préparer », et copié dans chaque sauvegarde : vise moins de 30 Mo. L'aperçu de l'application montre toujours l'anneau.
+- **Titres** : `theme.js` coupe le texte de l'utilisateur en 1 à 3 lignes, à la plus grande taille qui tient ; première ligne en contour, le reste plein.
+- **Cadre webcam** : filet blanc, barre inférieure biseautée (pseudo, LIVE, micro coupé), filet iridescent. La caméra s'arrête au-dessus de la barre (`Shape.foot`).
+- **Chat** : lignes sombres translucides, dernier message en bloc blanc. **Alertes** : le carré `↗` déroule son bandeau, le nom descend, un reflet parcourt la bordure.
+- **Transition** (`ui/holo-wave.js`) : deux reliefs, une phase de lumière et les courbes de niveau sont calculés une fois à la taille affichée ; chaque pixel lit ensuite sa couleur dans une table, selon sa distance au front de la vague. Coût constant par image, sans WebGL. Couleurs 1 et 2, puis magenta et pêche.
+- **Repli** : sans WebGL2 (`?nogl`), anneau SVG animé. « Réduire les animations » est respecté.
 
 ### Caméra : fenêtre et masque
 
-Chaque look décrit la fenêtre de son cadre (marge + coins ronds ou coupés) dans `camframe.rs` ; `cam-shape.js` fait le même calcul pour les aperçus (test de parité). Dans OBS, chaque scène avec cadre contient un groupe « Caméra · <scène> » :
+Chaque look décrit la fenêtre de son cadre (marge, barre éventuelle en bas, coins ronds ou coupés) dans `camframe.rs` ; `cam-shape.js` fait le même calcul pour les aperçus (test de parité). Dans OBS, chaque scène avec cadre contient un groupe « Caméra · <scène> » :
 
 1. la caméra remplit le groupe sans déformation (`OBS_BOUNDS_SCALE_OUTER` + `bounds_crop`), avec 4 px de marge de chaque côté ;
 2. le filtre « Fenêtre du cadre » (`crop_filter`) retire cette marge ;
@@ -108,9 +134,9 @@ Chaque look décrit la fenêtre de son cadre (marge + coins ronds ou coupés) da
 
 La marge est nécessaire : OBS recadre au pixel entier de la caméra, l'image agrandie peut sinon finir un ou deux pixels avant le bord.
 
-## 5. Thème « FPS Tryhard »
+## 5. Thème « Black and White »
 
-- **Anti-occlusion** (`ThemeInfo.hud_safe`, `layout::adapt(preset, format, thème)`) : thème FPS Tryhard + preset taggé `fps` (`layout::is_fps` ; un preset partagé l'active avec `tags = ["fps"]`) + 16:9. Dans les scènes avec capture de jeu et webcam en incrustation, webcam, cadre et bandeau quittent les zones d'interface communes aux FPS (`layout::HUD_ZONES`) ; chat et alertes prennent leur emplacement HUD dans toutes les scènes (une source = une taille) :
+- **Anti-occlusion** (`ThemeInfo.hud_safe`, `layout::adapt(preset, format, thème)`) : thème Black and White + preset taggé `fps` (`layout::is_fps` ; un preset partagé l'active avec `tags = ["fps"]`) + 16:9. Dans les scènes avec capture de jeu et webcam en incrustation, webcam, cadre et bandeau quittent les zones d'interface communes aux FPS (`layout::HUD_ZONES`) ; chat et alertes prennent leur emplacement HUD dans toutes les scènes (une source = une taille) :
 
   | Zone évitée | Fraction de l'écran (x, y, l, h) | | Élément | Emplacement |
   |---|---|---|---|---|
@@ -120,32 +146,17 @@ La marge est nécessaire : OBS recadre au pixel entier de la caméra, l'image ag
   | viseur | 0,40, 0,38, 0,20, 0,24 | | alertes | 0,33, 0,12, 0,34, 0,17 |
   | vie / munitions | 0, 0,85, 1, 0,15 | | | |
 
-  🔶 Zones approximatives (interfaces par défaut de Valorant, CS2, Apex, Overwatch, Fortnite) : à confirmer jeu par jeu ; une interface déplacée par le joueur n'est pas détectée. Le test `hud_safe_theme_keeps_fps_hud_clear` vérifie l'absence de chevauchement. L'aperçu de l'étape 2 utilise les mêmes emplacements et dessine ces zones en pointillés. Écrans plein cadre et format vertical : placement habituel.
-- **Look** : découpes angulaires (`clip-path`), typographie Bahnschrift condensée (livrée avec Windows), radar (anneaux + faisceau tournant + échos), balayage laser toutes les 7 s, compte à rebours `T-` sur plaque biseautée, barre de progression segmentée, cadre webcam biseauté, même découpe que le masque d'OBS.
-- **Bandeau** : bande pleine largeur (≥ 8:1) ou plaque de télémétrie sur 2 lignes sous la webcam (scènes de jeu), choisie par `@media (max-aspect-ratio: 8/1)` d'après la taille de la source.
-- **Micro-télémétrie** (valeurs réelles uniquement) : durée du live (`UP`, exacte avec `setState({ streamStart })` ou `obsStreamingStarted` ; `UP≈` si le live était déjà lancé, via `obsstudio.getStatus` 🔶 niveau d'accès « lecture du statut ») ou durée de session, débit du chat (messages/min mesurés par la source Chat), dernière alerte. Partage entre sources via `localStorage` de l'origine des fichiers locaux 🔶 à confirmer dans OBS ; sinon « — ».
-- **Glitch** : 0,34 s (décalage RVB + tranches), uniquement à l'arrivée sur une scène, au changement de scène (`state`), en fin de compte à rebours et à l'entrée d'une alerte. Jamais en continu, jamais sur le cadre webcam.
-- **Coût mesuré** (Chromium, 1920×1080) : pire image 7,2 ms sur les 6 pages ; fond `rgba(0,0,0,0)` sur toutes les pages.
+  🔶 Zones approximatives (interfaces par défaut de Valorant, CS2, Apex, Overwatch, Fortnite) : à confirmer jeu par jeu ; une interface déplacée par le joueur n'est pas détectée. Le test `hud_safe_theme_keeps_fps_hud_clear` vérifie l'absence de chevauchement. L'aperçu de l'étape 2 utilise les mêmes emplacements sur une image de Counter-Strike 2 (`ui/gameplay.webp`) ; le killfeed, absent de l'image, est en pointillés. Écrans plein cadre et format vertical : placement habituel.
+- **Palette** : noir `#050507`, blanc `#FFFFFF`. La couleur principale (blanche par défaut) ne teinte que le tiret du titre, une croix, une barre et des hachures.
+- **Encre** (`ink.js`) : le bord arraché, les poils secs et les éclaboussures sont calculés une fois à la taille exacte de la page (Canvas 2D), puis trois calques glissent à des rythmes différents par `transform` : contour net, aucun calcul par image. Le même pinceau peint la transition et les alertes.
+- **Police** (`font.css`) : capitales larges dessinées pour LiveSetup par `scripts/make-wide-font.mjs`, intégrées à la feuille de style. Une police choisie dans les réglages la remplace.
+- **Titres** : `Le live / Commence / Bientôt` = petite ligne, puis grandes lignes. Sans « / », le texte est équilibré sur une à trois lignes.
+- **Just Chatting 16:9** (`layout::INK_TALK_*`) : écran à gauche, caméra en haut à droite, chat encadré dessous, titre en bas. Les cotes du décor sont comparées à `theme.css` par un test.
+- **Alertes** (`alert-brush.js`) : la brosse traverse en 0,38 s, le pseudo s'imprime derrière elle et part avec elle. Aucun calcul une fois l'alerte affichée.
+- **Bandeau** : bande pleine largeur, ou plaque sur 2 lignes sous la webcam dans les scènes FPS (`@media (max-aspect-ratio: 10/1)`). La barre d'objectif se place dessous, hors du killfeed.
+- « Réduire les animations » est respecté.
 
-## 6. Script Blender
-
-Blender n'est pas requis : le thème fonctionne sans. Pour régénérer les assets (Blender 3.6 LTS à 4.x) :
-
-```powershell
-& "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup --python scripts\blender\studio_assets.py
-```
-
-Options après `--` : `--out DIR` (défaut `templates/overlays/studio`), `--renders DIR` (défaut `scripts/blender/out`), `--png`, `--webm`, `--samples N`. Exemple avec passes pré-rendues :
-
-```powershell
-& "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup --python scripts\blender\studio_assets.py -- --png --webm
-```
-
-Sorties : `studio-assets.js` (glb en base64, remplacé de façon atomique), `scripts/blender/out/studio.glb`, et en option `studio_emblem_16x9.png`, `studio_emblem_9x16.png`, `studio_emblem_loop.webm` (VP9 + alpha, boucle de 4 s à 60 i/s, utilisable en source Média OBS). Le `.glb` est sans Draco (GLTFLoader embarqué sans décodeur). Ensuite `cargo build --release` pour embarquer le nouveau fichier.
-
-🔶 VERIFY(Blender) : la ligne `[LiveSetup] OK : 5 maillages…` doit s'afficher ; contrôler l'export WebM RGBA de la version installée. La chaîne de lecture (import map → GLTFLoader aplati → maillages nommés → biseau 16:9) est validée avec un glb de test.
-
-## 7. Checklist de validation
+## 6. Checklist de validation
 
 Test réel du 2026-12-21 : OBS 33.0.3, obs-websocket 5.7.6, obs-browser 2.27.6 (CEF 150), RTX 4060 Ti, preset FPS Compétitif injecté en vertical puis en horizontal. Outils : `livesetup-cli obs …` (lecture seule), `obs-shot` (`GetSourceScreenshot`, PNG avec alpha), `obs-overlay`, `obs-scene`.
 
@@ -154,18 +165,18 @@ Test réel du 2026-12-21 : OBS 33.0.3, obs-websocket 5.7.6, obs-browser 2.27.6 (
 | Alpha réel (cadre webcam, chat, alertes) | captures OBS en PNG : centre du cadre webcam A = 0, alertes 100 % transparentes au repos, carte d'alerte nette sur damier, bandeau translucide | ✅ OBS (3 thèmes) |
 | 16:9 et 9:16 | écrans en 1920×1080 et 1080×1920 ; zones TikTok dégagées en portrait | ✅ |
 | Repli sans WebGL | `?nogl` et Chrome sans GPU : même composition, jamais noir | ✅ |
-| Éclipse | WebGL2 dans la source navigateur (Just Chatting 16:9 et 9:16) ; 40 rechargements : tas stable, aucun contexte perdu | ✅ OBS + Chromium |
-| Caméra dans le cadre | comparaison pixel par pixel, 3 looks × 2 formats, sources 640×480, 1920×1080, 720×1280 et 500×500 : 0 pixel hors du cadre, 0 trou | ✅ OBS 33.0.3 |
-| WebGL 3D Studio | anneaux PBR et gemme en vrai 3D dans la source, biseau webcam 3D | ✅ OBS (CEF 150, accélération matérielle) |
-| DPR / DPI | OBS rend à l'échelle 1 et à la taille exacte de l'emplacement ; aperçu de l'application à 125 / 150 % : mise en page identique (unités `vh`), texte net, 3D en `setPixelRatio(min(dpr, 2))` | ✅ Chromium 125 / 150 % |
+| HOLO VIP | 40 rechargements : aucun contexte perdu, tas stable ; écrans à la cadence de l'écran (144 i/s) ; caméra : 7 tailles de cadre, 0 pixel dehors, 0 trou | ✅ Chromium · 🔶 à revoir dans OBS |
+| Caméra dans le cadre | comparaison pixel par pixel, 3 looks × 2 formats, sources 640×480, 1920×1080, 720×1280 et 500×500 : 0 pixel hors du cadre, 0 trou | ✅ OBS 33.0.3 (avant HOLO VIP) |
+| Relax Deluxe : transition | deux changements de scène enregistrés par OBS puis relus image par image, 16:9 et 9:16 : la scène change volet fermé, aucun éclair, 60 i/s | ✅ OBS 33.0.3 |
+| Black and White | preset FPS en 16:9 et Let's Play en 9:16, injectés dans un OBS portable : « Ink Slash » transition courante, scène changée écran couvert (enregistrement relu image par image), 60 i/s, 0 image manquée, caméra exactement dans son cadre ; pages à la cadence de l'écran (144 i/s) | ✅ OBS 33.0.3 · 🔶 jeu réel et caméra réelle |
+| Relax Deluxe : overlays | alertes 100 % transparentes au repos ; caméra : 0 pixel hors du cadre, 0 trou (16:9 et 9:16) ; total de followers partagé entre les scènes | ✅ OBS 33.0.3 |
+| DPR / DPI | OBS rend à l'échelle 1 et à la taille exacte de l'emplacement ; aperçu de l'application à 125 / 150 % : mise en page identique (unités `vh`), texte net | ✅ Chromium 125 / 150 % |
 | Une taille par source | chaque overlay a les mêmes dimensions dans toutes les scènes (4 presets × 2 formats × 3 thèmes) ; injection test : chat 384×432 et alertes 653×184 partout | ✅ test + injection |
 | Permissions de page | overlays LiveSetup : 1 (lecture du statut) ; widget tiers : 0 | ✅ OBS (`GetInputSettings`) |
 | Pilotage depuis OBS | `CallVendorRequest` obs-browser `emit_event` → alerte test, début / fin du live | ✅ OBS (alerte affichée, durée du live exacte) |
 | Aperçu = OBS | mêmes fichiers générés, mêmes emplacements (`layout.rs` ↔ `LAYOUT` de `app.js`), couleurs à chaud sans rechargement | ✅ WebView2 |
 | 60 i/s | `GetStats` : 60 i/s, rendu moyen 0,29 à 0,36 ms (Starting Soon 3D, verre, HUD), 0 image manquée sur 18 523 | ✅ OBS |
-| Anti-occlusion FPS | scène Jeu en 16:9 avec FPS Tryhard : minimap, killfeed, score, viseur, vie/munitions dégagés | ✅ test, aperçu et rendu OBS ; 🔶 en partie (interfaces de jeu personnalisées) |
-| Glitch FPS Tryhard | seulement au changement de scène et sur alerte ; jamais au repos ni sur la webcam | ✅ Chromium |
-| Télémétrie partagée | bandeau : débit du chat, dernière alerte et durée du live remontés depuis les autres sources | ✅ OBS (`localStorage` partagé entre sources ; UP exact via `setState({ streamStart })`) |
-| Charge en jeu | sources de jeu à 30 i/s ; sources masquées arrêtées (`shutdown`) sauf chat / alertes | ✅ réglages injectés |
+| Anti-occlusion FPS | scène Jeu en 16:9 avec Black and White : minimap, killfeed, score, viseur, vie/munitions dégagés | ✅ test, aperçu et rendu OBS ; 🔶 en partie (interfaces de jeu personnalisées) |
+| Charge en jeu | sources masquées arrêtées (`shutdown`) sauf chat / alertes | ✅ réglages injectés |
 | Rollback | dossier OBS factice (`LIVESETUP_OBS_CONFIG`) : injection, ré-injection par-dessus, puis restauration du snapshot initial → fichiers LiveSetup retirés, `global.ini` identique octet pour octet, état injecté conservé en snapshot | ✅ CLI |
 | Journal OBS | aucune erreur `[obs-browser]` / console après injection ; 4 scènes chargées sans avertissement | ✅ OBS |

@@ -11,7 +11,8 @@
 //!
 //! Volontairement omis (OBS les crée/migre lui-même — VERIFY(OBS) en test réel) :
 //! `pos_rel`/`scale_rel`/`bounds_rel`/`scale_ref`, `version`, `resolution`, `canvas_uuid`,
-//! `canvases`, `current_transition` (nom localisé : « Fondu »), `quick_transitions`, `hotkeys`.
+//! `canvases`, `quick_transitions`, `hotkeys`. `current_transition` n'est écrit que pour la transition
+//! animée du look ([`crate::transition`]) ; sinon OBS garde son fondu.
 
 use crate::camframe::{self, Window};
 use crate::error::{Error, Result};
@@ -49,6 +50,8 @@ pub struct CollectionCtx<'a> {
     pub theme: &'a str,
     /// Dossier où sont écrits les masques de caméra ([`cam_masks`]).
     pub mask_dir: &'a Path,
+    /// Stinger WebM posé à côté des overlays, `None` = fondu d'OBS.
+    pub transition: Option<&'a Path>,
 }
 
 /// Pistes audio OBS (mixers, bit 0 = piste 1 … bit 5 = piste 6).
@@ -294,21 +297,17 @@ pub fn build(preset: &Preset, ctx: &CollectionCtx) -> Result<Value> {
                 settings.insert("width".into(), json!(w as i64));
                 settings.insert("height".into(), json!(h as i64));
                 settings.insert("fps_custom".into(), json!(true));
-                // Écrans plein cadre (hors jeu) : 60 i/s pour des animations fluides ; ce qui reste
-                // à l'écran pendant la partie : 30 i/s (coût GPU/CPU minimal), sauf look `smooth`.
+                // 60 i/s pour des animations fluides ; une page immobile n'est pas redessinée.
                 // Jamais plus que la cadence du stream : les images en trop seraient jetées.
-                let smooth = crate::overlay::THEMES.iter().any(|t| t.id == ctx.theme && t.smooth);
-                let full = matches!(el, "starting_soon" | "brb" | "ending" | "just_chatting");
-                let fps = if smooth || full { 60.min(preset.video.fps.max(30)) } else { 30 };
-                settings.insert("fps".into(), json!(fps));
+                settings.insert("fps".into(), json!(60.min(preset.video.fps.max(30))));
                 // CSS par défaut d'obs-browser (fond transparent) conservé : garantit l'alpha même si
                 // une page oubliait de rendre son fond transparent. Rendu à l'échelle 1 (DPR 1) à la
                 // taille exacte de l'emplacement : aucun rééchantillonnage, texte net.
                 settings.insert("css".into(), json!(OBS_BROWSER_CSS));
                 // Arrête le navigateur CEF quand la source n'est pas visible : ~0 CPU hors scène.
-                // Chat et alertes sont sur toutes les scènes : ils restent connectés (pas de
+                // Chat, alertes et objectif sont sur plusieurs scènes : ils restent connectés (pas de
                 // redémarrage au changement de scène, l'historique du chat est conservé).
-                let persistent = matches!(el, "chat" | "alerts");
+                let persistent = matches!(el, "chat" | "alerts" | crate::overlay::GOAL);
                 settings.insert("shutdown".into(), json!(!persistent));
                 settings.insert("restart_when_active".into(), json!(!persistent));
                 // Son des alertes : sortie audio Windows (capturée par « Audio Bureau »), comme
@@ -434,6 +433,10 @@ pub fn build(preset: &Preset, ctx: &CollectionCtx) -> Result<Value> {
         "scaling_enabled": false,
         "modules": {}
     });
+    if let Some((f, kind)) = ctx.transition.zip(crate::transition::kind_of(ctx.theme)) {
+        root["transitions"] = json!([crate::transition::obs_entry(f, kind)]);
+        root["current_transition"] = json!(kind.name);
+    }
     for (k, v) in globals {
         root[k] = v;
     }
@@ -577,7 +580,7 @@ mod tests {
             .collect();
         let mut devices = ResolvedDevices::default();
         devices.audio.insert("mic".into(), "{0.0.1.00000000}.{mic}".into());
-        let ctx = CollectionCtx { name: "LiveSetup - FPS".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &Default::default(), devices: &devices, vod_safe: false, theme: "tryhard", mask_dir: Path::new(r"C:\LS\overlays\fps") };
+        let ctx = CollectionCtx { name: "LiveSetup - FPS".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &Default::default(), devices: &devices, vod_safe: false, theme: "black-white", mask_dir: Path::new(r"C:\LS\overlays\fps"), transition: None };
         build(&p, &ctx).unwrap()
     }
 
@@ -591,7 +594,7 @@ mod tests {
             for (f, canvas) in [(Format::Horizontal, (1920, 1080)), (Format::Horizontal, (2560, 1440)), (Format::Vertical, (1080, 1920))] {
                 for th in crate::overlay::THEMES {
                     let p = adapt(&base, f, th.id);
-                    let ctx = CollectionCtx { name: "T".into(), canvas, obs_version: 1, overlay_files: &files, overlay_urls: &Default::default(), devices: &ResolvedDevices::default(), vod_safe: false, theme: th.id, mask_dir: Path::new(r"C:\LS") };
+                    let ctx = CollectionCtx { name: "T".into(), canvas, obs_version: 1, overlay_files: &files, overlay_urls: &Default::default(), devices: &ResolvedDevices::default(), vod_safe: false, theme: th.id, mask_dir: Path::new(r"C:\LS"), transition: None };
                     let c = build(&p, &ctx).unwrap();
                     let masks: Vec<String> = cam_masks(&p, canvas, th.id).into_iter().map(|(n, _)| n).collect();
                     let sources = c["sources"].as_array().unwrap();
@@ -672,7 +675,7 @@ mod tests {
             .collect();
         let devices = ResolvedDevices::default();
         let mixers = |vod_safe: bool| -> BTreeMap<String, u64> {
-            let ctx = CollectionCtx { name: "T".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &Default::default(), devices: &devices, vod_safe, theme: "studio", mask_dir: Path::new("C:/LS") };
+            let ctx = CollectionCtx { name: "T".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &Default::default(), devices: &devices, vod_safe, theme: "relax-deluxe", mask_dir: Path::new("C:/LS"), transition: None };
             let v = build(&p, &ctx).unwrap();
             let mut m: BTreeMap<String, u64> = v["sources"].as_array().unwrap().iter().map(|s| (s["name"].as_str().unwrap().to_string(), s["mixers"].as_u64().unwrap())).collect();
             for (k, g) in v.as_object().unwrap() {
@@ -731,10 +734,10 @@ mod tests {
         assert_eq!(b["settings"]["width"], 1920);
         let frame = c["sources"].as_array().unwrap().iter().find(|s| s["name"] == "Cadre Webcam").unwrap();
         assert_eq!(frame["settings"]["width"], 355); // 0.185 × 1920
-        // Écrans plein cadre (animations 3D) à 60 i/s, éléments affichés en jeu à 30 i/s.
+        // Animations fluides partout.
         assert_eq!(b["settings"]["fps"], 60);
         assert_eq!(b["settings"]["restart_when_active"], true);
-        assert_eq!(frame["settings"]["fps"], 30);
+        assert_eq!(frame["settings"]["fps"], 60);
         // Alpha garanti et permissions minimales.
         assert_eq!(b["settings"]["css"], OBS_BROWSER_CSS);
         assert_eq!(b["settings"]["webpage_control_level"], 1);
@@ -746,10 +749,10 @@ mod tests {
 
     #[test]
     fn third_party_widget_gets_no_obs_access() {
-        let p = crate::layout::adapt(&preset::find("fps-competitif", None).unwrap(), crate::layout::Format::Horizontal, "tryhard");
+        let p = crate::layout::adapt(&preset::find("fps-competitif", None).unwrap(), crate::layout::Format::Horizontal, "black-white");
         let files: BTreeMap<String, PathBuf> = crate::overlay::ELEMENTS.iter().map(|e| (e.to_string(), PathBuf::from(format!(r"C:\LS\{e}.html")))).collect();
         let urls: BTreeMap<String, String> = [("alerts".to_string(), "https://exemple.invalid/widget".to_string())].into();
-        let ctx = CollectionCtx { name: "T".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &urls, devices: &ResolvedDevices::default(), vod_safe: false, theme: "tryhard", mask_dir: Path::new("C:/LS") };
+        let ctx = CollectionCtx { name: "T".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &urls, devices: &ResolvedDevices::default(), vod_safe: false, theme: "black-white", mask_dir: Path::new("C:/LS"), transition: None };
         let c = build(&p, &ctx).unwrap();
         let al = c["sources"].as_array().unwrap().iter().find(|s| s["id"] == "browser_source" && s["settings"]["is_local_file"] == false).unwrap();
         assert_eq!(al["settings"]["webpage_control_level"], 0);
@@ -761,5 +764,23 @@ mod tests {
         for bad in ["stream_key", "\"key\"", "password", "token"] {
             assert!(!s.contains(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn animated_transition_becomes_the_current_one() {
+        let p = preset::find("lets-play", None).unwrap();
+        let files: BTreeMap<String, PathBuf> = crate::overlay::ELEMENTS.iter().map(|e| (e.to_string(), PathBuf::from(format!(r"C:\LS\{e}.html")))).collect();
+        let file = Path::new(r"C:\LS\transition.webm");
+        let make = |transition| {
+            let ctx = CollectionCtx { name: "T".into(), canvas: (1920, 1080), obs_version: 553_648_131, overlay_files: &files, overlay_urls: &Default::default(), devices: &ResolvedDevices::default(), vod_safe: false, theme: "relax-deluxe", mask_dir: Path::new("C:/LS"), transition };
+            build(&p, &ctx).unwrap()
+        };
+        let v = make(Some(file));
+        assert_eq!(v["current_transition"], v["transitions"][0]["name"]);
+        assert_eq!(v["transitions"][0]["id"], "obs_stinger_transition");
+        let s = &v["transitions"][0]["settings"];
+        assert_eq!((s["path"].as_str(), s["transition_point"].as_u64(), s["tp_type"].as_u64()), (Some("C:/LS/transition.webm"), Some(620), Some(0)));
+        let v = make(None);
+        assert!(v.get("current_transition").is_none() && v["transitions"].as_array().unwrap().is_empty(), "sans fichier : fondu d'OBS");
     }
 }

@@ -163,21 +163,22 @@ impl Api {
         }
     }
 
-    /// Derniers follows, du plus récent au plus ancien.
-    pub fn followers(&self, s: &Session) -> std::result::Result<Vec<Follower>, Fail> {
+    /// Derniers follows, du plus récent au plus ancien, et nombre total de followers.
+    pub fn followers(&self, s: &Session) -> std::result::Result<(Vec<Follower>, Option<u64>), Fail> {
         let url = format!("{}/channels/followers?broadcaster_id={}&first=40", self.helix, encode(&s.user_id));
         let r = http::request("GET", &url, &[("Authorization", &format!("Bearer {}", s.access)), ("Client-Id", &self.client_id)], None)?;
         match r.status {
             200 => {
                 let v = parse(&r)?;
                 let list = v["data"].as_array().ok_or_else(|| Error::Other("Twitch : liste des follows absente".into()))?;
-                Ok(list
+                let list = list
                     .iter()
                     .filter_map(|f| {
                         let name = f["user_name"].as_str().filter(|n| !n.is_empty()).or(f["user_login"].as_str())?;
                         Some(Follower { id: f["user_id"].as_str()?.into(), name: name.into(), at: f["followed_at"].as_str()?.into() })
                     })
-                    .collect())
+                    .collect();
+                Ok((list, v["total"].as_u64()))
             }
             401 => Err(Fail::Denied),
             _ => Err(refused(&r).into()),
@@ -207,6 +208,8 @@ pub fn forget(app: &AppPaths) -> Result<()> {
 pub struct Watch {
     since: Option<String>,
     seen: HashSet<String>,
+    /// Nombre total de followers au dernier relevé (barre d'objectif).
+    pub total: Option<u64>,
 }
 
 impl Watch {
@@ -254,7 +257,10 @@ pub fn check(app: &AppPaths, api: &Api, watch: &mut Watch, force: bool) -> Resul
             s = next;
         }
         match api.followers(&s) {
-            Ok(list) => return Ok(Some(watch.feed(&list))),
+            Ok((list, total)) => {
+                watch.total = total.or(watch.total);
+                return Ok(Some(watch.feed(&list)));
+            }
             Err(Fail::Denied) => denied = true,
             Err(Fail::Other(e)) => return Err(e),
         }
@@ -351,6 +357,7 @@ mod tests {
 
         let mut w = Watch::default();
         assert!(check(&app, &api, &mut w, false).unwrap().unwrap().is_empty(), "les anciens follows ne sont pas annoncés");
+        assert_eq!(w.total, Some(9), "total pour la barre d'objectif");
         let new = check(&app, &api, &mut w, false).unwrap().unwrap();
         assert_eq!(new.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Nouveau"]);
         let new = check(&app, &api, &mut w, false).unwrap().unwrap();

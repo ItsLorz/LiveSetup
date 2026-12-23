@@ -10,7 +10,7 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 
 ## 1. Parcours en 4 étapes
 - [ ] Étape 1 : chaque cible se sélectionne ; la note TikTok apparaît pour TikTok et Twitch + TikTok.
-- [ ] Étape 2 : 3D Studio, Éclipse et FPS Tryhard s'affichent, sans vignette noire.
+- [ ] Étape 2 : Relax Deluxe, HOLO VIP et Black and White s'affichent, sans vignette noire. Relax Deluxe et Black and White : les 4 ambiances et « Tester la transition » fonctionnent.
 - [ ] Étape 3 : voix normale → « on t'entend bien » ; chuchotement → « à peine » ; micro coupé → « on ne t'entend pas ».
 - [ ] Étape 4 : clé collée → « Clé enregistrée », jamais réaffichée.
 - [ ] « Préparer et lancer mon OBS » : OBS se ferme, se rouvre sur le profil LiveSetup, la clé y est.
@@ -28,6 +28,18 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 - [ ] Pendant le jeu, choisir une autre scène dans OBS, puis quitter le jeu : la scène choisie reste.
 - [ ] Mettre en pause dans LiveSetup : la coche de l'icône près de l'horloge suit. Et inversement.
 - [ ] En pause, F9 et F10 marchent encore.
+
+## 3 bis. Raccourcis (Mode Live)
+- [ ] OBS fermé : badges « Prêt », F5 actualise la page du navigateur. OBS ouvert : badges « Actif ».
+- [ ] En jeu, plein écran : F1 à F5 changent de scène avec la transition du look.
+- [ ] LiveSetup au premier plan, clavier à touches macro branché : « Changer » → Num4 seul : accepté, Verr Num allumé ou éteint. « Changer » → M : avertissement jaune, accepté.
+- [ ] Touche déjà utilisée : « L'utiliser ici » la déplace, « Annuler » ne change rien.
+- [ ] Réservation désactivée : le jeu reçoit aussi la touche.
+- [x] K95 RGB Platinum, iCUE fermé : « Changer » → G1 à G6 captées directement.
+- [ ] Même essai avec iCUE ouvert. Sinon F13 à F18 dans iCUE.
+- [ ] OBS ouvert : G1 à G5 changent de scène, G6 coupe le micro.
+- [ ] Souris : Mouse4 capté ; le pointeur reste fluide en jeu.
+- [ ] Jeu lancé en administrateur : F1 à F5 répondent (touches réservées).
 
 ## 4. Mode Live
 - [ ] Délai réglé OBS fermé, puis OBS ouvert : même valeur.

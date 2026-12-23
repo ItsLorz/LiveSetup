@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- LiveSetup — HOLO VIP · bandeau d'informations : compact, à gauche, un réseau à la fois. Le reste de la bande est
+     transparent.
+     100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bandeau — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="ht-ib" data-element="info_bar">
+  <div class="ib">
+    <div class="ib-state"><i></i><span data-phase-label>Live</span></div>
+    <div class="ib-main"><div class="ib-name">{{pseudo}}</div><div class="ib-rot" data-rotate>{{{socials}}}</div></div>
+    <div class="ib-clock" data-clock>--:--</div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

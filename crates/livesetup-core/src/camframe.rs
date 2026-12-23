@@ -40,6 +40,8 @@ pub enum Corner {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shape {
     pub inset: Dim,
+    /// Retrait supplémentaire en bas : barre pleine sous l'image (pseudo, LIVE).
+    pub foot: Dim,
     pub kind: Corner,
     pub corners: [Dim; 4],
 }
@@ -47,21 +49,23 @@ pub struct Shape {
 const fn dim(k: f64, min: f64, max: f64, offset: f64) -> Dim {
     Dim { k, min, max, offset }
 }
-const BIG: f64 = 9999.0;
 
-/// Cotes tirées du dessin de chaque cadre (`webcam_frame.html` + `theme.css` / `studio-scene.js`).
+/// Cotes tirées du dessin de chaque cadre (`webcam_frame.html` + `theme.css`).
 pub fn shape_of(theme: &str) -> Shape {
     match theme {
-        // Biseau métal de 4,5 % : l'image s'arrête au milieu du biseau, sous la partie pleine.
-        "studio" => Shape { inset: dim(0.0225, 3.0, BIG, 0.0), kind: Corner::Round, corners: [dim(0.0525, 4.0, BIG, 0.0); 4] },
-        // Filet de 1 px, coins haut droit et bas gauche coupés à 45° sous un triangle plein.
-        "tryhard" => {
-            let cut = dim(0.06, 10.0, 28.0, -3.0);
-            Shape { inset: dim(0.0, 1.0, 1.0, 0.0), kind: Corner::Cut, corners: [Dim::ZERO, cut, Dim::ZERO, cut] }
-        }
-        // Anneau de couronne en retrait du bord : le halo occupe la marge, l'image reste dedans.
-        "eclipse" => Shape { inset: dim(0.05, 8.0, 30.0, 0.0), kind: Corner::Round, corners: [dim(0.11, 12.0, 72.0, 0.0); 4] },
-        _ => Shape { inset: Dim::ZERO, kind: Corner::Round, corners: [Dim::ZERO; 4] },
+        // Contour plein de 2 à 4 px, coins arrondis : l'image s'arrête 1 px sous le contour.
+        "relax-deluxe" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), foot: Dim::ZERO, kind: Corner::Round, corners: [dim(0.07, 14.0, 34.0, -1.0); 4] },
+        // Trait plein de 2 à 4 px, quatre coins coupés à 45° : l'image s'arrête au milieu du trait
+        // (même cote dans `black-white/theme.js`, drawHud).
+        "black-white" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), foot: Dim::ZERO, kind: Corner::Cut, corners: [dim(0.07, 12.0, 30.0, 0.0); 4] },
+        // Filet blanc fin, coin haut droit coupé à 45° ; l'image s'arrête au-dessus de la barre biseautée.
+        "holo-topo" => Shape {
+            inset: dim(0.01, 3.0, 5.0, 0.0),
+            foot: dim(0.145, 32.0, 66.0, 0.0),
+            kind: Corner::Cut,
+            corners: [Dim::ZERO, dim(0.09, 16.0, 46.0, 0.0), Dim::ZERO, Dim::ZERO],
+        },
+        _ => Shape { inset: Dim::ZERO, foot: Dim::ZERO, kind: Corner::Round, corners: [Dim::ZERO; 4] },
     }
 }
 
@@ -79,7 +83,8 @@ pub struct Window {
 pub fn window(theme: &str, w: u32, h: u32) -> Window {
     let s = shape_of(theme);
     let i = s.inset.px(w, h).min(w.saturating_sub(2) / 2).min(h.saturating_sub(2) / 2);
-    let (iw, ih) = (w - 2 * i, h - 2 * i);
+    let foot = s.foot.px(w, h).min((h - 2 * i) / 2);
+    let (iw, ih) = (w - 2 * i, h - 2 * i - foot);
     let max = iw.min(ih) / 2;
     Window { x: i, y: i, w: iw, h: ih, kind: s.kind, corners: s.corners.map(|c| c.px(w, h).min(max)) }
 }
@@ -208,7 +213,7 @@ mod tests {
     #[test]
     fn mask_is_a_valid_png_of_the_window_size() {
         assert_eq!(crc32(b"IEND"), 0xAE42_6082, "CRC de référence (spécification PNG)");
-        let win = window("eclipse", 355, 254);
+        let win = window("relax-deluxe", 355, 254);
         let png = win.mask_png();
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
         assert_eq!((&png[16..20], &png[20..24]), (&win.w.to_be_bytes()[..], &win.h.to_be_bytes()[..]));
@@ -228,7 +233,7 @@ mod tests {
         for th in crate::overlay::THEMES {
             let s = shape_of(th.id);
             let d = |d: Dim| serde_json::json!([d.k, d.min, d.max, d.offset]);
-            let want = serde_json::json!({ "inset": d(s.inset), "cut": s.kind == Corner::Cut, "corners": s.corners.map(d) });
+            let want = serde_json::json!({ "inset": d(s.inset), "foot": d(s.foot), "cut": s.kind == Corner::Cut, "corners": s.corners.map(d) });
             assert_eq!(v[th.id], want, "{} : cam-shape.js différent de camframe.rs", th.id);
         }
         assert_eq!(v.as_object().unwrap().len(), crate::overlay::THEMES.len());

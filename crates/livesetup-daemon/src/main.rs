@@ -1,7 +1,9 @@
 //! livesetup-daemon — résident ultra-léger (zone de notification).
 //!
-//! Architecture : 2 threads, aucun runtime async, aucune WebView.
+//! Architecture : 3 threads, aucun runtime async, aucune WebView.
 //! - thread principal : boucle de messages Win32 (hook premier plan + icône tray) ;
+//! - thread d'écoute des raccourcis (clavier, souris, HID ; voir `livesetup_core::keywatch`). Séparé :
+//!   le menu de l'icône ouvert ne retarde jamais une touche ;
 //! - thread moteur : règles, client obs-websocket, santé (voir `engine.rs`).
 //!
 //! Options : `--console` (journal sur la sortie standard), `--probe` (connexion OBS,
@@ -108,27 +110,24 @@ fn probe(obs: &ObsPaths) -> i32 {
     }
 }
 
-/// Partie Windows du thread principal : icône, menu et raccourcis globaux.
+/// Partie Windows du thread principal : icône et menu.
 ///
 /// Tout passe par une fenêtre cachée (message-only) : pendant que le menu de l'icône est ouvert,
 /// Windows fait tourner sa propre boucle, qui livre les messages aux fenêtres mais jette ceux
-/// envoyés au thread. Un raccourci pressé à ce moment-là serait perdu.
+/// envoyés au thread.
 #[cfg(windows)]
 mod shell {
     use super::*;
-    use livesetup_core::hotkeys::{Action, Binding, MOD_NOREPEAT};
+    use livesetup_core::keywatch::Listener;
     use std::cell::RefCell;
-    use std::path::PathBuf;
     use tray_icon::menu::{CheckMenuItem, Menu, MenuItem};
     use tray_icon::{TrayIcon, TrayIconBuilder};
     use windows::core::{w, Result};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS};
     use windows::Win32::UI::WindowsAndMessaging::*;
 
     pub const WM_UI: u32 = WM_APP + 1;
-    const TIMER_KEYS: usize = 1;
     const TIMER_TRAY: usize = 2;
     /// Au démarrage de Windows, la barre des tâches peut arriver après le daemon.
     const TRAY_TRIES: u32 = 30;
@@ -136,7 +135,6 @@ mod shell {
     pub struct Shell {
         pub hwnd: HWND,
         pub ui: mpsc::Receiver<Ui>,
-        pub engine: mpsc::Sender<Event>,
         pub menu: Menu,
         pub status: MenuItem,
         /// « Mode manuel » : suit l'état réel, y compris s'il est changé depuis l'interface.
@@ -144,10 +142,8 @@ mod shell {
         pub tray: Option<TrayIcon>,
         pub tray_tries: u32,
         pub shown: (String, State),
-        /// État des raccourcis pour l'interface (Mode Live) : « ok », « busy » (pris par une autre
-        /// application) ou absent (désactivés).
-        pub keys_file: PathBuf,
-        pub keys: Vec<(Action, Binding, bool)>,
+        /// Écoute des raccourcis. Son arrêt retire les crochets.
+        pub keys: Option<Listener>,
     }
 
     thread_local! {
@@ -174,13 +170,7 @@ mod shell {
 
     /// Retire l'icône et libère les raccourcis.
     pub fn uninstall() {
-        if let Some(s) = SHELL.with(|c| c.borrow_mut().take()) {
-            for (a, _, _) in &s.keys {
-                unsafe {
-                    let _ = UnregisterHotKey(s.hwnd, a.id());
-                }
-            }
-        }
+        drop(SHELL.with(|c| c.borrow_mut().take()));
     }
 
     fn with(f: impl FnOnce(&mut Shell)) {
@@ -196,12 +186,6 @@ mod shell {
     unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         match msg {
             WM_UI => with(Shell::drain),
-            WM_HOTKEY => with(|s| {
-                if let Some(a) = Action::from_id(wp.0) {
-                    let _ = s.engine.send(Event::Hotkey(a));
-                }
-            }),
-            WM_TIMER if wp.0 == TIMER_KEYS => with(Shell::retry_keys),
             WM_TIMER if wp.0 == TIMER_TRAY => with(Shell::show_tray),
             _ => return DefWindowProcW(hwnd, msg, wp, lp),
         }
@@ -235,7 +219,16 @@ mod shell {
                         }
                         self.shown = (text, state);
                     }
-                    Ui::Hotkeys(list) => self.set_keys(list),
+                    Ui::Hotkeys(w) => {
+                        if let Some(k) = &self.keys {
+                            k.set(w);
+                        }
+                    }
+                    Ui::Rehook => {
+                        if let Some(k) = &self.keys {
+                            k.refresh();
+                        }
+                    }
                     Ui::Manual(on) => self.manual.set_checked(on),
                 }
             }
@@ -250,54 +243,18 @@ mod shell {
             let again = self.tray.is_none() && self.tray_tries < TRAY_TRIES;
             self.timer(TIMER_TRAY, again.then_some(Duration::from_secs(2)));
         }
-
-        /// ✅ RegisterHotKey / UnregisterHotKey (winuser.h).
-        fn register(&self, a: Action, b: Binding) -> bool {
-            unsafe { RegisterHotKey(self.hwnd, a.id(), HOT_KEY_MODIFIERS(b.mods | MOD_NOREPEAT), b.vk) }.is_ok()
-        }
-
-        fn set_keys(&mut self, list: Vec<(Action, Binding)>) {
-            for (a, _, _) in &self.keys {
-                unsafe {
-                    let _ = UnregisterHotKey(self.hwnd, a.id());
-                }
-            }
-            self.keys = list.into_iter().map(|(a, b)| (a, b, self.register(a, b))).collect();
-            self.publish_keys();
-        }
-
-        /// Touche prise par une autre application : on la reprend dès qu'elle se libère.
-        fn retry_keys(&mut self) {
-            let mut changed = false;
-            for i in 0..self.keys.len() {
-                let (a, b, ok) = self.keys[i];
-                if !ok && self.register(a, b) {
-                    self.keys[i].2 = true;
-                    changed = true;
-                }
-            }
-            if changed {
-                self.publish_keys();
-            }
-        }
-
-        fn publish_keys(&self) {
-            // Aucun réveil périodique quand tout est enregistré.
-            let busy = self.keys.iter().any(|k| !k.2);
-            self.timer(TIMER_KEYS, busy.then_some(Duration::from_secs(30)));
-            let st: serde_json::Map<_, _> = self.keys.iter().map(|(a, _, ok)| (a.key().to_string(), serde_json::json!(if *ok { "ok" } else { "busy" }))).collect();
-            let _ = livesetup_core::util::write_atomic(&self.keys_file, serde_json::Value::Object(st).to_string().as_bytes());
-        }
     }
 }
 
 #[cfg(windows)]
 fn single_instance() -> bool {
-    use windows::core::w;
+    use windows::core::HSTRING;
     use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
     use windows::Win32::System::Threading::CreateMutexW;
+    // Banc de test : instance à part, à côté du LiveSetup installé.
+    let name = if std::env::var_os("LIVESETUP_HOME").is_some() { "Local\\LiveSetup.Daemon.Test" } else { "Local\\LiveSetup.Daemon" };
     // Le handle est volontairement « fuité » : le mutex vit autant que le processus.
-    match unsafe { CreateMutexW(None, true, w!("Local\\LiveSetup.Daemon")) } {
+    match unsafe { CreateMutexW(None, true, &HSTRING::from(name)) } {
         Ok(_) => (unsafe { GetLastError() }) != ERROR_ALREADY_EXISTS,
         Err(_) => false,
     }
@@ -340,7 +297,6 @@ fn main() {
         }
     };
     let target = hwnd.0 as isize; // HWND n'est pas Send ; PostMessageW s'appelle de tout thread
-    let keys_file = app.state_dir.join("hotkeys.json");
     let mode_app = app.clone();
     let follow_app = app.clone();
 
@@ -403,18 +359,28 @@ fn main() {
     foreground::install(tx.clone());
     follows::spawn(follow_app, tx.clone());
 
+    let key_tx = tx.clone();
+    let keys = livesetup_core::keywatch::Listener::start(move |s| {
+        use livesetup_core::keywatch::Signal;
+        let _ = key_tx.send(match s {
+            Signal::Press(a) => Event::Hotkey(a),
+            Signal::Status(l) => Event::Keys(l),
+        });
+    });
+    if let Err(e) = &keys {
+        let _ = tx.send(Event::Note(e.to_string()));
+    }
+
     shell::install(shell::Shell {
         hwnd,
         ui: ui_rx,
-        engine: tx.clone(),
         menu,
         status,
         manual: pause,
         tray: None,
         tray_tries: 0,
         shown: ("LiveSetup".into(), State::Disconnected),
-        keys_file,
-        keys: Vec::new(),
+        keys: keys.ok(),
     });
     let mut msg = MSG::default();
     loop {

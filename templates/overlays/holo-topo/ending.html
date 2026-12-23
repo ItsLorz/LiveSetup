@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- LiveSetup — HOLO VIP · « Fin du live ». L'anneau sort du cadre en bas à droite, la signature prend la place du
+     compte à rebours.
+     100 % local, aucune requête réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fin du live — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr scr-ending ht" data-element="ending" data-topo="full">
+  <div class="fx" aria-hidden="true"><div class="fx-bg"></div><div class="topo"><div class="topo-light"><i></i></div></div></div>
+  <div class="holo" data-holo aria-hidden="true"></div>
+  <div class="hud" aria-hidden="true"><i class="rail v"></i><i class="rail h"></i><i class="dots d1"></i><i class="dots d2"></i><i class="plus p1"></i><i class="plus p2"></i><i class="plus p3"></i><i class="plus p4"></i></div>
+
+  <header class="ht-top">
+    <div class="ht-id" style="--i:0"><i class="arw"><svg viewBox="0 0 24 24"><path d="M7 5h12v12h-3.2V10.5L7.3 19 5 16.7l8.5-8.5H7z"/></svg></i><div><div class="brand">{{pseudo}}</div><div class="tagline">{{kicker}}</div></div></div>
+    <div class="ht-clock" data-clock style="--i:1">--:--</div>
+  </header>
+
+  <main class="ht-copy">
+    <h1 class="title"><span>{{title}}</span></h1>
+    <p class="subtitle" style="--i:4">{{subtitle}}</p>
+    <div class="ht-count" style="--i:5"><div class="ht-sign"><span class="signature">{{pseudo}}</span></div></div>
+  </main>
+
+  <footer class="ht-foot" style="--i:6"><div class="socials">{{{socials}}}</div></footer>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

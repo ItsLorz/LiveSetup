@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- LiveSetup — galerie d'aperçu des overlays (outil local).
-     Montre chaque look (3D Studio, Éclipse, FPS Tryhard) dans ses 8 scènes, en 16:9 et en
+     Montre chaque look (Relax Deluxe, HOLO VIP, Black and White) dans ses 8 scènes, en 16:9 et en
      9:16, aux tailles exactes d'OBS : chaque iframe a la taille de la source Navigateur, la scène
      entière est ensuite réduite pour tenir dans la fenêtre. Pilote le contrat LiveSetupOverlay
      (setState, setCountdown, triggerAlert, setSafeZones) par postMessage, comme l'application.
@@ -51,26 +51,8 @@
   #canvas iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
   .note { position: absolute; left: 20px; bottom: 12px; font-size: 12px; color: var(--text-2); }
 
-  /* Jeu et webcam fictifs : dessinés ici en CSS (aucune image), seulement pour situer les overlays. */
-  .game {
-    position: absolute; overflow: hidden;
-    background:
-      radial-gradient(60% 50% at 70% 30%, rgba(255, 196, 120, .35), transparent 60%),
-      linear-gradient(180deg, #2b3a55 0%, #586a85 46%, #3c4a3a 47%, #26301f 100%);
-  }
-  .game::before {
-    content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 18%;
-    background:
-      linear-gradient(90deg, transparent 0 8%, #33405a 8% 14%, transparent 14% 30%, #2c384f 30% 33%, transparent 33% 62%, #303c55 62% 70%, transparent 70% 86%, #2a3650 86% 90%, transparent 90%);
-    clip-path: polygon(0 100%, 0 60%, 8% 20%, 14% 55%, 30% 10%, 33% 45%, 62% 0, 70% 50%, 86% 25%, 90% 60%, 100% 30%, 100% 100%);
-    opacity: .85;
-  }
-  .game::after {
-    /* viseur */
-    content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px;
-    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
-    opacity: .8;
-  }
+  /* Image de jeu (gameplay.webp) et webcam dessinée en CSS : seulement pour situer les overlays. */
+  .game { position: absolute; overflow: hidden; background: #8d7458 url(gameplay.webp) center / cover no-repeat; }
   .hud i {
     position: absolute; display: block; border: 1px dashed rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .25);
     font: 600 14px/1 system-ui, sans-serif; color: rgba(255, 255, 255, .6); padding: 6px; letter-spacing: .1em; text-transform: uppercase;
@@ -92,7 +74,7 @@
     <button data-v="h" class="on">16:9</button><button data-v="v">9:16</button></div></div>
   <div class="grp"><span class="lbl">Scène</span><div class="seg" id="scene"></div></div>
   <div class="sep"></div>
-  <div class="grp"><span class="lbl">Alerte</span><div class="seg" id="alert">
+  <div class="grp"><span class="lbl">Alerte</span><div class="seg" id="alert"><button data-v="follow">Follow</button>
     <button data-v="sub">Abonné</button><button data-v="gift">Subs offerts</button><button data-v="raid">Raid</button><button data-v="bits">Bits</button></div></div>
   <div class="grp"><span class="lbl">Compte à rebours</span><input type="number" id="cd" min="0" max="7200" value="300"><button class="btn" id="cd-go">Relancer</button></div>
   <div class="grp"><span class="lbl">État</span><div class="seg" id="phase">

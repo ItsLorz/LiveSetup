@@ -52,7 +52,7 @@ livesetup-ui      (exe Tauri v2)  commandes fines vers le cœur, front vanilla (
 | `%APPDATA%\obs-studio\basic\profiles\LiveSetup_<id>\` | `basic.ini`, `livesetup.json` (marqueur) | oui (création/remplacement de **ses** profils) |
 | `%APPDATA%\obs-studio\basic\scenes\LiveSetup_<id>.json` | collection | oui (**ses** collections) |
 | `%APPDATA%\obs-studio\global.ini` | réglages OBS | **jamais** (sauvegardé/restauré seulement) |
-| `%APPDATA%\obs-studio\user.ini` | sélection courante d'OBS | sauvegardé/restauré ; **seule exception** : après fermeture d'« OBS Vertical », les 4 clés `[Basic]` de sélection sont remises à l'identique de l'OBS principal si l'instance verticale les a remplacées (contrôle ligne à ligne, copie `.livesetup-bak`) |
+| `%APPDATA%\obs-studio\user.ini` | sélection courante d'OBS | sauvegardé/restauré ; **deux exceptions**, OBS fermé : la fenêtre « Chat Twitch » (`ExtraBrowserDocks`, et sa place dans `DockState` à la première pose ; `obs/docks.rs`, les autres docks sont conservés) ; après fermeture d'« OBS Vertical », les 4 clés `[Basic]` de sélection sont remises à l'identique de l'OBS principal si l'instance verticale les a remplacées (contrôle ligne à ligne, copie `.livesetup-bak`) |
 | `…\profiles\*\service.json` | service + clé de stream | **jamais** par LiveSetup ; en Multistream, OBS l'écrit lui-même après `SetStreamServiceSettings` (service d'origine sauvegardé chiffré) |
 | `…\plugin_config\vertical-canvas`, `obs-multi-rtmp` | config des plugins | **jamais** (sauvegardés dans les snapshots) |
 | `%APPDATA%\LiveSetup\multistream.toml` | mode, cibles **sans clé** | oui |
@@ -68,7 +68,7 @@ livesetup-ui      (exe Tauri v2)  commandes fines vers le cœur, front vanilla (
 | Automatisé | Reste manuel (et pourquoi) |
 |---|---|
 | Profil vidéo/sortie (résolution, i/s, encodeur, débit, préréglage, format d'enregistrement) | **Clé de stream** : jamais écrite (sécurité) — OBS → Paramètres → Stream |
-| Collection : scènes, sources, filtres audio, overlays liés, positions | **Docks / disposition** (`DockState` dans user.ini, blob Qt binaire) : jamais touché |
+| Collection : scènes, sources, filtres audio, overlays liés, positions | **Docks / disposition** (`DockState` dans user.ini) : jamais touché, sauf pour faire une place à la fenêtre du chat à sa première pose |
 | Sélection profil + collection au relancement (`--profile`, `--collection`) | **Serveur obs-websocket** : à activer une fois (Outils → Paramètres du serveur WebSocket) |
 | Périphériques audio par rôle, avec repli (ID → nom → défaut Windows) | **Webcam** si OBS n'en a jamais vu (format `video_device_id` dshow non documenté) |
 | Écran de capture (`monitor_id` = chemin d'interface) | Accélération matérielle des sources navigateur (réglage global d'OBS) |

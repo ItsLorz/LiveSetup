@@ -12,15 +12,16 @@
 //! ```
 //!
 //! Ce que LiveSetup n'écrit **jamais** : `global.ini`, `user.ini` (la sélection passe par la
-//! ligne de commande d'OBS), `service.json` et les réglages d'encodeur du profil (conservés octet
+//! ligne de commande d'OBS ; seule exception, la fenêtre « Chat Twitch », voir
+//! [`docks`]), `service.json` et les réglages d'encodeur du profil (conservés octet
 //! pour octet d'une injection à l'autre, sans être lus), la disposition des docks
-//! (`DockState` dans user.ini), les profils/collections qu'il n'a pas créés.
+//! (sauf la place de cette fenêtre, à sa première pose), les profils/collections qu'il n'a pas créés.
 
 use crate::backup::{self, SnapshotStore};
 use crate::config::UserConfig;
 use crate::detect::{audio, video, Detection};
 use crate::error::{Error, IoCtx, Result};
-use crate::obs::{collection, ids, profile, websocket};
+use crate::obs::{collection, docks, ids, profile, websocket};
 use crate::{layout, overlay, secrets, transition};
 use crate::paths::{AppPaths, ObsPaths};
 use crate::preflight::{self, Report};
@@ -105,6 +106,9 @@ pub struct Plan {
     /// une fois OBS fermé (il enregistre ses dernières modifications en fermant).
     #[serde(skip)]
     pub collection_base: String,
+    /// Fenêtre « Chat Twitch » d'OBS.
+    #[serde(skip)]
+    pub chat_dock: docks::ChatDock,
     pub preflight: Report,
     /// Ce qui reste manuel (documenté, affiché à l'utilisateur).
     pub manual_steps: Vec<String>,
@@ -165,7 +169,6 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
     let p = &adapted;
     let det = inp.det;
     let mut r = Report::default();
-    // (La disposition des docks d'OBS — DockState — n'est jamais modifiée : rien à faire.)
     let mut manual = vec!["Saisir la clé de stream dans OBS → Paramètres → Stream (jamais écrite par LiveSetup).".to_string()];
 
     // ── OBS ──────────────────────────────────────────────────────────────────
@@ -403,6 +406,14 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         None if widget_urls.len() == 2 => r.ok("chat", "chat et alertes sur toutes les scènes (widgets externes)"),
         None => r.warn("chat", "chat et alertes ajoutés, mais aucune chaîne Twitch renseignée : ils resteront vides", Some("Ajoute ton pseudo Twitch dans Look → Réseaux.")),
     }
+    let chat_dock = match inp.cfg.branding.twitch_channel() {
+        _ if inp.cfg.hide_chat_dock => docks::ChatDock::Remove,
+        Some(c) if inp.cfg.destination() != crate::destination::Destination::Tiktok => {
+            r.ok("chat.dock", "fenêtre « Chat Twitch » dans OBS, pour lire et répondre");
+            docks::ChatDock::Show(c)
+        }
+        _ => docks::ChatDock::Keep,
+    };
     for el in widget_urls.keys() {
         r.info("widgets", format!("{el} : widget externe enregistré (remplace l'overlay local)"));
     }
@@ -558,6 +569,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         media,
         profile_files,
         collection_base,
+        chat_dock,
         preflight: r,
         manual_steps: manual,
     })
@@ -790,6 +802,15 @@ fn apply_steps(
     let _ = store.prune(opts.keep_snapshots);
     store.protect_legacy();
 
+    // Fenêtre « Chat Twitch » (user.ini est dans le snapshot). Un confort : un échec n'annule rien.
+    if !opts.companion {
+        match opts.guard.check().and_then(|_| docks::apply(obs, &plan.chat_dock)) {
+            Ok(true) => written.push(obs.user_ini.clone()),
+            Ok(false) => {}
+            Err(e) => notes.push(format!("fenêtre du chat non ajoutée à OBS : {e}")),
+        }
+    }
+
     // 4. Serveur obs-websocket (hors snapshot : il contient un mot de passe, que LiveSetup ne
     //    recopie jamais ; activer le serveur est sans effet sur le reste de la config).
     let mut ws = None;
@@ -936,6 +957,39 @@ mod tests {
         assert!(!obs.profiles_dir.join("LiveSetup_fps-competitif").exists());
         assert!(!obs.scenes_dir.join("LiveSetup_fps-competitif.json").exists());
         assert_eq!(snapshot_of(&root), before);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// Fenêtre « Chat Twitch » : posée à l'injection, retirée si l'option est coupée, et l'Historique
+    /// rend le fichier d'origine.
+    #[test]
+    fn chat_dock_follows_the_setting_and_rolls_back() {
+        let root = std::env::temp_dir().join(format!("ls-inj-{}", util::short_id()));
+        let obs = fake_obs(&root);
+        let app = AppPaths::at(&root.join("ls"));
+        let p = preset::find("fps-competitif", None).unwrap();
+        let det = fake_detection();
+        let before = fs::read_to_string(&obs.user_ini).unwrap() + "[BasicWindow]\nDockState=AAAA\n";
+        let mut cfg = UserConfig::default();
+        cfg.branding.socials = vec![overlay::Social { network: "twitch".into(), handle: "Lunaa".into() }];
+        let run = |cfg: &UserConfig| apply(&build_plan(&PlanInput { preset: &p, cfg, det: &det, obs: &obs, app: &app, assets: None }).unwrap(), &obs, &app, None, &opts()).unwrap();
+
+        let early = run(&cfg);
+        assert!(early.notes.iter().any(|n| n.contains("fenêtre du chat")) && !early.written.contains(&obs.user_ini), "disposition d'OBS inconnue : plus tard");
+        fs::write(&obs.user_ini, &before).unwrap();
+        let first = run(&cfg);
+        let now = fs::read_to_string(&obs.user_ini).unwrap();
+        assert!(now.starts_with(&before) && now.contains("twitch.tv/popout/lunaa/chat") && first.written.contains(&obs.user_ini));
+        assert!(!run(&cfg).written.contains(&obs.user_ini), "déjà en place : fichier non réécrit");
+        cfg.destination = "tiktok".into();
+        run(&cfg);
+        assert_eq!(fs::read_to_string(&obs.user_ini).unwrap(), now, "TikTok seul : on n'y touche pas");
+        cfg.hide_chat_dock = true;
+        run(&cfg);
+        assert!(!fs::read_to_string(&obs.user_ini).unwrap().contains("popout"));
+
+        SnapshotStore::new(&app).restore(&first.snapshot_id, &|| Ok(())).unwrap();
+        assert_eq!(fs::read_to_string(&obs.user_ini).unwrap(), before);
         fs::remove_dir_all(&root).unwrap();
     }
 

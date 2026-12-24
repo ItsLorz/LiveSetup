@@ -16,7 +16,8 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 | ≤ 32 : `obs-plugins\64bit\<module>.dll` ; tiers : `%ProgramData%\obs-studio\plugins\<m>\bin\64bit\` | 🔶 |
 | `global.ini [Locations]` Configuration / SceneCollections / Profiles (parent de `obs-studio`, échappé `\\`) | ✅ présence, 🔶 sémantique si déplacé |
 | `user.ini [Basic]` Profile / ProfileDir / SceneCollection / SceneCollectionFile (OBS 31+) | ✅ |
-| `user.ini [BasicWindow] DockState` (disposition des docks, blob Qt) | ✅ — **jamais modifié** |
+| `user.ini [BasicWindow] DockState` (disposition des docks, `QMainWindow::saveState`) | ✅ — modifié **une fois**, à la première pose de la fenêtre « Chat Twitch », pour lui réserver sa place : Qt ouvre un dock inconnu à sa taille minimale, 80 px (`obs/docks.rs`, lecture stricte) |
+| `user.ini [BasicWindow] ExtraBrowserDocks` = JSON `[{title, url, uuid}]` : dock ajouté OBS fermé, ouvert à droite au lancement, conservé par OBS. Sans `DockState`, OBS remet ses fenêtres par défaut et masque le dock : LiveSetup attend la préparation suivante | ✅ OBS 33.0.3 (portable) |
 | Dossier `.sentinel\run_<uuid>` pendant l'exécution (détection d'arrêt brutal) | ✅ présence, 🔶 rôle exact |
 | Marqueur mode portable `portable_mode.txt` | 🔶 |
 | Lancement : `--profile <nom>` / `--collection <nom>`, cwd = `bin\64bit` | 🔶 correspondance par *nom* et persistance dans user.ini |
@@ -52,7 +53,7 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 | `bounds_type` 2 = SCALE_INNER, 3 = SCALE_OUTER, 1 = STRETCH ; `bounds_crop` | ✅ 3 + `bounds_crop` (rendu mesuré) ; 🔶 les autres |
 | Groupe : `groups[]`, id `group`, `custom_size` + `cx` / `cy`, élément lié par `source_uuid` ; OBS ramène la taille à celle du contenu | ✅ |
 | `current_transition` omis (nom localisé « Fondu ») ; `quick_transitions` omis | 🔶 OBS recrée ses transitions par défaut |
-| Relax Deluxe, Black and White : `transitions[{name, id: "obs_stinger_transition", settings{path, tp_type: 0, transition_point (ms), preload}}]` + `current_transition` = ce nom ; WebM VP9 avec `AlphaMode` | ✅ OBS 33.0.3 (lu par `GetCurrentSceneTransition`, enregistrement relu) |
+| Relax Deluxe, Black and White (HOLO VIP et Team NGP : même mécanisme) : `transitions[{name, id: "obs_stinger_transition", settings{path, tp_type: 0, transition_point (ms), preload}}]` + `current_transition` = ce nom ; WebM VP9 avec `AlphaMode` | ✅ OBS 33.0.3 (lu par `GetCurrentSceneTransition`, enregistrement relu) |
 | Filtres imbriqués dans `filters[]` de la source, mêmes champs qu'une source | 🔶 |
 
 ## Identifiants de types
@@ -127,5 +128,5 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 - 🔶 Origine WebSocket envoyée par le CEF d'obs-browser pour une page `local_file` (bus local).
 - 🔶 Plugins : DLL `vertical-canvas` (Aitum Vertical), `obs-multi-rtmp` ; chargement depuis `<config OBS>\plugins` sous Windows.
 - ✅ Journal d'OBS : section « Loaded Modules: », lignes « Failed to load module file ».
-- Jamais écrit : `DockState` (disposition des docks), configuration des plugins, `service.json`.
+- Jamais écrit : configuration des plugins, `service.json`.
 Détails : [MULTISTREAM.md](MULTISTREAM.md).

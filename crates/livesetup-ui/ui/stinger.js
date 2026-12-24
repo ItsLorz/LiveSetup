@@ -1,8 +1,9 @@
 /* LiveSetup — transitions animées des looks : registre et lecture dans l'aperçu.
-   Chaque transition (ribbon.js, ink-slash.js, holo-wave.js) déclare un seul dessin, draw(ctx, w, h, t, couleurs),
+   Chaque transition (ribbon.js, ink-slash.js, holo-wave.js, brush-slash.js) déclare un seul dessin, draw(ctx, w, h, t, couleurs),
    qui sert à deux endroits :
    - l'aperçu de l'étape 2 (Stinger.play, en direct) ;
    - le fichier WebM transparent joué par le Stinger d'OBS (transition-worker.js, image par image).
+   load(), facultatif, décode les images du dessin avant la première image.
    Minutage commun : l'écran est entièrement couvert de cover[0] à cover[1] (parts de la durée) et la
    scène change à pointMs, au milieu. Ces nombres sont contrôlés par un test Rust (transition.rs). */
 (function (root) {
@@ -35,8 +36,13 @@
       if (ms >= tr.pointMs) cover();
       raf = requestAnimationFrame(frame);
     };
-    if (tr.prepare) tr.prepare(canvas.width, canvas.height, colors); // hors minutage
-    raf = requestAnimationFrame(frame);
+    const start = () => {
+      if (ended) return;
+      if (tr.prepare) tr.prepare(canvas.width, canvas.height, colors); // hors minutage
+      raf = requestAnimationFrame(frame);
+    };
+    // Image illisible : la transition se joue quand même, sans elle.
+    if (tr.load) tr.load().then(start, start); else start();
     return finish;
   }
 

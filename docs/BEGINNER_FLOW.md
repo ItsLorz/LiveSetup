@@ -6,7 +6,7 @@ Zéro régression, ce qui est conservé :
 - la détection du matériel (GPU/NVENC/écrans/audio) ;
 - la sauvegarde atomique d'OBS avec retour arrière ;
 - le chiffrement local des clés (DPAPI) ;
-- les 3 looks en 16:9 et 9:16 ;
+- les 4 looks en 16:9 et 9:16 ;
 - le mode Multistream / Dual-Preview, accessible en Mode Avancé.
 
 ## 1. Organisation du code

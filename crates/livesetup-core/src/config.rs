@@ -42,6 +42,9 @@ pub struct UserConfig {
     /// « Exclure ma musique de la rediffusion Twitch » : piste VOD Twitch (piste 2) sans la
     /// source Musique (voir [crate::obs::profile] et [crate::obs::collection]).
     pub vod_safe: bool,
+    /// Ne pas ouvrir la fenêtre « Chat Twitch » dans OBS (elle y est par défaut) : voir
+    /// [`crate::obs::docks`].
+    pub hide_chat_dock: bool,
     /// Débit vidéo conseillé par le test de connexion (Auto-Bitrate), en kb/s. Ne relève jamais
     /// le débit du style : voir [`crate::autobitrate::effective`].
     pub bitrate_kbps: Option<u32>,

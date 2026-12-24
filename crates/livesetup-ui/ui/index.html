@@ -145,6 +145,7 @@
                 <div class="txt-group" data-pv="ending"><em>Fin du live</em>
                   <input id="b-ending_title" maxlength="80" placeholder="Titre" aria-label="Titre de fin">
                   <input id="b-ending_subtitle" maxlength="140" placeholder="Texte sous le titre" aria-label="Texte sous le titre de fin">
+                  <small class="hint" id="next-hint" hidden>Après « / », annonce ton prochain live. Exemple : Merci d'être passé / Demain à 21 h</small>
                 </div>
               </div>
               <label class="field"><span>Police (installée sur le PC)</span><input id="b-font" maxlength="48" spellcheck="false"></label>
@@ -212,6 +213,11 @@
                 <small>Tes viewers l'entendent en direct, la rediffusion reste sans droits d'auteur.</small></span></label>
             <p class="mini vod-tip" id="vod-tip" hidden>Fais jouer Spotify sur une autre sortie que ton jeu (ex. ton casque USB) :
               <button type="button" class="link" id="vod-mixer">ouvrir le mélangeur de volume</button>.</p>
+          </div>
+          <div class="vod-row" id="chat-row">
+            <label class="switch"><input type="checkbox" id="opt-chat"><i></i>
+              <span><b>Mon chat Twitch dans OBS</b>
+                <small>Une fenêtre à droite d'OBS, pour lire et répondre. Tes viewers ne la voient pas.</small></span></label>
           </div>
           <details class="more dev-more">
             <summary>Plus d'options</summary>
@@ -408,6 +414,8 @@
 <script src="ribbon.js"></script>
 <script src="ink-slash.js"></script>
 <script src="holo-wave.js"></script>
+<script src="ngp-art.js"></script>
+<script src="brush-slash.js"></script>
 <script src="app.js"></script>
 <script src="connection.js"></script>
 <script src="twitch.js"></script>

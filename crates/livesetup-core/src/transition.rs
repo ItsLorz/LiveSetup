@@ -1,6 +1,7 @@
 //! Transitions animées des looks ([`KINDS`]) : un Stinger OBS fabriqué sur ce PC.
 //!
-//! L'interface dessine la transition (`ui/ribbon.js`, `ui/ink-slash.js`, `ui/holo-wave.js` : le même
+//! L'interface dessine la transition (`ui/ribbon.js`, `ui/ink-slash.js`, `ui/holo-wave.js`,
+//! `ui/brush-slash.js` : le même
 //! dessin que l'aperçu)
 //! et l'encode en WebM VP9 transparent (`ui/transition-worker.js`). Ce module dit quel fichier il
 //! faut ([`wanted`]), le garde en cache, et l'injection le copie à côté des overlays. La collection
@@ -41,10 +42,12 @@ pub struct Kind {
 }
 
 const INK_JS: &str = include_str!("../../livesetup-ui/ui/ink.js");
+const NGP_ART_JS: &str = include_str!("../../livesetup-ui/ui/ngp-art.js");
 pub const KINDS: &[Kind] = &[
     Kind { id: "ribbon", name: "LiveSetup - Neon Ribbon", point_ms: 620, duration_ms: 1400, accent2: false, js: &[include_str!("../../livesetup-ui/ui/ribbon.js")] },
     Kind { id: "ink", name: "LiveSetup - Ink Slash", point_ms: 550, duration_ms: 1200, accent2: false, js: &[include_str!("../../livesetup-ui/ui/ink-slash.js"), INK_JS] },
     Kind { id: "holo", name: "LiveSetup - Holo Wave", point_ms: 720, duration_ms: 1500, accent2: true, js: &[include_str!("../../livesetup-ui/ui/holo-wave.js")] },
+    Kind { id: "ngp", name: "LiveSetup - NGP Brush Slash", point_ms: 660, duration_ms: 1400, accent2: true, js: &[include_str!("../../livesetup-ui/ui/brush-slash.js"), INK_JS, NGP_ART_JS] },
 ];
 
 /// Transition du look, s'il en a une.
@@ -167,10 +170,12 @@ mod tests {
         }
     }
 
-    /// Les overlays et la transition peignent avec le même pinceau.
+    /// Les overlays et la transition peignent avec le même pinceau et le même logo.
     #[test]
     fn overlay_and_transition_share_the_same_ink() {
         assert_eq!(INK_JS, include_str!("../../../templates/overlays/black-white/ink.js"), "copier templates/overlays/black-white/ink.js vers crates/livesetup-ui/ui/ink.js");
+        assert_eq!(INK_JS, include_str!("../../../templates/overlays/team-ngp/ink.js"), "copier templates/overlays/black-white/ink.js vers templates/overlays/team-ngp/ink.js");
+        assert_eq!(NGP_ART_JS, include_str!("../../../templates/overlays/team-ngp/ngp-art.js"), "copier templates/overlays/team-ngp/ngp-art.js vers crates/livesetup-ui/ui/ngp-art.js");
     }
 
     #[test]

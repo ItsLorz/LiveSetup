@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran de fin : mascotte, remerciement, prochain live, réseaux · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fin du live — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr ngp scr-ending" data-element="ending">
+  <div class="bg" aria-hidden="true">
+    <div class="dots d1"></div><div class="dots d2"></div>
+    <div class="wm" data-wm="MERCI"></div>
+    <div class="bs s1" data-brush="3"></div>
+    <div class="bs s2" data-brush="17"></div>
+    <div class="bs s3" data-brush="41"></div>
+    <div class="em" data-embers></div>
+    <div class="sl"><i></i></div><div class="chv"><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i></div>
+    <div class="scan"></div>
+  </div>
+  <div class="mas" data-mascot aria-hidden="true"></div>
+  <div class="logo" data-logo aria-hidden="true"></div>
+  <main class="col">
+    <p class="subtitle" data-next>{{subtitle}}</p>
+    <h1 class="title">{{title}}</h1>
+    <div class="row">
+      <div class="nx slab" data-nextlive hidden><span class="nx-l">Prochain live</span><b></b></div>
+      {{{goal}}}
+    </div>
+    <div class="socials">{{{socials}}}</div>
+  </main>
+  <footer class="nb"><span class="nb-t">Team NGP</span><span class="nb-c" aria-hidden="true"><i>&gt;</i><i>&gt;</i><i>&gt;</i></span><b class="brand">{{pseudo}}</b><span class="nb-s" aria-hidden="true"><i></i></span><span class="nb-k" data-clock>--:--</span></footer>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script src="ink.js"></script>
+  <script src="ngp-art.js"></script>
+  <script src="mascot.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

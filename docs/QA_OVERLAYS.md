@@ -1,4 +1,4 @@
-# Checklist QA — overlays (Relax Deluxe, HOLO VIP, Black and White)
+# Checklist QA — overlays (Relax Deluxe, HOLO VIP, Black and White, Team NGP)
 
 À dérouler pour chaque look, dans OBS 33 réel. Cocher seulement après l'avoir vu de ses yeux.
 Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → « Tester dans OBS »
@@ -20,6 +20,7 @@ Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → 
 - [ ] Relax Deluxe : la courbe respire, la barre d'objectif est au-dessus de la webcam (en 9:16 : dans le bas de la caméra), le chat ne couvre ni le titre ni le minuteur.
 - [ ] HOLO VIP : anneau de chrome en mouvement et lignes de relief traversées par la lumière ; dernier message du chat en blanc ; la caméra s'arrête au-dessus de la barre du cadre.
 - [ ] Black and White : le bord d'encre bouge lentement sans couture, les contours restent nets par-dessus l'encre, le chat tient dans son cadre en Just Chatting.
+- [ ] Team NGP : pinceaux et dégradé en mouvement continu, reflet sur le logo et la mascotte (il traverse tout, disparaît, puis revient ; jamais figé), mascotte qui respire sur Lancement et Fin, chat masqué sur ces deux scènes (l'œil d'OBS l'affiche) ; cadre webcam : les 4 coins de l'image coupés net, aucun pixel de caméra hors du cadre néon ; plaque : pseudo et lien entiers.
 - [ ] Canvas 1280×720 : textes nets, rien de coupé, proportions identiques au 1080p.
 - [ ] Windows à 125 % / 150 % : même rendu (les sources ont une taille fixe en px de canvas).
 
@@ -30,15 +31,15 @@ Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → 
 - [ ] Réseaux vides : aucune case vide ni filet orphelin (Fin et pied de page).
 - [ ] **9:16** (OBS Vertical / Aitum) : « Afficher les zones sûres » → aucun texte dans le haut (15 %),
       le bas (38 %) ni sous les boutons de droite.
-- [ ] Black and White, scène Jeu 16:9 : minimap, killfeed, score, viseur, vie et munitions **jamais couverts**
+- [ ] Black and White et Team NGP, scène Jeu 16:9 : minimap, killfeed, score, viseur, vie et munitions **jamais couverts**
       (bandeau = plaque compacte sous la webcam).
 
 ## 4. Comportements
 
 - [ ] Compte à rebours : décompte à la seconde, barre de progression, état « C'est parti » à zéro.
 - [ ] Pause : chrono qui monte depuis l'arrivée sur la scène, heure de début correcte.
-- [ ] Relax Deluxe et Black and White : chaque changement de scène joue la transition du look ; la scène change **pendant** que l'écran est couvert, sans éclair ni image de l'ancienne scène à la fin.
-- [ ] Alerte test : entrée, maintien, sortie. Black and White : le pseudo s'imprime derrière la brosse et part avec elle.
+- [ ] Chaque look : chaque changement de scène joue la transition du look ; la scène change **pendant** que l'écran est couvert, sans éclair ni image de l'ancienne scène à la fin.
+- [ ] Alerte test : entrée, maintien, sortie. Black and White : le pseudo s'imprime derrière la brosse et part avec elle. Team NGP : tout est en français, un pseudo long rétrécit, la mascotte surgit sur un raid.
 - [ ] Délai : réglé hors live, il s'applique au lancement ; réglé en live, « Appliqué au prochain lancement » reste affiché jusqu'au redémarrage du flux.
 - [ ] Micro : couper/rétablir dans OBS (ou F10, ou Streamdeck) → badge micro du cadre webcam à jour en ≤ 3 s.
       Nécessite le daemon à jour (relancer LiveSetup après mise à jour).

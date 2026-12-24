@@ -5,7 +5,8 @@
 //!   `LiveSetup_<style>` portant sa marque (registre `owned.json` ou fichier `livesetup.json` du
 //!   profil), et les fichiers générés pour eux. Les autres profils, collections, plugins et réglages
 //!   d'OBS ne sont ni modifiés ni supprimés. `global.ini` n'est **jamais** écrit ; dans `user.ini`,
-//!   seules les 4 lignes de sélection changent ([`crate::dual::write_selection`]).
+//!   seules changent les 4 lignes de sélection ([`crate::dual::write_selection`]) et la liste de la
+//!   fenêtre « Chat Twitch » ([`crate::obs::docks`]).
 //!   Une sauvegarde est prise avant : l'opération s'annule depuis l'Historique.
 //! - **LiveSetup** : le contenu de ses deux dossiers de données, ses dossiers temporaires et le cache
 //!   de sa fenêtre. **Définitif** : les sauvegardes font partie de ce qui est effacé.
@@ -441,6 +442,9 @@ pub fn reset_obs(obs: &ObsPaths, app: &AppPaths, guard: &dyn Fn() -> Result<()>)
                 out.notes.push("Au prochain lancement, choisis ton profil et ta collection dans OBS (menus Profil et Collection de scènes).".into());
             }
         }
+        if let Err(e) = crate::obs::docks::apply(obs, &crate::obs::docks::ChatDock::Remove) {
+            out.notes.push(format!("fenêtre « Chat Twitch » à retirer dans OBS (menu Docks) : {e}"));
+        }
         for d in &own.dirs {
             aside.take(&obs.profiles_dir.join(d))?;
         }
@@ -619,6 +623,7 @@ mod tests {
     #[test]
     fn obs_reset_removes_only_what_livesetup_created() {
         let b = bench();
+        crate::obs::docks::apply(&b.obs, &crate::obs::docks::ChatDock::Show("lunaa".into())).unwrap();
         let user: Vec<_> = tree(&b.obs.config_dir).into_iter().filter(|(p, _)| !p.contains("LiveSetup_lets-play") && p != "user.ini").collect();
         let p = preview(OBS, Some(&b.obs), &b.app, None).unwrap();
         let part = p.obs.as_ref().unwrap();
@@ -633,8 +638,8 @@ mod tests {
         assert_eq!(left, user, "le reste d'OBS est identique octet pour octet");
         assert!(b.obs.profiles_dir.join("LiveSetup_perso").exists(), "sans marque : pas à nous");
         assert_eq!(fs::read_to_string(&b.obs.global_ini).unwrap(), GLOBAL);
-        // user.ini : les 4 lignes de sélection, rien d'autre.
-        let now = fs::read_to_string(&b.obs.user_ini).unwrap();
+        // user.ini : les 4 lignes de sélection et la fenêtre du chat, rien d'autre.
+        let now = fs::read_to_string(&b.obs.user_ini).unwrap().replace("ExtraBrowserDocks=[]\n", "").replace("ExtraBrowserDocks=[]\r\n", "");
         assert_eq!(now, user_ini("AAA", "AAA.json").replace("LiveSetup - X", "AAA"));
         assert!(!b.app.overlays_dir().exists() && !b.app.auto_context_file().exists() && !b.app.owned_registry().exists());
         assert!(b.app.config_file().exists() && b.app.secrets_dir().join("twitch.dpapi").exists(), "LiveSetup garde ses réglages");

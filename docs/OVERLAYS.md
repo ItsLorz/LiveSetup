@@ -17,10 +17,12 @@ templates/overlays/
 ├── relax-deluxe/          Relax Deluxe : theme.css, theme.js, alert-fx.js (alertes), pages dédiées
 ├── holo-topo/             HOLO VIP : theme.css, theme.js, holo-topo.js (relief), holo-form.js (anneau WebGL2), pages dédiées
 ├── black-white/          Black and White : theme.css, theme.js, ink.js (pinceau), alert-brush.js (alertes), font.css (police), pages dédiées
+├── team-ngp/             Team NGP : theme.css, theme.js, ink.js (pinceau), ngp-art.js (logo, dégradé), mascot.js (mascotte), neon.js (cadre webcam, plaque du pseudo), pages dédiées
 crates/livesetup-ui/ui/stinger.js             registre des transitions et lecture dans l'aperçu
 crates/livesetup-ui/ui/ribbon.js              « Neon Ribbon » (Relax Deluxe)
 crates/livesetup-ui/ui/holo-wave.js           « Holo Wave » (HOLO VIP)
 crates/livesetup-ui/ui/ink-slash.js           « Ink Slash » (Black and White), avec ink.js, copie de celui du look
+crates/livesetup-ui/ui/brush-slash.js         « NGP Brush Slash » (Team NGP), avec ink.js et ngp-art.js, copies de ceux du look
 crates/livesetup-ui/ui/transition-worker.js   encode la transition en WebM transparent pour le Stinger d'OBS
 scripts/make-wide-font.mjs                    dessine la police large de Black and White (font.css)
 ```
@@ -98,11 +100,11 @@ Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:446
 
 ### Transitions animées
 
-`transition::KINDS` : « Neon Ribbon » (Relax Deluxe) et « Ink Slash » (Black and White). Un seul dessin par transition, `draw(ctx, w, h, t, couleurs)`, sert à l'aperçu et à OBS.
+`transition::KINDS` : « Neon Ribbon » (Relax Deluxe), « Holo Wave » (HOLO VIP), « Ink Slash » (Black and White) et « NGP Brush Slash » (Team NGP). Un seul dessin par transition, `draw(ctx, w, h, t, couleurs)`, sert à l'aperçu et à OBS ; `load()`, facultatif, décode ses images avant la première.
 
 1. **Fabrication** : au clic sur « Préparer et lancer mon OBS », si le fichier n'existe pas encore pour ces couleurs et ce format, l'interface dessine chaque image (84 ou 72) et les encode en WebM VP9 transparent (WebCodecs dans un Worker, deux pistes : couleur et transparence). Quelques secondes, aucun outil externe, aucun réseau.
 2. **Cache** : `%LOCALAPPDATA%\LiveSetup\transitions\<clé>.webm`. La clé dépend des couleurs, du format et du dessin ; les 8 derniers sont gardés.
-3. **OBS** : l'injection copie `transition.webm` à côté des overlays et déclare dans la collection un `obs_stinger_transition` nommé « LiveSetup - Neon Ribbon » ou « LiveSetup - Ink Slash », choisi comme transition courante. OBS le joue à chaque changement de scène, quelle qu'en soit l'origine (clic, raccourci, Stream Deck, LiveSetup).
+3. **OBS** : l'injection copie `transition.webm` à côté des overlays et déclare dans la collection un `obs_stinger_transition` nommé « LiveSetup - <transition> », choisi comme transition courante. OBS le joue à chaque changement de scène, quelle qu'en soit l'origine (clic, raccourci, Stream Deck, LiveSetup).
 4. **Synchronisation** (`tp_type` 0) : l'écran est entièrement couvert autour de la coupure, avec une marge qui absorbe un léger retard de lecture. `preload` garde le fichier en mémoire. Un test compare ces nombres au dessin.
 
    | Transition | Durée | Coupure (`transition_point`) | Écran couvert |
@@ -110,6 +112,7 @@ Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:446
    | Neon Ribbon | 1400 ms | 620 ms | 400 à 830 ms |
    | Ink Slash | 1200 ms | 550 ms | 456 à 672 ms |
    | Holo Wave | 1500 ms | 720 ms | 600 à 870 ms |
+   | NGP Brush Slash | 1400 ms | 660 ms | 504 à 840 ms |
 5. **Repli** : pas de fichier (outil en ligne de commande, échec d'encodage) → OBS garde son fondu. L'option se coupe dans « Plus d'options ».
 
 ## 4. Thème « HOLO VIP »
@@ -136,7 +139,7 @@ La marge est nécessaire : OBS recadre au pixel entier de la caméra, l'image ag
 
 ## 5. Thème « Black and White »
 
-- **Anti-occlusion** (`ThemeInfo.hud_safe`, `layout::adapt(preset, format, thème)`) : thème Black and White + preset taggé `fps` (`layout::is_fps` ; un preset partagé l'active avec `tags = ["fps"]`) + 16:9. Dans les scènes avec capture de jeu et webcam en incrustation, webcam, cadre et bandeau quittent les zones d'interface communes aux FPS (`layout::HUD_ZONES`) ; chat et alertes prennent leur emplacement HUD dans toutes les scènes (une source = une taille) :
+- **Anti-occlusion** (`ThemeInfo.hud_safe`, `layout::adapt(preset, format, thème)`) : thème Black and White ou Team NGP + preset taggé `fps` (`layout::is_fps` ; un preset partagé l'active avec `tags = ["fps"]`) + 16:9. Dans les scènes avec capture de jeu et webcam en incrustation, webcam, cadre et bandeau quittent les zones d'interface communes aux FPS (`layout::HUD_ZONES`) ; chat et alertes prennent leur emplacement HUD dans toutes les scènes (une source = une taille) :
 
   | Zone évitée | Fraction de l'écran (x, y, l, h) | | Élément | Emplacement |
   |---|---|---|---|---|
@@ -155,6 +158,17 @@ La marge est nécessaire : OBS recadre au pixel entier de la caméra, l'image ag
 - **Alertes** (`alert-brush.js`) : la brosse traverse en 0,38 s, le pseudo s'imprime derrière elle et part avec elle. Aucun calcul une fois l'alerte affichée.
 - **Bandeau** : bande pleine largeur, ou plaque sur 2 lignes sous la webcam dans les scènes FPS (`@media (max-aspect-ratio: 10/1)`). La barre d'objectif se place dessous, hors du killfeed.
 - « Réduire les animations » est respecté.
+
+### Thème « Team NGP »
+
+- **Idée** : esport officiel, 100 % français. Fond `#0A0B12`, dégradé `#3B82F6` → `#9146FF` → `#FF4FD8`. Les couleurs 1 et 2 viennent de LiveSetup ; celle du milieu est calculée (`NgpArt.mid`).
+- **Pinceaux et mots géants** (DÉPART, PAUSE, DISCUSSION, MERCI) : dessinés une fois en Canvas 2D, posés en masque sur un dégradé qui glisse. Seuls `transform` et `opacity` sont animés.
+- **Logo et mascotte** : images WebP écrites dans `ngp-art.js` et `mascot.js` (aucun fichier à charger). Contour lumineux de la mascotte calculé une fois, en deux calques qui battent. Le logo et la mascotte appartiennent à la team NGP.
+- **Mise en page** : cotes `INK_*` partagées avec Black and White. Lancement et Fin : le chat est présent mais masqué (`layout::page_hides_chat`), la mascotte occupe sa place.
+- **Titre** : « / » sépare les lignes ; la dernière porte le dégradé. Texte de fin : la partie après « / » s'affiche dans le bloc « Prochain live ».
+- **Alertes** : textes reformulés en français dans `theme.js`, pseudo réduit s'il est long, mascotte sur les raids. Les 5 dernières (pseudo et type) sont gardées dans le stockage local de la page pour la liste « Derniers événements », jamais les alertes de test.
+- **Cadre webcam et plaque du pseudo** (`neon.js`) : cotes relevées sur les modèles de la team, dessin unique en Canvas 2D, puis `opacity` et `transform` seulement (halos, flammes, lumière qui parcourt les filets). Mêmes équerres autour de l'écran partagé et du chat. Couleur vive : `NgpArt.hot`, rouge du logo avec la palette NGP, couleur 2 sinon. L'image de la webcam s'arrête sous le bord noir, 4 coins coupés (`camframe.rs`). Plaque sous la webcam, bande étroite ailleurs ; les textes rétrécissent au lieu d'être coupés.
+- **Transition** : lames de néon, trois vagues de peinture, impact du logo, puis écran tranché en deux.
 
 ## 6. Checklist de validation
 

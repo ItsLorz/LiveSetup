@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran de pause : logo animé, titre, chrono, objectif, derniers événements · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pause — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr ngp scr-brb" data-element="brb">
+  <div class="bg" aria-hidden="true">
+    <div class="dots d1"></div><div class="dots d2"></div>
+    <div class="wm" data-wm="PAUSE"></div>
+    <div class="bs s1" data-brush="3"></div>
+    <div class="bs s2" data-brush="17"></div>
+    <div class="bs s3" data-brush="41"></div>
+    <div class="em" data-embers></div>
+    <div class="sl"><i></i></div><div class="chv"><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i></div>
+    <div class="scan"></div>
+  </div>
+  <div class="logo" data-logo aria-hidden="true"></div>
+  <main class="col">
+    <p class="subtitle">{{subtitle}}</p>
+    <h1 class="title">{{title}}</h1>
+    <div class="row">
+      <div class="cd slab" data-countup>
+        <span class="cd-l">En pause depuis</span><span class="cd-n"><span class="t-min">00</span><span class="t-sep">:</span><span class="t-sec">00</span></span>
+        <span class="cd-p" aria-hidden="true"><i></i></span>
+      </div>
+      {{{goal}}}
+    </div>
+    <div class="socials">{{{socials}}}</div>
+  </main>
+  <aside class="ev" data-events hidden></aside>
+  <footer class="nb"><span class="nb-t">Team NGP</span><span class="nb-c" aria-hidden="true"><i>&gt;</i><i>&gt;</i><i>&gt;</i></span><b class="brand">{{pseudo}}</b><span class="nb-s" aria-hidden="true"><i></i></span><span class="nb-k" data-clock>--:--</span></footer>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script src="ink.js"></script>
+  <script src="ngp-art.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

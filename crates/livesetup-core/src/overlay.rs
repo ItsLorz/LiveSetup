@@ -148,6 +148,24 @@ pub const THEMES: &[ThemeInfo] = &[
         transition_name: "Ink Slash",
         hud_safe: true,
     },
+    ThemeInfo {
+        id: "team-ngp",
+        name: "Team NGP",
+        description: "Look esport officiel de la team NGP : coups de pinceau en diagonale, dégradé bleu, violet et rose toujours en mouvement, logo en relief, mascotte animée, alertes percutantes et transition où le logo s'écrase au centre. En FPS, minimap, killfeed et munitions restent visibles. Créé par Lorzkr.",
+        palettes: &[
+            palette("NGP", "#3B82F6", "#FF4FD8", "#0A0B12"),
+            palette("Sparte", "#FF2E3E", "#FF9F1C", "#0E090B"),
+            palette("Glace", "#22D3FF", "#5B6CFF", "#080C14"),
+            palette("Venin", "#14D98B", "#B6F03C", "#070F0D"),
+        ],
+        // « / » : lignes du titre ; sur l'écran de fin, le texte après « / » annonce le prochain live.
+        texts: ["Lancement / du live", "Bientôt en direct", "Petite / pause", "Je reviens vite", "Fin / du live", "Merci d'être passé / Active les notifications"],
+        deluxe: true,
+        alert_fx: false,
+        transition: "ngp",
+        transition_name: "NGP Brush Slash",
+        hud_safe: true,
+    },
 ];
 
 /// Fichiers propres à chaque thème (embarqués). `theme.css` est obligatoire ; `theme.js`
@@ -197,6 +215,25 @@ fn embedded_theme_files(id: &str) -> Option<&'static [(&'static str, &'static st
             ("info_bar.html", include_str!("../../../templates/overlays/black-white/info_bar.html")),
             ("alerts.html", include_str!("../../../templates/overlays/black-white/alerts.html")),
             ("backdrop.html", include_str!("../../../templates/overlays/black-white/backdrop.html")),
+        ]),
+        "team-ngp" => Some(&[
+            ("theme.css", include_str!("../../../templates/overlays/team-ngp/theme.css")),
+            ("theme.js", include_str!("../../../templates/overlays/team-ngp/theme.js")),
+            // Pinceaux calculés ; logo et mascotte intégrés au code, aucun fichier image à charger.
+            ("ink.js", include_str!("../../../templates/overlays/team-ngp/ink.js")),
+            ("ngp-art.js", include_str!("../../../templates/overlays/team-ngp/ngp-art.js")),
+            ("mascot.js", include_str!("../../../templates/overlays/team-ngp/mascot.js")),
+            ("neon.js", include_str!("../../../templates/overlays/team-ngp/neon.js")),
+            ("starting_soon.html", include_str!("../../../templates/overlays/team-ngp/starting_soon.html")),
+            ("brb.html", include_str!("../../../templates/overlays/team-ngp/brb.html")),
+            ("ending.html", include_str!("../../../templates/overlays/team-ngp/ending.html")),
+            ("just_chatting.html", include_str!("../../../templates/overlays/team-ngp/just_chatting.html")),
+            ("webcam_frame.html", include_str!("../../../templates/overlays/team-ngp/webcam_frame.html")),
+            ("info_bar.html", include_str!("../../../templates/overlays/team-ngp/info_bar.html")),
+            ("chat.html", include_str!("../../../templates/overlays/team-ngp/chat.html")),
+            ("alerts.html", include_str!("../../../templates/overlays/team-ngp/alerts.html")),
+            ("goal.html", include_str!("../../../templates/overlays/team-ngp/goal.html")),
+            ("backdrop.html", include_str!("../../../templates/overlays/team-ngp/backdrop.html")),
         ]),
         _ => None,
     }
@@ -308,7 +345,7 @@ pub struct Branding {
     pub starting_subtitle: String,
     pub brb_subtitle: String,
     pub ending_subtitle: String,
-    /// Thème des overlays (`relax-deluxe`, `holo-topo`, `black-white` ; anciens noms : [`RENAMED`]).
+    /// Thème des overlays (`relax-deluxe`, `holo-topo`, `black-white`, `team-ngp` ; anciens noms : [`RENAMED`]).
     pub theme: String,
     /// Compte à rebours de l'écran « Starting Soon » en minutes (0 = masqué).
     pub countdown_minutes: u32,
@@ -734,8 +771,9 @@ mod tests {
             b.theme = t.id.into();
             let files = render_set(t.id, &all(), &b, None).unwrap();
             // base.css + theme.css + 7 scripts communs + 9 éléments HTML (+ alertes de Relax Deluxe,
-            // relief et anneau de HOLO VIP, ou police, encre et alertes de Black and White)
-            let expected = 18 + match t.id { "relax-deluxe" => 1, "holo-topo" => 2, _ => 3 };
+            // relief et anneau de HOLO VIP, police, encre et alertes de Black and White,
+            // ou encre, logo, mascotte et néons de Team NGP)
+            let expected = 18 + match t.id { "relax-deluxe" => 1, "holo-topo" => 2, "team-ngp" => 4, _ => 3 };
             assert_eq!(files.len(), expected, "{}", t.id);
             for (n, c) in &files {
                 assert!(!c.contains("{{"), "{}/{n} contient un placeholder", t.id);

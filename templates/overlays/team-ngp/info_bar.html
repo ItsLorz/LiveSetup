@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- LiveSetup — bandeau : bande (hors jeu FPS, 9:16) ou plaque avec la mascotte sous la webcam · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bandeau — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body data-element="info_bar">
+  <div class="ib">
+    <div class="ib-live"><span class="dot"></span><span>En direct</span></div>
+    <div class="ib-name">{{pseudo}}</div>
+    <div class="ib-rot" data-rotate>{{{socials}}}</div>
+    <div class="ib-c" aria-hidden="true"><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i></div>
+    <div class="ib-clock" data-clock>--:--</div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="ngp-art.js"></script>
+  <script src="neon.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

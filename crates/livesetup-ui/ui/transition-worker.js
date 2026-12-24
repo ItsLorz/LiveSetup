@@ -6,7 +6,7 @@
    Les deux vidéos sont encodées par WebCodecs, puis assemblées ici : aucun outil externe, aucun
    téléchargement. Message reçu : { id, w, h, colors } → { bytes } ou { error }. */
 'use strict';
-importScripts('stinger.js', 'ink.js', 'ribbon.js', 'ink-slash.js', 'holo-wave.js');
+importScripts('stinger.js', 'ink.js', 'ribbon.js', 'ink-slash.js', 'holo-wave.js', 'ngp-art.js', 'brush-slash.js');
 
 // ── WebM (EBML) ───────────────────────────────────────────────────────────
 const bytes = (n) => { const o = []; do { o.unshift(n & 255); n = Math.floor(n / 256); } while (n > 0); return o; };
@@ -105,7 +105,8 @@ function split(px, w, h, fill, color, alpha) {
 }
 
 async function build({ id, w, h, colors }) {
-  const { frames: FRAMES, fps: FPS, draw, edge } = Stinger.get(id), us = 1e6 / FPS;
+  const { frames: FRAMES, fps: FPS, draw, edge, load } = Stinger.get(id), us = 1e6 / FPS;
+  if (load) await load();
   const ctx = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
   const color = new Uint8Array((w * h * 3) / 2), alpha = new Uint8Array((w * h * 3) / 2).fill(128);
   const fill = [1, 3, 5].map((i) => parseInt(edge(colors).substr(i, 2), 16));

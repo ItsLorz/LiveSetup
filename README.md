@@ -33,7 +33,7 @@ B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquabl
 -->
 <img src="docs/screenshots/accueil.webp" alt="LiveSetup : le choix du look avec son aperçu en direct, et le Streamdeck" width="900">
 
-[**Les 4 étapes**](#en-4-étapes) · [**Les looks**](#3-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
+[**Les 4 étapes**](#en-4-étapes) · [**Les looks**](#4-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
 
 *Développé par **Lorzkr***
 
@@ -74,30 +74,34 @@ Ajoute ta clé une seule fois. Ta connexion est testée, la qualité se règle t
 </tr>
 </table>
 
-## 3 looks animés
+## 4 looks animés
 
 Chaque look habille toutes tes scènes, tes alertes et tes transitions, en 16:9 pour Twitch et en 9:16 pour TikTok. Couleurs et textes se changent.
 
 <table>
 <tr>
-<th width="33%">Relax Deluxe</th>
-<th width="33%">HOLO VIP</th>
-<th width="33%">Black and White</th>
+<th width="25%">Relax Deluxe</th>
+<th width="25%">HOLO VIP</th>
+<th width="25%">Black and White</th>
+<th width="25%">Team NGP</th>
 </tr>
 <tr>
 <td><img src="docs/screenshots/look-relax-avant.webp" alt="Relax Deluxe : écran avant le live" width="100%"></td>
 <td><img src="docs/screenshots/look-holo-avant.webp" alt="HOLO VIP : écran avant le live" width="100%"></td>
 <td><img src="docs/screenshots/look-bw-avant.webp" alt="Black and White : écran avant le live" width="100%"></td>
+<td><img src="docs/screenshots/look-ngp-avant.webp" alt="Team NGP : écran avant le live" width="100%"></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/look-relax-chat.webp" alt="Relax Deluxe : scène Just Chatting" width="100%"></td>
 <td><img src="docs/screenshots/look-holo-chat.webp" alt="HOLO VIP : scène Just Chatting" width="100%"></td>
 <td><img src="docs/screenshots/look-bw-chat.webp" alt="Black and White : scène Just Chatting" width="100%"></td>
+<td><img src="docs/screenshots/look-ngp-chat.webp" alt="Team NGP : scène de discussion" width="100%"></td>
 </tr>
 <tr>
 <td align="center">Nuit bleutée et rubans néon</td>
 <td align="center">Chrome liquide et reflets holo</td>
 <td align="center">Encre brute, noir et blanc</td>
+<td align="center">Overlay officiel TEAM NGP</td>
 </tr>
 </table>
 
@@ -130,6 +134,7 @@ Les raccourcis marchent même en plein jeu.
 | 💬 **Chat et alertes Twitch** | Follows, subs, raids et bits sur toutes les scènes. StreamElements et Streamlabs marchent aussi |
 | 🎯 **Barre d'objectif** | Ton vrai nombre de followers Twitch, en direct. Un live TikTok a son propre nombre, à saisir à la main |
 | 🎙️ **Micro nettoyé** | Bruit de fond, souffle et volume réglés |
+| 💬 **Ton chat dans OBS** | Une fenêtre « Chat Twitch » s'ajoute toute seule à OBS, pour lire et répondre pendant le live |
 | 🎵 **Rediffusion sans musique** | Tes viewers entendent ta musique en direct, la rediffusion Twitch ne la garde pas |
 | 📱 **Twitch + TikTok ensemble** | 16:9 et 9:16 en même temps, avec les mêmes alertes |
 | 🔀 **Scènes automatiques** | Passe sur *Jeu* quand tu lances une partie, sans remplacer une scène que tu as choisie |

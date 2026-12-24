@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.4.0 — 2026-12-24
+
+- **Ton chat Twitch dans OBS** : « Préparer et lancer mon OBS » ajoute une fenêtre « Chat Twitch » à droite d'OBS, pour lire et répondre sans changer d'écran. Tes viewers ne la voient pas. Tu peux la déplacer ou la fermer, et la désactiver à l'étape 3. Tes autres fenêtres ne bougent pas.
+- **Nouveau look « Team NGP »** : l'overlay officiel de la team, en 16:9 et en 9:16. Coups de pinceau en diagonale, dégradé bleu, violet et rose toujours en mouvement, logo NGP en relief et mascotte animée sur les écrans Lancement et Fin. Tout est en français. Tes couleurs s'appliquent partout, et 4 ambiances sont prêtes.
+- **Transition « NGP Brush Slash »** : des lames de néon et trois vagues de peinture, le logo qui s'écrase au centre au moment exact où la scène change, puis l'écran tranché en deux qui s'ouvre sur la scène suivante. À voir avec « Tester la transition ».
+- **Cadre webcam néon** : angles rouges et bleus, mot NGP au centre, flammes animées dans les coins. L'image de la webcam est découpée à la forme du cadre.
+- **Plaque du pseudo** : la mascotte déborde de la plaque ; ton pseudo et ton lien Twitch s'affichent toujours en entier.
+- **Alertes Team NGP** : couronne, diamant, éclair, cadeau ou logo selon l'événement ; la mascotte surgit pendant les raids.
+- **Derniers événements** : les scènes Pause et Discussion de ce look affichent tes dernières alertes, dès qu'il y en a.
+- **Prochain live** : avec ce look, écris « Merci d'être passé / Demain à 21 h » dans le texte de fin, et ton prochain rendez-vous s'affiche dans son propre bloc.
+- **En jeu de tir**, comme Black and White, ce look garde minimap, killfeed et munitions visibles.
+
 ## v1.3.0 — 2026-12-24
 
 - **Ta connexion se teste toute seule** : dès que ton compte ou ta clé Twitch est en place, LiveSetup mesure ton envoi en quelques secondes, sans te bloquer, puis règle la qualité dans OBS (débit, 1080p ou 720p, 60 ou 30 FPS) selon ta connexion et ta carte graphique. Si OBS est ouvert, le réglage est posé au prochain « Préparer et lancer mon OBS ». Le test ne se lance jamais pendant un live, et ne monte jamais au-dessus de ton style.

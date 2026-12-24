@@ -58,6 +58,14 @@ pub fn shape_of(theme: &str) -> Shape {
         // Trait plein de 2 à 4 px, quatre coins coupés à 45° : l'image s'arrête au milieu du trait
         // (même cote dans `black-white/theme.js`, drawHud).
         "black-white" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), foot: Dim::ZERO, kind: Corner::Cut, corners: [dim(0.07, 12.0, 30.0, 0.0); 4] },
+        // Bord noir au pinceau puis filet de dégradé, coins haut gauche et bas droit coupés : l'image
+        // s'arrête sous le bord noir (mêmes cotes dans `team-ngp/neon.js`, frame).
+        "team-ngp" => Shape {
+            inset: dim(0.03, 2.0, 64.0, 0.0),
+            foot: Dim::ZERO,
+            kind: Corner::Cut,
+            corners: [dim(0.095, 6.0, 200.0, 0.0); 4],
+        },
         // Filet blanc fin, coin haut droit coupé à 45° ; l'image s'arrête au-dessus de la barre biseautée.
         "holo-topo" => Shape {
             inset: dim(0.01, 3.0, 5.0, 0.0),

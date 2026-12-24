@@ -10,7 +10,7 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 
 ## 1. Parcours en 4 étapes
 - [ ] Étape 1 : chaque cible se sélectionne ; la note TikTok apparaît pour TikTok et Twitch + TikTok.
-- [ ] Étape 2 : Relax Deluxe, HOLO VIP et Black and White s'affichent, sans vignette noire. Relax Deluxe et Black and White : les 4 ambiances et « Tester la transition » fonctionnent.
+- [ ] Étape 2 : Relax Deluxe, HOLO VIP, Black and White et Team NGP s'affichent, sans vignette noire. Relax Deluxe, Black and White et Team NGP : les 4 ambiances et « Tester la transition » fonctionnent.
 - [ ] Étape 3 : voix normale → « on t'entend bien » ; chuchotement → « à peine » ; micro coupé → « on ne t'entend pas ».
 - [ ] Étape 4 : clé collée → « Clé enregistrée », jamais réaffichée.
 - [ ] « Préparer et lancer mon OBS » : OBS se ferme, se rouvre sur le profil LiveSetup, la clé y est.
@@ -46,6 +46,12 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 - [ ] OBS fermé : dans OBS > Paramètres > Sortie et Vidéo, le débit, la taille et les FPS correspondent au résultat affiché.
 - [ ] Sans Internet : « Test impossible pour l'instant », rien n'est bloqué et les réglages d'avant sont gardés.
 - [ ] Pendant un live : le test est refusé.
+
+## 3 quater. Chat dans OBS
+- [ ] « Préparer et lancer mon OBS » : la fenêtre « Chat Twitch » est à droite, lisible, sur ta chaîne ; tes autres fenêtres sont toujours là.
+- [ ] La déplacer ou la fermer, préparer à nouveau : elle reste comme tu l'as laissée.
+- [ ] Écrire dans le chat après connexion à Twitch dans la fenêtre ; relancer OBS : toujours connecté.
+- [ ] Option coupée à l'étape 3, préparer : la fenêtre disparaît.
 
 ## 4. Streamdeck
 - [ ] Délai réglé OBS fermé, puis OBS ouvert : même valeur.

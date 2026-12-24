@@ -7,6 +7,7 @@
 //! Voir `docs/OBS_FORMAT_NOTES.md` pour la liste des champs à vérifier.
 
 pub mod collection;
+pub mod docks;
 pub mod ids;
 pub mod plugins;
 pub mod profile;

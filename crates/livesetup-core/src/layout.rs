@@ -73,8 +73,8 @@ const RELAX_TALK_CHAT: (f64, f64) = (62.0 / 1920.0, 200.0 / 1080.0);
 /// Starting Soon, Pause et Fin : entre la colonne de texte (titre, minuteur, objectif) et la courbe.
 const RELAX_PAGE_CHAT: [f64; 4] = [1160.0 / 1920.0, 380.0 / 1080.0, 0.22, 0.52];
 
-// Black and White, 16:9 : grande fenêtre à gauche, caméra en haut à droite, chat encadré dessous,
-// bandeau du titre en bas. Mêmes cotes dans `black-white/theme.css` (.jc-screen), contrôlées par un test.
+// Black and White et Team NGP, 16:9 : grande fenêtre à gauche, caméra en haut à droite, chat encadré dessous,
+// bandeau du titre en bas. Mêmes cotes dans leurs `theme.css` (.jc-screen), contrôlées par un test.
 const INK_TALK_SCREEN: [f64; 4] = [56.0 / 1920.0, 60.0 / 1080.0, 1248.0 / 1920.0, 702.0 / 1080.0];
 const INK_TALK_CAM: [f64; 4] = [1368.0 / 1920.0, 60.0 / 1080.0, 512.0 / 1920.0, 288.0 / 1080.0];
 /// Cadre du chat : le chat y est centré et posé en bas, quelle que soit sa taille (normale ou FPS).
@@ -137,6 +137,16 @@ fn is_screen(kind: &str) -> bool {
     matches!(kind, "display_capture" | "game_capture")
 }
 
+/// Looks composés autour des cotes `INK_*`.
+fn ink_layout(theme: &str) -> bool {
+    matches!(theme, "black-white" | "team-ngp")
+}
+
+/// La mascotte occupe la place du chat : il reste dans la scène, masqué (l'œil d'OBS l'affiche).
+fn page_hides_chat(sources: &[SourceSpec], sc: &crate::preset::SceneSpec, theme: &str) -> bool {
+    theme == "team-ngp" && sc.items.iter().any(|it| matches!(kind_of(sources, &it.source).1, Some("starting_soon" | "ending")))
+}
+
 fn is_talk(sc: &crate::preset::SceneSpec) -> bool {
     sc.role.as_deref() == Some(TALK_ROLE)
 }
@@ -148,7 +158,7 @@ fn is_page(sources: &[SourceSpec], it: &ItemSpec) -> bool {
 
 /// Scène Just Chatting : écran et caméra à leur place, chat et alertes par-dessus.
 fn place_talk(sc: &mut crate::preset::SceneSpec, sources: &[SourceSpec], format: Format, hud: bool, theme: &str) {
-    let (relax, ink) = (theme == "relax-deluxe", theme == "black-white");
+    let (relax, ink) = (theme == "relax-deluxe", ink_layout(theme));
     let (screen, cam) = match format {
         Format::Horizontal if relax => (RELAX_TALK_SCREEN, RELAX_TALK_CAM),
         Format::Horizontal if ink => (INK_TALK_SCREEN, INK_TALK_CAM),
@@ -179,7 +189,7 @@ fn place_talk(sc: &mut crate::preset::SceneSpec, sources: &[SourceSpec], format:
             let b = INK_TALK_CHAT_BOX;
             let at = match theme {
                 "relax-deluxe" => RELAX_TALK_CHAT,
-                "black-white" => (b[0] + (b[2] - c[2]) / 2.0, b[1] + b[3] - c[3] - 20.0 / 1080.0),
+                _ if ink => (b[0] + (b[2] - c[2]) / 2.0, b[1] + b[3] - c[3] - 20.0 / 1080.0),
                 _ => TALK_CHAT_H,
             };
             ([at.0, at.1, c[2], c[3]], [x, screen[1] + 0.02, a[2], a[3]])
@@ -267,9 +277,11 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
         // Une source Navigateur n'a qu'une taille (celle de son premier emplacement) : en mode
         // anti-occlusion, chat et alertes gardent donc les rectangles HUD dans toutes les scènes.
         let page = sc.items.iter().any(|it| is_page(&sources, it));
-        let page_chat = |r: [f64; 4]| if theme == "black-white" && page && format == Format::Horizontal { [INK_PAGE_CHAT.0, INK_PAGE_CHAT.1, r[2], r[3]] } else { r };
+        let chat_on = !page_hides_chat(&sources, sc, theme);
+        let chat_item = |rect| ItemSpec { visible: chat_on, ..item(CHAT_SOURCE, rect) };
+        let page_chat = |r: [f64; 4]| if ink_layout(theme) && page && format == Format::Horizontal { [INK_PAGE_CHAT.0, INK_PAGE_CHAT.1, r[2], r[3]] } else { r };
         if hud {
-            sc.items.push(item(CHAT_SOURCE, page_chat(CHAT_HUD)));
+            sc.items.push(chat_item(page_chat(CHAT_HUD)));
             sc.items.push(item(ALERTS_SOURCE, ALERTS_HUD));
             continue;
         }
@@ -287,7 +299,7 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
                 (page_chat(chat), ALERTS_H)
             }
         };
-        sc.items.push(item(CHAT_SOURCE, chat));
+        sc.items.push(chat_item(chat));
         sc.items.push(item(ALERTS_SOURCE, alerts));
     }
     p
@@ -313,7 +325,7 @@ pub fn add_goal(p: &mut Preset, format: Format, theme: &str) {
                 let (w, h) = GOAL_SIZE_H;
                 let (x, y) = match pip {
                     _ if is_talk(sc) => match theme {
-                        "black-white" => GOAL_TALK_INK,
+                        t if ink_layout(t) => GOAL_TALK_INK,
                         "holo-topo" => GOAL_TALK_HOLO,
                         _ => GOAL_TALK_H,
                     },
@@ -540,6 +552,21 @@ mod tests {
         assert_eq!(rect_of(&p, "Starting Soon", CHAT_SOURCE), Some([INK_PAGE_CHAT.0, INK_PAGE_CHAT.1, CHAT_HUD[2], CHAT_HUD[3]]));
     }
 
+    /// Team NGP : le chat laisse la place à la mascotte (Lancement et Fin), il reste affiché ailleurs.
+    #[test]
+    fn mascot_pages_keep_the_chat_hidden() {
+        for (f, th) in [Format::Horizontal, Format::Vertical].into_iter().flat_map(|f| crate::overlay::THEMES.iter().map(move |t| (f, t.id))) {
+            for id in ["fps-competitif", "just-chatting"] {
+                let p = adapt(&preset::find(id, None).unwrap(), f, th);
+                for sc in &p.scenes {
+                    let mascot = th == "team-ngp" && sc.items.iter().any(|i| matches!(kind_of(&p.sources, &i.source).1, Some("starting_soon" | "ending")));
+                    let chat = sc.items.iter().find(|i| i.source == CHAT_SOURCE).unwrap();
+                    assert_eq!(chat.visible, !mascot, "{id} {f:?} {th} / {}", sc.name);
+                }
+            }
+        }
+    }
+
     /// Une source Navigateur OBS n'a qu'une taille (width/height, prise au premier emplacement) :
     /// chaque overlay doit garder les mêmes dimensions dans toutes les scènes, sinon OBS le
     /// réduit pour le faire entrer dans la boîte (texte plus petit, décalé).
@@ -593,7 +620,7 @@ mod tests {
             }
         }
         let rem = |v: f64| (v * 10.0).round() / 10.0;
-        for (css, r) in [(include_str!("../../../templates/overlays/relax-deluxe/theme.css"), RELAX_TALK_SCREEN), (include_str!("../../../templates/overlays/black-white/theme.css"), INK_TALK_SCREEN), (include_str!("../../../templates/overlays/black-white/theme.css"), INK_TALK_CHAT_BOX)] {
+        for (css, r) in [(include_str!("../../../templates/overlays/relax-deluxe/theme.css"), RELAX_TALK_SCREEN), (include_str!("../../../templates/overlays/black-white/theme.css"), INK_TALK_SCREEN), (include_str!("../../../templates/overlays/black-white/theme.css"), INK_TALK_CHAT_BOX), (include_str!("../../../templates/overlays/team-ngp/theme.css"), INK_TALK_SCREEN), (include_str!("../../../templates/overlays/team-ngp/theme.css"), INK_TALK_CHAT_BOX)] {
             let want = format!("left: {}rem; top: {}rem; width: {}rem; height: {}rem;", rem(r[0] * 192.0), rem(r[1] * 108.0), rem(r[2] * 192.0), rem(r[3] * 108.0));
             assert!(css.contains(&want), "theme.css .jc-* ≠ {want}");
         }

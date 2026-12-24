@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- LiveSetup — chat Twitch, lecture seule et anonyme. Chaîne lue : {{twitch}}. Fond transparent · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Chat — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="chatb" data-element="chat" data-twitch="{{twitch}}">
+  <div class="cw">
+    <div class="ch"><span class="ch-c" aria-hidden="true"><i>&gt;</i><i>&gt;</i><i>&gt;</i></span><span>Chat en direct</span></div>
+    <div class="chat" data-chat aria-live="polite"></div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="chat.js"></script>
+  <script src="ngp-art.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

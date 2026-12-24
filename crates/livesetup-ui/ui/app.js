@@ -35,7 +35,7 @@ const CHECK_SVG ='<svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 
 // Une ligne par style et par look intégrés ; la description complète reste au survol.
 const SHORT = {
   'fps-competitif': 'Réactif et ultra-fluide', 'just-chatting': 'Ta webcam en grand', 'lets-play': 'Ton jeu et ta webcam', 'live-irl': 'Dehors, avec ton téléphone',
-  'relax-deluxe': 'Nuit bleutée et rubans néon', 'holo-topo': 'Chrome liquide et reflets holo', 'black-white': 'Encre brute, noir et blanc',
+  'relax-deluxe': 'Nuit bleutée et rubans néon', 'holo-topo': 'Chrome liquide et reflets holo', 'black-white': 'Encre brute, noir et blanc', 'team-ngp': 'Overlay officiel TEAM NGP',
 };
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.16, 1, .3, 1)';
@@ -304,6 +304,7 @@ function renderDeluxe() {
   const tr = !!look().transition, g = S.cfg.branding.goal;
   $('#tr-field').hidden = $('#act-transition').hidden = !tr;
   $('#fx-field').hidden = !look().alert_fx;
+  $('#next-hint').hidden = look().id !== 'team-ngp';
   $('#tr-name').textContent = look().transition_name;
   $('#pv-actions [data-act="scene"]').hidden = tr;
   // Twitch et TikTok n'ont pas les mêmes followers : un réglage pour chaque plateforme choisie.
@@ -888,7 +889,10 @@ function renderVod() {
   $('#vod-row').hidden = !show;
   $('#opt-vod').checked = !!S.cfg.vod_safe;
   $('#vod-tip').hidden = !S.cfg.vod_safe;
+  $('#chat-row').hidden = !show;
+  $('#opt-chat').checked = !S.cfg.hide_chat_dock;
 }
+$('#opt-chat').addEventListener('change', (e) => { S.cfg.hide_chat_dock = !e.target.checked; });
 $('#opt-vod').addEventListener('change', (e) => {
   S.cfg.vod_safe = e.target.checked;
   renderVod();

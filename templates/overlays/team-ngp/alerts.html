@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- LiveSetup — alertes : coup de pinceau incliné, icône, pseudo lumineux ; la mascotte surgit sur un raid. Fond transparent · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alertes — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="alb" data-element="alerts" data-twitch="{{twitch}}" data-goal-key="{{goal_key}}">
+  <div class="al" data-alert hidden>
+    <div class="al-hero" aria-hidden="true"></div>
+    <div class="al-bk" aria-hidden="true"><div class="mk"></div></div>
+    <div class="al-dk" aria-hidden="true"><canvas></canvas></div>
+    <div class="al-px" aria-hidden="true"></div>
+    <div class="al-card">
+      <div class="al-ib"><div class="al-icon" aria-hidden="true"></div></div>
+      <div class="al-body">
+        <div class="al-kicker"></div>
+        <div class="al-name"></div>
+        <div class="al-detail"></div>
+        <div class="al-msg" hidden></div>
+      </div>
+    </div>
+    <div class="al-sh" aria-hidden="true"><i></i></div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="alerts.js"></script>
+  <script src="ink.js"></script>
+  <script src="ngp-art.js"></script>
+  <script src="mascot.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

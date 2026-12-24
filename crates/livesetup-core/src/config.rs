@@ -45,9 +45,12 @@ pub struct UserConfig {
     /// Débit vidéo conseillé par le test de connexion (Auto-Bitrate), en kb/s. Ne relève jamais
     /// le débit du style : voir [`crate::autobitrate::effective`].
     pub bitrate_kbps: Option<u32>,
+    /// Le test de connexion règle aussi la définition et les images par seconde. Faux tant qu'aucun
+    /// test n'a été fait, ou si désactivé dans le Mode Avancé : voir [`crate::autobitrate::video`].
+    pub auto_quality: bool,
     /// Délai du stream (anti stream-hack) en secondes, 0 = désactivé. Voir [`crate::delay`].
     pub stream_delay_sec: u32,
-    /// Raccourcis globaux du Mode Live (daemon).
+    /// Raccourcis globaux du Streamdeck (daemon).
     pub hotkeys: crate::hotkeys::Hotkeys,
 }
 

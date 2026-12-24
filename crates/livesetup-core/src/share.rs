@@ -40,7 +40,7 @@ pub struct Shared {
     pub branding: Branding,
     #[serde(default)]
     pub vod_safe: bool,
-    /// Raccourcis du Mode Live (absents des fichiers de la v1.0 partie 1 → inchangés à l'import).
+    /// Raccourcis du Streamdeck (absents des fichiers de la v1.0 partie 1 → inchangés à l'import).
     #[serde(default)]
     pub hotkeys: Option<crate::hotkeys::Hotkeys>,
 }

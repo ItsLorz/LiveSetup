@@ -58,14 +58,14 @@
     const el = $('#ac-follow'), f = Twitch.state, code = Twitch.code;
     if (!el) return;
     if (!f) { el.innerHTML = ''; return; }
-    const line = (kind, html, buttons) => { el.innerHTML = `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span></div><div class="row start">${buttons}</div>`; };
+    const line = (kind, html, buttons) => { el.innerHTML = `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span><span class="row start">${buttons}</span></div>`; };
     if (code) return line('info', `Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(code)}</b>, puis clique sur « Autoriser ».`, '<button type="button" class="btn small" data-x="tw-reopen">Rouvrir la page Twitch</button><button type="button" class="btn small ghost" data-x="tw-cancel">Annuler</button>');
-    if (!f.available) return line('info', '<b>Alertes de follow</b> : Twitch ne les envoie pas sans autorisation. Pour les avoir, passe par StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Brancher StreamElements ou Streamlabs</button>');
-    if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord. LiveSetup verra seulement la liste de tes followers, jamais ton mot de passe.', '<button type="button" class="btn small primary" data-x="tw-connect">Lier mon compte Twitch</button>');
-    if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small primary" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Délier</button>');
+    if (!f.available) return line('info', '<b>Alertes de follow</b> : passe par StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Brancher StreamElements ou Streamlabs</button>');
+    if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord, sur son site.', '<button type="button" class="btn small soft" data-x="tw-connect">Lier mon compte Twitch</button>');
+    if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small soft" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Délier</button>');
     const other = AC.st && AC.st.channel && AC.st.channel !== f.login.toLowerCase();
     const how = f.watching ? 'actives en ce moment.' : f.daemon_running ? 'prêtes, elles démarrent avec OBS.' : 'prêtes, elles démarrent après « Préparer et lancer mon OBS ».';
-    line(other ? 'warn' : 'ok', `<b>Alertes de follow</b> de <b>twitch.tv/${esc(f.login)}</b> : ${how}${other ? ' Attention, ton chat est réglé sur une autre chaîne.' : ''}`, '<button type="button" class="link" data-x="tw-off">Délier Twitch</button>');
+    line(other ? 'warn' : 'ok', `<b>Alertes de follow</b> : ${how}${other ? ' Attention, ton chat est réglé sur une autre chaîne.' : ''}`, '<button type="button" class="link" data-x="tw-off">Délier Twitch</button>');
   }
   // Compte lié pendant que la carte est ouverte : la chaîne a pu changer.
   let shownFor = null;
@@ -101,17 +101,17 @@
       }
       if (st.channel) {
         body.innerHTML = `
-          <div class="ac-line ok">${CHECK_ICONS.ok}<span>Chat et alertes de <b>twitch.tv/${esc(st.channel)}</b> (subs, raids, bits), en direct.</span></div>
-          <div class="row start">
-            <button type="button" class="btn small primary" data-x="live-chat">Tester mon chat</button>
-            <button type="button" class="btn small primary" data-x="test">Tester une alerte</button>
-            <button type="button" class="btn small" data-x="copy-alerts">Copier le lien des alertes</button>
-            <button type="button" class="btn small ghost" data-x="copy-chat">Copier le lien du chat</button>
-            <button type="button" class="link" data-x="change-channel">Changer de chaîne</button>
-          </div>
+          <div class="ac-line ok">${CHECK_ICONS.ok}<span>Branchés sur <b>twitch.tv/${esc(st.channel)}</b></span>
+            <span class="row start"><button type="button" class="btn small" data-x="live-chat">Tester mon chat</button>
+              <button type="button" class="btn small" data-x="test">Tester une alerte</button></span></div>
           <div class="ac-stage" id="ac-stage" hidden></div>
           <p class="mini" id="ac-msg"></p>
-          <div class="ac-follow" id="ac-follow"></div>`;
+          <div class="ac-follow" id="ac-follow"></div>
+          <details class="more"><summary>Plus d'options</summary><div class="row start">
+            <button type="button" class="btn small ghost" data-x="copy-alerts">Copier le lien des alertes</button>
+            <button type="button" class="btn small ghost" data-x="copy-chat">Copier le lien du chat</button>
+            <button type="button" class="btn small ghost" data-x="change-channel">Changer de chaîne</button>
+          </div></details>`;
         paintFollows();
       } else {
         const p = window.pseudoAsChannel ? pseudoAsChannel() : '';
@@ -120,7 +120,7 @@
           <div class="ac-channel">
             <span class="prefix">twitch.tv/</span>
             <input id="ac-channel" maxlength="25" spellcheck="false" autocomplete="off" placeholder="tachaine" value="${esc(p)}" aria-label="Ta chaîne Twitch">
-            <button type="button" class="btn small primary" data-x="use-channel">${p ? `Utiliser ${esc(p)}` : 'Utiliser'}</button>
+            <button type="button" class="btn small soft" data-x="use-channel">${p ? `Utiliser ${esc(p)}` : 'Utiliser'}</button>
           </div>
           <p class="mini" id="ac-msg">${p ? 'Pré-rempli avec ton pseudo : corrige-le si ta chaîne a un autre nom.' : ''}</p>`;
       }
@@ -133,12 +133,12 @@
         <span class="key-row"><input type="password" data-f="url" placeholder="${set ? 'Colle un nouveau lien pour le remplacer' : 'https://…'}" spellcheck="false" autocomplete="off" aria-label="${EL_LABEL[el]}">
           <button type="button" class="icon-btn" data-x="eye" title="Afficher / masquer pendant la saisie" aria-label="Afficher le lien">${EYE}</button></span>
         <p class="mini url-msg"></p>
-        <span class="row start"><button type="button" class="btn small primary" data-x="save" disabled>Enregistrer</button>
+        <span class="row start"><button type="button" class="btn small soft" data-x="save" disabled>Enregistrer</button>
           ${set ? '<button type="button" class="btn small ghost danger" data-x="remove">Retirer</button>' : ''}
           ${el === 'chat' && st.channel ? '<button type="button" class="link" data-x="twitch-chat">Utiliser le chat Twitch officiel</button>' : ''}</span>
       </div>`;
     body.innerHTML = `
-      <p class="mini">Colle les liens de ton service : ils remplacent les alertes et le chat de LiveSetup dans OBS. Ils restent chiffrés sur ce PC et ne sont jamais partagés.</p>
+      <p class="mini">Ils remplacent le chat et les alertes de LiveSetup, et restent chiffrés sur ce PC.</p>
       <div class="ac-urls">${row('alerts', st.custom_alerts)}${row('chat', st.custom_chat)}</div>
       <details class="more ac-guide">
         <summary>Où trouver mon lien ?</summary>

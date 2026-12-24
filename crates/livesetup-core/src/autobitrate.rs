@@ -1,14 +1,19 @@
-//! Auto-Bitrate : du débit d'envoi mesuré au débit vidéo conseillé (3500 / 4500 / 6000 kb/s).
+//! Test de connexion : du débit d'envoi mesuré à la qualité vidéo (débit, définition, images/s).
 //!
 //! La mesure elle-même (envoi HTTPS de données aléatoires pendant ~4 s, voir
 //! `livesetup-ui/src/live.rs`) produit `size_upload`, `time_pretransfer` et `time_total` de curl
 //! (variables `--write-out` documentées ✅). Tout le reste est ici, pur et testé.
 //!
 //! Règle : on n'utilise que 75 % de l'envoi mesuré (le reste absorbe les variations, le chat,
-//! le jeu en ligne). Le débit conseillé ne dépasse jamais celui du style choisi.
+//! le jeu en ligne). La qualité ne dépasse jamais celle du style choisi : elle ne fait que baisser
+//! quand la connexion ne suit pas, ou quand c'est le processeur qui encode la vidéo.
 
 use crate::destination::Light;
+use crate::config::UserConfig;
+use crate::ini::IniDoc;
+use crate::preset::Preset;
 use serde::Serialize;
+use std::path::Path;
 
 /// Paliers vidéo (kb/s) : 6000 = maximum recommandé par Twitch pour les chaînes non partenaires.
 pub const TIERS: [u32; 4] = [6000, 4500, 3500, 2500];
@@ -21,6 +26,29 @@ pub const MAX_MAIN_BYTES: u64 = 12 << 20;
 /// Durée visée pour l'envoi principal.
 pub const TARGET_SECS: f64 = 4.0;
 
+/// Définition (petit côté de l'image : 1080 ou 720) et images par seconde.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+pub struct Quality {
+    pub height: u32,
+    pub fps: u32,
+}
+
+impl std::fmt::Display for Quality {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}p {} FPS", self.height, self.fps)
+    }
+}
+
+/// Ce que demande le style choisi, et qui encode la vidéo.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Style {
+    pub video_kbps: u32,
+    pub audio_kbps: u32,
+    pub quality: Quality,
+    /// Carte graphique capable d'encoder la vidéo (sinon : le processeur, moins de marge en jeu).
+    pub hw_encoder: bool,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Advice {
     pub upload_kbps: u32,
@@ -30,37 +58,128 @@ pub struct Advice {
     /// Palier que la connexion supporte, quel que soit le style (à enregistrer : un style plus
     /// gourmand choisi ensuite sera limité à ce palier). None = aucune limite.
     pub supported_kbps: Option<u32>,
+    pub quality: Quality,
     pub light: Light,
+    /// Phrase simple : « Connexion excellente · 1080p 60 FPS réglé automatiquement ».
     pub title: String,
     pub detail: String,
+    /// Chiffres, pour qui veut les voir (jamais au premier plan).
+    pub tech: String,
 }
 
-/// Conseil pour un envoi mesuré, le débit vidéo du style et son débit audio.
-pub fn recommend(upload_kbps: u32, preset_video_kbps: u32, audio_kbps: u32) -> Advice {
-    let usable = upload_kbps as f64 * USABLE - audio_kbps as f64;
-    let tier = TIERS.into_iter().find(|t| *t as f64 <= usable).unwrap_or(MIN_VIDEO_KBPS);
-    let video = tier.min(preset_video_kbps).max(MIN_VIDEO_KBPS.min(preset_video_kbps));
-    let mb = |k: u32| format!("{:.1}", k as f64 / 1000.0).replace('.', ",");
-    let (light, title, detail) = if usable < MIN_VIDEO_KBPS as f64 {
-        (
-            Light::Red,
-            format!("Connexion trop faible ({} Mb/s)", mb(upload_kbps)),
-            format!("Il faut au moins {} Mb/s d'envoi pour un live fluide. Débit réglé au minimum ({} Mb/s) : passe en câble ou coupe les autres appareils, puis refais le test.", mb(((MIN_VIDEO_KBPS + audio_kbps) as f64 / USABLE) as u32), mb(video)),
-        )
-    } else if video < preset_video_kbps {
-        (
-            Light::Orange,
-            format!("Débit adapté : {} Mb/s", mb(video)),
-            format!("Ta connexion envoie {} Mb/s : LiveSetup règle OBS sur {} Mb/s au lieu de {} pour éviter les coupures.", mb(upload_kbps), mb(video), mb(preset_video_kbps)),
-        )
+/// Qualité adaptée au débit retenu. Repères de Twitch : 1080p 60 ≈ 6 Mb/s, 1080p 30 et 720p 60
+/// ≈ 4,5 Mb/s, 720p 30 ≈ 3 Mb/s. Un style qui garde son débit garde aussi son image.
+pub fn quality(style: &Style, video_kbps: u32) -> Quality {
+    let Quality { height, fps } = style.quality;
+    let low = Quality { height: height.min(720), fps: fps.min(30) };
+    if !style.hw_encoder || (video_kbps < style.video_kbps && video_kbps < TIERS[1]) {
+        low
+    } else if video_kbps < style.video_kbps && video_kbps < TIERS[0] && fps > 30 {
+        Quality { height: height.min(720), fps } // la fluidité d'abord : c'est un style de jeu
     } else {
-        (
-            Light::Green,
-            format!("Ça passe : qualité maximale ({} Mb/s)", mb(video)),
-            format!("Ta connexion envoie {} Mb/s, largement assez pour ce style.", mb(upload_kbps)),
-        )
+        style.quality
+    }
+}
+
+fn tier(upload_kbps: u32, audio_kbps: u32) -> (f64, u32) {
+    let usable = upload_kbps as f64 * USABLE - audio_kbps as f64;
+    (usable, TIERS.into_iter().find(|t| *t as f64 <= usable).unwrap_or(MIN_VIDEO_KBPS))
+}
+
+/// Palier à enregistrer pour un envoi mesuré ou saisi. None = aucune limite.
+pub fn supported(upload_kbps: u32, audio_kbps: u32) -> Option<u32> {
+    let (_, t) = tier(upload_kbps, audio_kbps);
+    (t < TIERS[0]).then_some(t)
+}
+
+/// Conseil pour un envoi mesuré et le style choisi.
+pub fn recommend(upload_kbps: u32, style: &Style) -> Advice {
+    let (usable, tier) = tier(upload_kbps, style.audio_kbps);
+    let video = effective(style.video_kbps, Some(tier));
+    let q = quality(style, video);
+    let light = if usable < MIN_VIDEO_KBPS as f64 {
+        Light::Red
+    } else if video < style.video_kbps {
+        Light::Orange
+    } else {
+        Light::Green
     };
-    Advice { upload_kbps, video_kbps: video, preset_kbps: preset_video_kbps, supported_kbps: (tier < TIERS[0]).then_some(tier), light, title, detail }
+    let word = match tier {
+        _ if light == Light::Red => "Connexion un peu faible",
+        6000 => "Connexion excellente",
+        4500 => "Bonne connexion",
+        _ => "Connexion correcte",
+    };
+    let detail = match light {
+        Light::Red => "Ton live risque de couper. Branche un câble réseau, puis refais le test.",
+        Light::Orange => "L'image est ajustée à ta connexion pour éviter les coupures.",
+        Light::Green if q != style.quality => "L'image est allégée pour garder tes jeux fluides.",
+        Light::Green => "Ton live sera net et fluide.",
+    };
+    let mb = |k: u32| format!("{:.1} Mb/s", k as f64 / 1000.0).replace('.', ",");
+    Advice {
+        upload_kbps,
+        video_kbps: video,
+        preset_kbps: style.video_kbps,
+        supported_kbps: supported(upload_kbps, style.audio_kbps),
+        quality: q,
+        light,
+        title: format!("{word} · {q} réglé automatiquement"),
+        detail: detail.into(),
+        tech: format!("Envoi mesuré : {} · vidéo envoyée : {} (style : {})", mb(upload_kbps), mb(video), mb(style.video_kbps)),
+    }
+}
+
+/// Style tel que l'injection le voit (`preset` déjà adapté au format, `output` = taille de sortie).
+pub fn style_of(preset: &Preset, output: (u32, u32), hw_encoder: bool) -> Style {
+    Style {
+        video_kbps: preset.output.video_bitrate_kbps,
+        audio_kbps: preset.output.audio_bitrate_kbps,
+        quality: Quality { height: output.0.min(output.1), fps: preset.video.fps },
+        hw_encoder,
+    }
+}
+
+/// Vidéo écrite dans le profil OBS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Video {
+    pub output: (u32, u32),
+    pub fps: u32,
+    pub kbps: u32,
+}
+
+/// Réglages finaux : ceux du style, abaissés par le test de connexion si besoin. Sans test
+/// (`auto_quality` faux), l'image du style n'est jamais modifiée.
+pub fn video(style: &Style, output: (u32, u32), cfg: &UserConfig) -> Video {
+    let kbps = effective(style.video_kbps, cfg.bitrate_kbps);
+    if !cfg.auto_quality {
+        return Video { output, fps: style.quality.fps, kbps };
+    }
+    let q = quality(style, kbps);
+    Video { output: shrink(output, q.height), fps: q.fps, kbps }
+}
+
+/// Réduit une taille pour que son petit côté fasse `height`, proportions gardées, côtés pairs
+/// (exigé par le format NV12).
+fn shrink((w, h): (u32, u32), height: u32) -> (u32, u32) {
+    let short = w.min(h);
+    if short <= height {
+        return (w, h);
+    }
+    let fit = |x: u32| ((x as f64 * height as f64 / short as f64 / 2.0).round() as u32) * 2;
+    (fit(w), fit(h))
+}
+
+/// Met à jour un profil créé par LiveSetup, OBS fermé : débit, taille et images/s seulement, tout le
+/// reste est gardé tel quel. Écriture atomique ; un profil absent n'est jamais créé.
+pub fn write_profile(basic_ini: &Path, v: &Video) -> crate::Result<()> {
+    use crate::error::IoCtx;
+    let mut doc = IniDoc::parse(&crate::util::read_text_lossy(basic_ini).ctx(basic_ini)?);
+    doc.set("SimpleOutput", "VBitrate", &v.kbps.to_string());
+    for (k, val) in crate::obs::profile::video_params(v.output, v.fps) {
+        doc.set("Video", k, &val);
+    }
+    crate::util::write_atomic(basic_ini, doc.to_string().as_bytes())
 }
 
 /// Débit vidéo réellement écrit dans le profil : celui du style, abaissé par le test si besoin.
@@ -120,29 +239,68 @@ pub fn noise(len: usize, seed: u64) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    const GAME: Style = Style { video_kbps: 6000, audio_kbps: 160, quality: Quality { height: 1080, fps: 60 }, hw_encoder: true };
+    const CHAT: Style = Style { video_kbps: 4500, quality: Quality { height: 1080, fps: 30 }, ..GAME };
+
     #[test]
     fn tiers_follow_the_upload() {
-        let a = recommend(20_000, 6000, 160);
-        assert_eq!((a.video_kbps, a.light), (6000, Light::Green));
-        assert_eq!(recommend(7_000, 6000, 160).video_kbps, 4500); // 5250 - 160 = 5090
-        assert_eq!(recommend(7_000, 4500, 160).supported_kbps, Some(4500));
-        assert_eq!(recommend(20_000, 4500, 160).supported_kbps, None, "aucune limite");
-        assert_eq!(recommend(5_500, 6000, 160).video_kbps, 3500); // 4125 - 160 = 3965
-        let a = recommend(5_500, 6000, 160);
-        assert_eq!(a.light, Light::Orange);
-        assert!(a.detail.contains("3,5 Mb/s au lieu de 6,0"), "{}", a.detail);
-        let a = recommend(2_000, 6000, 160);
-        assert_eq!((a.video_kbps, a.light), (2500, Light::Red));
+        let got = |up, s: &Style| { let a = recommend(up, s); (a.video_kbps, a.quality.to_string(), a.light) };
+        assert_eq!(got(20_000, &GAME), (6000, "1080p 60 FPS".into(), Light::Green));
+        assert_eq!(got(7_000, &GAME), (4500, "720p 60 FPS".into(), Light::Orange)); // 5250 - 160 = 5090
+        assert_eq!(got(5_500, &GAME), (3500, "720p 30 FPS".into(), Light::Orange)); // 4125 - 160 = 3965
+        assert_eq!(got(2_000, &GAME), (2500, "720p 30 FPS".into(), Light::Red));
+        assert_eq!(got(7_000, &CHAT), (4500, "1080p 30 FPS".into(), Light::Green), "le style garde son image");
+        assert_eq!((supported(7_000, 160), supported(20_000, 160)), (Some(4500), None));
+        let a = recommend(20_000, &GAME);
+        assert_eq!(a.title, "Connexion excellente · 1080p 60 FPS réglé automatiquement");
+        for up in [1_000, 5_500, 7_000, 20_000] {
+            let a = recommend(up, &GAME);
+            assert!(!format!("{}{}", a.title, a.detail).contains("Mb/s") && a.tech.contains("Mb/s"), "chiffres au second plan");
+        }
     }
 
     #[test]
     fn never_raises_the_preset() {
-        let a = recommend(50_000, 4500, 160);
-        assert_eq!((a.video_kbps, a.light), (4500, Light::Green));
+        let a = recommend(50_000, &CHAT);
+        assert_eq!((a.video_kbps, a.quality, a.light), (4500, CHAT.quality, Light::Green));
         assert_eq!(effective(4500, Some(6000)), 4500);
         assert_eq!(effective(6000, Some(3500)), 3500);
         assert_eq!(effective(6000, None), 6000);
         assert_eq!(effective(6000, Some(100)), 2500, "jamais sous le minimum");
+        let small = Style { quality: Quality { height: 480, fps: 24 }, ..GAME };
+        assert_eq!(recommend(1_000, &small).quality, small.quality);
+    }
+
+    #[test]
+    fn processor_encoding_gets_a_lighter_image() {
+        let a = recommend(50_000, &Style { hw_encoder: false, ..GAME });
+        assert_eq!((a.quality.to_string().as_str(), a.light), ("720p 30 FPS", Light::Green));
+        assert!(a.detail.contains("allégée"));
+    }
+
+    #[test]
+    fn profile_video_keeps_the_picture_shape() {
+        let cfg = |bitrate_kbps, auto_quality| UserConfig { bitrate_kbps, auto_quality, ..Default::default() };
+        let hd = (1920, 1080);
+        assert_eq!(video(&GAME, hd, &cfg(Some(4500), true)), Video { output: (1280, 720), fps: 60, kbps: 4500 });
+        assert_eq!(video(&GAME, (1080, 1920), &cfg(Some(3500), true)), Video { output: (720, 1280), fps: 30, kbps: 3500 });
+        assert_eq!(video(&GAME, hd, &cfg(None, true)), Video { output: hd, fps: 60, kbps: 6000 });
+        assert_eq!(video(&GAME, hd, &cfg(Some(4500), false)), Video { output: hd, fps: 60, kbps: 4500 }, "ancienne config : image inchangée");
+        assert_eq!(shrink((3440, 1440), 720), (1720, 720));
+        assert!([(2559, 1079), (1366, 768)].iter().all(|s| { let (w, h) = shrink(*s, 720); w % 2 == 0 && h == 720 }));
+    }
+
+    #[test]
+    fn closed_obs_profile_keeps_every_other_setting() {
+        let p = std::env::temp_dir().join(format!("ls-video-{}.ini", crate::util::short_id()));
+        assert!(write_profile(&p, &Video { output: (1280, 720), fps: 60, kbps: 4500 }).is_err() && !p.exists(), "jamais de profil créé");
+        std::fs::write(&p, "[Output]\r\nDelaySec=15\r\n\r\n[SimpleOutput]\r\nVBitrate=6000\r\nABitrate=160\r\n\r\n[Video]\r\nBaseCX=1920\r\nOutputCX=1920\r\nOutputCY=1080\r\nFPSCommon=60\r\n").unwrap();
+        write_profile(&p, &Video { output: (1280, 720), fps: 30, kbps: 3500 }).unwrap();
+        let t = std::fs::read_to_string(&p).unwrap();
+        for want in ["DelaySec=15", "VBitrate=3500", "ABitrate=160", "BaseCX=1920", "OutputCX=1280", "OutputCY=720", "FPSCommon=30"] {
+            assert!(t.contains(want), "{want} absent : {t}");
+        }
+        std::fs::remove_file(p).unwrap();
     }
 
     #[test]

@@ -1,14 +1,18 @@
 <div align="center">
 
-<img src="crates/livesetup-ui/icons/icon.png" alt="" width="112">
+<img src="crates/livesetup-ui/icons/icon.png" alt="" width="104">
 
 # LiveSetup
 
-**Ton OBS prêt à streamer en 4 étapes. Overlays animés inclus, gratuit, sans inscription.**
+### Ton OBS prêt à streamer en 4 étapes.
 
-[![Télécharger pour Windows](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-pour%20Windows-8B6CFF?style=for-the-badge)](https://github.com/ItsLorz/LiveSetup/releases/latest)
+Overlays animés, chat, alertes et qualité vidéo : LiveSetup règle tout à ta place.<br>
+**Gratuit, en français, sans inscription.**
+
+[![Télécharger pour Windows](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-pour%20Windows-8B6CFF?style=for-the-badge)](https://github.com/ItsLorz/LiveSetup/releases/latest/download/LiveSetup-Setup.exe)
 [![Rejoindre le Discord](https://img.shields.io/badge/Discord-Rejoindre-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/p2cSqDW8uQ)
 
+[![Dernière version](https://img.shields.io/github/v/release/ItsLorz/LiveSetup?label=version&color=8B6CFF)](https://github.com/ItsLorz/LiveSetup/releases/latest)
 [![CI](https://github.com/ItsLorz/LiveSetup/actions/workflows/ci.yml/badge.svg)](https://github.com/ItsLorz/LiveSetup/actions/workflows/ci.yml)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Testé avec OBS 33](https://img.shields.io/badge/OBS%20Studio-test%C3%A9%20avec%2033-302E31)
@@ -25,9 +29,11 @@ A) Fichier .mp4 de 10 Mo ou moins (le plus simple : la vidéo se lit dans le REA
    Ne mets pas le .mp4 dans le dépôt : un lien vers un fichier du dépôt n'affiche pas de lecteur.
 
 B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquable)
-   [![Voir la démo](docs/screenshots/2-look.png)](https://www.youtube.com/watch?v=IDENTIFIANT)
+   [![Voir la démo](docs/screenshots/accueil.webp)](https://www.youtube.com/watch?v=IDENTIFIANT)
 -->
-<img src="docs/screenshots/2-look.png" alt="Choix du look dans LiveSetup, avec l'aperçu du look Relax Deluxe" width="820">
+<img src="docs/screenshots/accueil.webp" alt="LiveSetup : le choix du look avec son aperçu en direct, et le Streamdeck" width="900">
+
+[**Les 4 étapes**](#en-4-étapes) · [**Les looks**](#3-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
 
 *Développé par **Lorzkr***
 
@@ -35,23 +41,116 @@ B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquabl
 
 ---
 
+## Pourquoi LiveSetup ?
+
+OBS est puissant, mais le régler prend des heures. LiveSetup détecte ton PC, crée tes scènes, branche ton chat et choisit la bonne qualité. **Tu n'as rien à configurer dans OBS**, et ton ancien OBS revient en 1 clic si tu changes d'avis.
+
+## En 4 étapes
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/etape-1.webp" alt="Étape 1 : choisir Twitch, TikTok ou les deux, puis son genre de stream" width="100%">
+<h4>1. Destination</h4>
+Twitch, TikTok ou les deux, puis ton genre de stream : FPS Compétitif, Just Chatting, Let's Play ou Live IRL.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/etape-2.webp" alt="Étape 2 : choisir son look avec un aperçu en direct" width="100%">
+<h4>2. Look</h4>
+Choisis un look, mets tes couleurs et tes réseaux. L'aperçu montre exactement ce que verront tes viewers.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/etape-3.webp" alt="Étape 3 : micro, son du jeu, webcam et écran détectés" width="100%">
+<h4>3. Matériel</h4>
+Micro, son du jeu, webcam et écran sont détectés. Une case retire ta musique de la rediffusion Twitch.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/etape-4.webp" alt="Étape 4 : checklist, test de connexion et lancement" width="100%">
+<h4>4. Lancement</h4>
+Ajoute ta clé une seule fois. Ta connexion est testée, la qualité se règle toute seule, et OBS s'ouvre en un clic.
+</td>
+</tr>
+</table>
+
+## 3 looks animés
+
+Chaque look habille toutes tes scènes, tes alertes et tes transitions, en 16:9 pour Twitch et en 9:16 pour TikTok. Couleurs et textes se changent.
+
+<table>
+<tr>
+<th width="33%">Relax Deluxe</th>
+<th width="33%">HOLO VIP</th>
+<th width="33%">Black and White</th>
+</tr>
+<tr>
+<td><img src="docs/screenshots/look-relax-avant.webp" alt="Relax Deluxe : écran avant le live" width="100%"></td>
+<td><img src="docs/screenshots/look-holo-avant.webp" alt="HOLO VIP : écran avant le live" width="100%"></td>
+<td><img src="docs/screenshots/look-bw-avant.webp" alt="Black and White : écran avant le live" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/look-relax-chat.webp" alt="Relax Deluxe : scène Just Chatting" width="100%"></td>
+<td><img src="docs/screenshots/look-holo-chat.webp" alt="HOLO VIP : scène Just Chatting" width="100%"></td>
+<td><img src="docs/screenshots/look-bw-chat.webp" alt="Black and White : scène Just Chatting" width="100%"></td>
+</tr>
+<tr>
+<td align="center">Nuit bleutée et rubans néon</td>
+<td align="center">Chrome liquide et reflets holo</td>
+<td align="center">Encre brute, noir et blanc</td>
+</tr>
+</table>
+
+## Le Streamdeck
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/streamdeck.webp" alt="Streamdeck : live, micro, pause, délai et scènes" width="100%">
+</td>
+<td width="50%" valign="top">
+<h4>Tout ton live sous la main, sans acheter de boîtier.</h4>
+<ul>
+<li><b>Live, micro et pause</b> en une touche, avec un voyant qui montre ce qui est actif</li>
+<li><b>Une touche par scène</b>, de F1 à F5 : tu peux prendre n'importe quelle autre touche (pavé numérique, F13 à F24, souris, touches macro)</li>
+<li><b>Délai anti stream-hack</b>, de 5 à 60 secondes</li>
+<li><b>Santé du stream</b> en clair : tu sais tout de suite si quelque chose ne va pas</li>
+</ul>
+Les raccourcis marchent même en plein jeu.
+</td>
+</tr>
+</table>
+
+## Tout ce qui est inclus
+
+| | |
+|---|---|
+| 🎬 **Scènes prêtes** | *Starting Soon*, *Jeu*, *Just Chatting*, *Pause* et *Fin du live*, avec leurs transitions |
+| ⚡ **Qualité automatique** | Débit, taille d'image et FPS choisis selon ta connexion et ta carte graphique |
+| 💬 **Chat et alertes Twitch** | Follows, subs, raids et bits sur toutes les scènes. StreamElements et Streamlabs marchent aussi |
+| 🎯 **Barre d'objectif** | Ton vrai nombre de followers Twitch, en direct. Un live TikTok a son propre nombre, à saisir à la main |
+| 🎙️ **Micro nettoyé** | Bruit de fond, souffle et volume réglés |
+| 🎵 **Rediffusion sans musique** | Tes viewers entendent ta musique en direct, la rediffusion Twitch ne la garde pas |
+| 📱 **Twitch + TikTok ensemble** | 16:9 et 9:16 en même temps, avec les mêmes alertes |
+| 🔀 **Scènes automatiques** | Passe sur *Jeu* quand tu lances une partie, sans remplacer une scène que tu as choisie |
+| 🌍 **Multistream** | Twitch, YouTube, Kick et d'autres avec un seul encodage ([en savoir plus](docs/MULTISTREAM.md)) |
+| ↩️ **Retour en arrière** | Ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic |
+
 ## Installation
 
 Il te faut **Windows 10 ou 11** et **OBS Studio** (testé avec la version 33 ; 30 au minimum).
 
-1. **Installe OBS** depuis [obsproject.com](https://obsproject.com/fr/download), ouvre-le une fois, puis ferme-le. Tu peux annuler son assistant de configuration : LiveSetup fait les réglages.
-2. **Télécharge LiveSetup** : [**LiveSetup-Setup.exe**](https://github.com/ItsLorz/LiveSetup/releases/latest/download/LiveSetup-Setup.exe).
-3. **Ouvre le fichier** et suis l'installation. Aucun droit administrateur n'est demandé, et un raccourci peut être ajouté sur ton Bureau.
-4. **Lance LiveSetup**, suis les 4 étapes, puis clique sur « Préparer et lancer mon OBS ».
-
-Tu préfères ne rien installer ? Prends le fichier `.zip` dans la [dernière Release](https://github.com/ItsLorz/LiveSetup/releases/latest), dézippe-le **en entier**, puis ouvre `LiveSetup.exe`.
+1. **Installe OBS** depuis [obsproject.com](https://obsproject.com/fr/download), ouvre-le une fois, puis ferme-le. Tu peux annuler son assistant : LiveSetup fait les réglages.
+2. **Télécharge** [**LiveSetup-Setup.exe**](https://github.com/ItsLorz/LiveSetup/releases/latest/download/LiveSetup-Setup.exe) et ouvre-le. Aucun droit administrateur n'est demandé.
+3. **Lance LiveSetup**, suis les 4 étapes, puis clique sur « Préparer et lancer mon OBS ».
 
 > [!IMPORTANT]
 > **Windows affiche « Windows a protégé votre ordinateur » ?**
 > C'est attendu : LiveSetup est gratuit et n'a pas de certificat de signature payant, donc SmartScreen ne le connaît pas encore.
 > Si ton fichier vient bien de cette page, clique sur **Informations complémentaires**, puis **Exécuter quand même**. Un doute ? Vérifie d'abord le fichier, juste en dessous.
 
-### Vérifier le fichier (SHA-256)
+<details>
+<summary><b>Vérifier le fichier (SHA-256)</b></summary>
 
 L'empreinte prouve que ton fichier est exactement celui de la Release. Ouvre PowerShell et colle :
 
@@ -61,44 +160,30 @@ Get-FileHash "$env:USERPROFILE\Downloads\LiveSetup-Setup.exe"
 
 Compare le résultat avec la ligne `LiveSetup-Setup.exe` du fichier `SHA256SUMS.txt` de la [même Release](https://github.com/ItsLorz/LiveSetup/releases/latest) (majuscules ou minuscules, peu importe). **S'il est différent, n'ouvre pas le fichier** et télécharge-le à nouveau.
 
-### Mettre à jour ou désinstaller
+</details>
+
+<details>
+<summary><b>Version sans installation (.zip)</b></summary>
+
+Prends le fichier `.zip` dans la [dernière Release](https://github.com/ItsLorz/LiveSetup/releases/latest), dézippe-le **en entier**, puis ouvre `LiveSetup.exe`.
+
+</details>
+
+<details>
+<summary><b>Mettre à jour ou désinstaller</b></summary>
 
 - **Mettre à jour** : clique sur « Vérifier les mises à jour », en bas de LiveSetup (à partir de la v1.0.1). Tu peux aussi lancer le nouveau `LiveSetup-Setup.exe` par-dessus. Tes réglages sont gardés. Clique ensuite sur « Préparer et lancer mon OBS » (étape 4) pour que les overlays d'OBS soient mis à jour eux aussi.
 - **Désinstaller** : *Paramètres Windows → Applications → LiveSetup*. Le programme, les raccourcis et le démarrage automatique sont retirés. Tes réglages, tes clés et tes sauvegardes d'OBS restent sur ton PC, sauf si tu coches « Supprimer les données de l'application ».
 - **Retrouver ton ancien OBS** : fais-le **avant** de désinstaller, avec l'Historique (l'horloge en haut à droite).
 
-## Ce que LiveSetup fait pour toi
-
-| 1. Destination | 2. Look |
-|---|---|
-| <img src="docs/screenshots/1-style.png" alt="Étape 1 : destination et style" width="420"> | <img src="docs/screenshots/2-just-chatting.png" alt="Étape 2 : look et aperçu" width="420"> |
-| Twitch, TikTok ou les deux, puis ton style : FPS Compétitif, Just Chatting, Let's Play ou Live IRL. | 3 looks animés : **Relax Deluxe**, **HOLO VIP** et **Black and White**. Tes couleurs, tes textes et tes réseaux, avec un aperçu en direct. |
-| **3. Matériel** | **4. Lancement** |
-| Carte graphique, micro, son du jeu, webcam et écran sont détectés tout seuls. Une case retire ta musique de la rediffusion Twitch. | <img src="docs/screenshots/4-lancement.png" alt="Étape 4 : checklist et lancement" width="420"> |
-
-- **Scènes prêtes** : *Starting Soon*, *Jeu*, *Just Chatting*, *Pause* et *Fin du live*, avec une qualité réglée pour ta carte graphique et ta connexion.
-- **Micro nettoyé** : bruit de fond, souffle et volume.
-- **Chat et alertes Twitch** (follows, subs, raids, bits) sur toutes les scènes. Les alertes de follow demandent ton accord sur Twitch, à la connexion. Les liens StreamElements et Streamlabs marchent aussi.
-- **Connexion Twitch** : au premier lancement, ton pseudo, ta photo, ton chat et ton nombre de followers se règlent tout seuls. Pas de compte Twitch ? Tu peux continuer sans.
-- **Barre d'objectif** : ton vrai nombre de followers Twitch, en direct, ou tes subs. Un live TikTok a son propre nombre, à saisir à la main.
-- **Mode Live** : live, micro, pause, scènes, santé du stream et délai anti stream-hack dans un seul panneau. Une touche par scène (F1 à F5 par défaut), à changer pour n'importe quelle autre : pavé numérique, F13 à F24, souris, touches macro.
-- **Guide de lancement** : pas à pas, avec « Tester ma config » avant ton premier live.
-- **Mon espace** : nom, photo, compte Twitch, mode Jour ou Nuit, et réinitialisation d'OBS ou de LiveSetup.
-- **Retour en arrière** : ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic.
-
-<p align="center"><img src="docs/screenshots/5-mode-live.png" alt="Mode Live : live, micro, pause, scènes et délai" width="620"></p>
-
-**Pour aller plus loin**, si tu en as besoin :
-
-- **Dual-Preview 16:9 + 9:16** : Twitch et TikTok en même temps, chacun à son format, avec les mêmes alertes.
-- **Scènes automatiques** : passe sur *Jeu* quand tu lances une partie, sans jamais remplacer une scène que tu as choisie.
-- **Multistream** : Twitch, YouTube, Kick et d'autres avec un seul encodage. Voir [docs/MULTISTREAM.md](docs/MULTISTREAM.md).
+</details>
 
 ## Besoin d'aide ?
 
-- Le bouton **Guide**, en haut de LiveSetup, contient un dépannage.
-- Demande sur le [**Discord**](https://discord.gg/p2cSqDW8uQ).
+- Le bouton **Guide**, en haut de LiveSetup, t'accompagne pas à pas et contient un dépannage.
+- Pose ta question sur le [**Discord**](https://discord.gg/p2cSqDW8uQ).
 - Un bug ? [Remplis le formulaire](https://github.com/ItsLorz/LiveSetup/issues/new/choose). **Ne montre jamais ta clé de stream**, même sur une capture d'écran.
+- Les nouveautés de chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
 ## Sécurité et vie privée
 
@@ -108,7 +193,7 @@ Tout reste sur ton PC : pas de compte LiveSetup, pas de publicité, pas de stati
 - **Ton OBS** : LiveSetup ne modifie jamais `global.ini`, ni un profil ou une scène qu'il n'a pas créés, sauf si tu demandes une restauration ou une réinitialisation.
 - **Jamais en plein live** : LiveSetup ne ferme pas OBS pendant un stream ou un enregistrement.
 - **Connexion Twitch** (facultative) : en lecture seule, pour ton pseudo, ta photo et tes followers, ton mot de passe n'est jamais vu par LiveSetup, et l'autorisation est chiffrée sur ton PC.
-- **Internet** ne sert qu'à lire le chat et, si tu l'as autorisé, ton profil et tes follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
+- **Internet** ne sert qu'à lire le chat et, si tu l'as autorisé, ton profil et tes follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion (une fois Twitch en place : 13 Mo au plus de données aléatoires envoyées à Cloudflare) ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
 
 Détails et risques restants : [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md). Signaler une faille : [SECURITY.md](SECURITY.md).
 
@@ -161,6 +246,6 @@ Si ta toolchain par défaut est GNU, ajoute `+stable-x86_64-pc-windows-msvc` apr
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Lorzkr. LiveSetup est un projet indépendant, sans lien avec OBS Studio, Twitch ou TikTok.
+[MIT](LICENSE) © 2026 Lorzkr. LiveSetup est un projet indépendant, sans lien avec OBS Studio, Twitch, TikTok ou Elgato (Stream Deck).
 
 Les licences des bibliothèques utilisées sont dans `LICENCES-TIERCES.txt`, livré avec le programme.

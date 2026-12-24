@@ -18,7 +18,7 @@
     </div>
     <div class="pills">
       <button class="pill" id="btn-guide" data-guide title="Guide de lancement : tout préparer et tester, étape par étape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5C10.200 4.200 7.500 3.500 4 3.500a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c3.500 0 6 .7 8 2 2-1.300 4.500-2 8-2a1 1 0 0 0 1-1v-13a1 1 0 0 0-1-1c-3.500 0-6.200.7-8 2zm-7 0c2.500.1 4.500.7 6 1.700v10.600c-1.700-.8-3.700-1.200-6-1.300zm14 0v11c-2.300.1-4.300.5-6 1.300V7.200c1.500-1 3.500-1.600 6-1.700z"/></svg><span>Guide</span><em></em></button>
-      <button class="pill live-pill" id="pill-live" title="Mode Live : scènes, micro, démarrer / arrêter le live, santé du stream"><i class="dot live"></i><span>Mode Live</span></button>
+      <button class="pill live-pill" id="pill-live" title="Streamdeck : le live, le micro, les scènes et le délai en une touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm11 0h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm11 0h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"/></svg><span>Streamdeck</span></button>
       <span class="pill" id="pill-obs" title="État d'OBS Studio"><i class="dot"></i><span>OBS…</span></span>
       <button class="pill" id="pill-ac" title="Changement de scène automatique quand tu lances ou quittes un jeu"><i class="dot"></i><span>Scènes auto</span></button>
       <button class="icon-btn" id="btn-history" title="Historique : revenir à une configuration précédente" aria-label="Historique">
@@ -45,29 +45,29 @@
     <section class="view" data-view="1">
       <div class="head compact">
         <h1>Où veux-tu streamer&nbsp;?</h1>
-        <p>Un seul choix : LiveSetup règle tout le reste (qualité, scènes, son, look).</p>
+        <p>Choisis, LiveSetup règle tout le reste.</p>
       </div>
       <div class="banner" id="installed-banner" hidden></div>
       <div class="dests" id="dests" role="radiogroup" aria-label="Destination">
         <button type="button" class="dest" data-dest="twitch" role="radio">
           <span class="dest-viz"><i class="scr h"></i></span>
-          <span class="dest-txt"><b>Twitch</b><small>Format écran 16:9</small></span>
+          <span class="dest-txt"><b>Twitch</b><small>Écran large</small></span>
           <span class="check"><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg></span>
         </button>
         <button type="button" class="dest" data-dest="tiktok" role="radio">
           <span class="dest-viz"><i class="scr v"></i></span>
-          <span class="dest-txt"><b>TikTok</b><small>Format téléphone 9:16</small></span>
+          <span class="dest-txt"><b>TikTok</b><small>Écran de téléphone</small></span>
           <span class="check"><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg></span>
         </button>
         <button type="button" class="dest" data-dest="both" role="radio">
           <span class="dest-viz"><i class="scr h"></i><i class="sync">⇄</i><i class="scr v"></i></span>
-          <span class="dest-txt"><b>Twitch + TikTok</b><small>Les deux en même temps, synchronisés</small></span>
+          <span class="dest-txt"><b>Twitch + TikTok</b><small>Les deux en même temps</small></span>
           <span class="feas" id="feas-dot" title="Faisabilité sur ce PC"><i class="dot"></i><em>…</em></span>
           <span class="check"><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg></span>
         </button>
       </div>
       <div class="feas-note" id="feas-note" hidden></div>
-      <p class="mini tiktok-note" id="tiktok-note" hidden>TikTok ne donne une clé de stream qu'à certains comptes : vérifie d'abord que tu as accès à <b>TikTok LIVE Producer</b> sur ordinateur.</p>
+      <p class="mini tiktok-note" id="tiktok-note" hidden>TikTok réserve ses clés de stream à certains comptes : vérifie ton accès à <b>TikTok LIVE Producer</b>.</p>
       <h2 class="sub">Quel genre de stream&nbsp;?</h2>
       <div class="presets" id="presets"></div>
     </section>
@@ -78,18 +78,13 @@
         <aside class="look-side">
           <h2 class="sub first">Choisis ton look</h2>
           <div class="themes" id="themes"></div>
-          <button type="button" class="link gallery-open" id="open-gallery">Voir les looks en grand : 8 scènes, 16:9 et 9:16</button>
+          <button type="button" class="link gallery-open" id="open-gallery">Voir les looks en grand</button>
           <form class="panel form" id="brand-form" autocomplete="off">
             <div class="field"><span><label for="b-pseudo">Ton pseudo</label> <button type="button" class="link" id="pseudo-twitch" hidden>reprendre celui de Twitch</button></span>
               <input id="b-pseudo" maxlength="40" placeholder="TonPseudo" spellcheck="false">
             </div>
             <div class="field" id="palette-field" hidden><span>Ambiance</span>
               <div class="palettes" id="palettes" role="radiogroup" aria-label="Ambiance de couleurs"></div>
-            </div>
-            <div class="field"><span>Couleur principale <button type="button" class="link" id="reset-palette">couleurs du look</button></span>
-              <div class="colors one">
-                <label class="color"><input type="color" id="b-accent"><em>Principale</em></label>
-              </div>
             </div>
             <div class="field"><span>Tes réseaux <small>affichés en rotation</small></span>
               <div id="socials"></div>
@@ -117,7 +112,7 @@
                       <em class="goal-on">Sur TikTok</em>
                       <label><small>Followers aujourd'hui</small><input type="number" id="g-tiktok_current" min="0" max="9999999" step="1"></label>
                       <label><small>Objectif</small><input type="number" id="g-tiktok_target" min="1" max="9999999" step="1"></label>
-                      <p class="mini">TikTok ne laisse pas LiveSetup lire ce nombre. Recopie-le ici ; pendant le live, change-le dans le Mode Live.</p>
+                      <p class="mini">TikTok ne laisse pas LiveSetup lire ce nombre. Recopie-le ici ; pendant le live, change-le dans le Streamdeck.</p>
                     </div>
                   </div>
                 </div>
@@ -128,8 +123,9 @@
               <div class="field" id="tr-field"><span>Changement de scène</span>
                 <label class="tick"><input type="checkbox" id="b-transition"><span>Transition animée « <b id="tr-name">Neon Ribbon</b> » entre toutes les scènes</span></label>
               </div>
-              <div class="field"><span>Autres couleurs</span>
+              <div class="field"><span>Couleurs <button type="button" class="link" id="reset-palette">celles du look</button></span>
                 <div class="colors">
+                  <label class="color"><input type="color" id="b-accent"><em>Principale</em></label>
                   <label class="color"><input type="color" id="b-accent2"><em>Secondaire</em></label>
                   <label class="color"><input type="color" id="b-background"><em>Fond</em></label>
                 </div>
@@ -160,9 +156,9 @@
         <div class="panel preview">
           <div class="pv-bar">
             <div class="tabs" id="pv-tabs" role="tablist">
-              <button data-el="scene" class="on">Scène Jeu</button>
-              <button data-el="talk">Just Chatting</button>
               <button data-el="starting_soon">Avant le live</button>
+              <button data-el="scene" class="on">Scène de jeu</button>
+              <button data-el="talk">Just Chatting</button>
               <button data-el="brb">Pause</button>
               <button data-el="ending">Fin</button>
               <button data-el="webcam_frame">Webcam</button>
@@ -193,73 +189,73 @@
     <section class="view" data-view="3">
       <div class="head compact">
         <h1>Ton matériel</h1>
-        <p>Tout est détecté. Vérifie juste que c'est le bon micro, puis teste-le.</p>
+        <p>Tout est détecté. Vérifie juste ton micro.</p>
       </div>
-      <div class="hw" id="hw-summary"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-      <p class="mini screen-note">Tout ce qui s'affiche sur l'écran capturé passe en live, notifications comprises. Ferme tes messages et tes mails avant de lancer.</p>
+      <div class="warns" id="hw-warns"></div>
       <div class="hw-grid">
         <div class="devices panel">
           <label class="dev"><span class="dev-ico"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg></span>
-            <span class="dev-txt"><b>Micro</b><small>Nettoyé automatiquement (bruit de fond, souffle)</small></span>
+            <span class="dev-txt"><b>Micro</b><small>Bruit de fond retiré tout seul</small></span>
             <select id="map-mic"></select></label>
           <label class="dev"><span class="dev-ico"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
-            <span class="dev-txt"><b>Son du jeu</b><small>Ce que tes viewers entendent de ton PC</small></span>
+            <span class="dev-txt"><b>Son du jeu</b><small>Ce que tes viewers entendent</small></span>
             <select id="map-game"></select></label>
           <label class="dev"><span class="dev-ico"><svg viewBox="0 0 24 24"><path d="M4 6h11a2 2 0 0 1 2 2v1.5l4-2.5v10l-4-2.5V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></span>
-            <span class="dev-txt"><b>Webcam</b><small id="cam-hint">Reprise d'OBS si tu l'avais déjà réglée</small></span>
+            <span class="dev-txt"><b>Webcam</b><small id="cam-hint">Détection…</small></span>
             <select id="map-webcam"></select></label>
+          <div class="dev" id="hw-screen"><span class="dev-ico"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6v2h3v2H7v-2h3v-2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v10h16V6z"/></svg></span>
+            <span class="dev-txt"><b>Écran montré</b><small>Notifications comprises : ferme tes messages.</small></span>
+            <div id="hw-screens"><div class="skeleton"></div></div></div>
+          <div class="vod-row" id="vod-row">
+            <label class="switch"><input type="checkbox" id="opt-vod"><i></i>
+              <span><b>Rediffusion Twitch sans ma musique</b>
+                <small>Tes viewers l'entendent en direct, la rediffusion reste sans droits d'auteur.</small></span></label>
+            <p class="mini vod-tip" id="vod-tip" hidden>Fais jouer Spotify sur une autre sortie que ton jeu (ex. ton casque USB) :
+              <button type="button" class="link" id="vod-mixer">ouvrir le mélangeur de volume</button>.</p>
+          </div>
           <details class="more dev-more">
-            <summary>Casque (pour t'écouter)</summary>
+            <summary>Plus d'options</summary>
             <label class="dev"><span class="dev-ico"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg></span>
               <span class="dev-txt"><b>Casque</b><small>Là où tu t'écoutes pendant le live</small></span>
               <select id="map-monitoring"></select></label>
+            <div class="hw" id="hw-summary"></div>
           </details>
-          <div class="vod-row" id="vod-row">
-            <label class="switch"><input type="checkbox" id="opt-vod"><i></i>
-              <span><b>Exclure ma musique (Spotify) de la rediffusion Twitch</b>
-                <small>Tes viewers l'entendent en direct, mais elle n'est pas dans la rediffusion : pas de vidéo coupée pour droits d'auteur.</small></span></label>
-            <p class="mini vod-tip" id="vod-tip" hidden>Pour une rediffusion 100 % sans musique, fais jouer Spotify sur une autre sortie que ton jeu (ex. ton casque USB) :
-              <button type="button" class="link" id="vod-mixer">ouvrir le mélangeur de volume de Windows</button>.</p>
-          </div>
         </div>
         <div class="panel tester" id="tester">
           <div class="cam-box"><video id="cam-pv" autoplay muted playsinline></video><span id="cam-empty">Aperçu de ta webcam</span></div>
           <div class="vu" aria-label="Niveau du micro"><i id="vu-bar"></i></div>
-          <p class="mini" id="media-msg">Parle normalement : la barre doit bouger dans le vert.</p>
-          <button type="button" class="btn primary" id="test-media">Tester mon micro &amp; ma webcam</button>
+          <p class="mini" id="media-msg">Parle : la barre doit passer au vert.</p>
+          <button type="button" class="btn soft" id="test-media">Tester mon micro &amp; ma webcam</button>
         </div>
       </div>
-      <div class="warns" id="hw-warns"></div>
     </section>
 
     <!-- 4. Lancement -------------------------------------------------------- -->
     <section class="view" data-view="4">
       <div class="head compact">
         <h1>Prêt à lancer</h1>
-        <p>Ta configuration OBS actuelle est sauvegardée d'abord : tu peux revenir en arrière en 1 clic.</p>
+        <p>Ton OBS actuel est sauvegardé d'abord : retour en arrière en 1 clic. <button type="button" class="link" data-guide="d">Première fois ?</button></p>
       </div>
       <div class="launch2">
         <div class="panel checklist">
           <h3>Ta checklist</h3>
           <div id="checklist"><div class="skeleton"></div></div>
           <div id="alerts"></div>
-          <div class="net-test" id="net-test"></div>
         </div>
         <div class="panel keys" id="keys"></div>
+        <div class="panel net-panel"><div class="net-test nc" id="net-test" aria-live="polite"></div></div>
         <div class="panel alerts-card" id="alerts-card">
           <div class="ac-head">
-            <h3>Tes Alertes &amp; Chatbox</h3>
+            <h3>Chat et alertes</h3>
             <div class="seg" id="ac-mode" role="radiogroup" aria-label="Alertes et chat">
               <button type="button" data-mode="auto" class="on">Automatique</button>
-              <button type="button" data-mode="custom">Mes liens (StreamElements, Streamlabs…)</button>
+              <button type="button" data-mode="custom" title="StreamElements, Streamlabs…">Mes propres liens</button>
             </div>
           </div>
           <div id="ac-body"></div>
         </div>
       </div>
       <div class="go-zone">
-        <button class="btn primary big" id="go"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Préparer et lancer mon OBS</button>
-        <button class="link discreet" data-guide="d">Première fois ? Suis le Guide de lancement</button>
         <button class="link discreet" id="easy-rollback" hidden>Revenir à mon ancien OBS</button>
       </div>
       <details class="advanced panel" id="advanced">
@@ -267,6 +263,8 @@
         <div class="adv-body">
           <div class="recap" id="recap"></div>
           <div class="adv-side">
+            <label class="switch"><input type="checkbox" id="opt-quality"><i></i>
+              <span><b>Qualité réglée par le test de connexion</b><small>Désactivé : ton style garde son image d'origine, même si la connexion est juste.</small></span></label>
             <label class="switch"><input type="checkbox" id="opt-ac" checked><i></i>
               <span><b>Scènes automatiques</b><small>Passe sur « Jeu » quand tu lances un jeu, sur « Pause » quand tu le quittes.</small></span></label>
             <div class="checks" id="checks"></div>
@@ -318,11 +316,11 @@
         <div class="row">
           <button class="btn ghost" id="done-rollback">Revenir à mon ancien OBS</button>
           <button class="btn ghost" id="restart">Modifier ma configuration</button>
-          <button class="btn primary" id="done-live">Ouvrir le Mode Live</button>
+          <button class="btn primary" id="done-live">Ouvrir le Streamdeck</button>
         </div>
         <p class="hint" id="done-snap"></p>
-        <button class="link discreet" data-guide="e">Tester ma config avant de lancer (Guide)</button>
-        <button class="link discreet" id="done-ms">Mode Avancé : multistream, overlays, réglages experts</button>
+        <button class="link discreet" data-guide="e">Vérifier ma config avant de lancer</button>
+        <button class="link discreet" id="done-ms">Mode Avancé</button>
       </div>
     </section>
 
@@ -361,9 +359,13 @@
     <div class="nav-btns" id="nav-btns">
       <button class="btn ghost" id="prev">Retour</button>
       <button class="btn primary" id="next">Continuer<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="btn primary go" id="go" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Préparer et lancer mon OBS</button>
     </div>
   </footer>
 </div>
+
+<!-- Test de connexion en cours, puis son résultat (connection.js) -->
+<aside class="net-card" id="net-card" role="status" inert></aside>
 
 <!-- Panneau latéral (historique / Auto-Context / Mode Avancé) -->
 <div class="scrim" id="scrim" hidden></div>
@@ -407,6 +409,7 @@
 <script src="ink-slash.js"></script>
 <script src="holo-wave.js"></script>
 <script src="app.js"></script>
+<script src="connection.js"></script>
 <script src="twitch.js"></script>
 <script src="space.js"></script>
 <script src="easy.js"></script>

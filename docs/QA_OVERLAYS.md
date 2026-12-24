@@ -2,7 +2,7 @@
 
 À dérouler pour chaque look, dans OBS 33 réel. Cocher seulement après l'avoir vu de ses yeux.
 Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → « Tester dans OBS »
-(alerte, compte à rebours, **zones sûres**), Mode Live (micro).
+(alerte, compte à rebours, **zones sûres**), Streamdeck (micro).
 
 ## 1. Installation
 
@@ -40,7 +40,7 @@ Outils : galerie (étape 2 → « Voir les looks en grand »), écran final → 
 - [ ] Relax Deluxe et Black and White : chaque changement de scène joue la transition du look ; la scène change **pendant** que l'écran est couvert, sans éclair ni image de l'ancienne scène à la fin.
 - [ ] Alerte test : entrée, maintien, sortie. Black and White : le pseudo s'imprime derrière la brosse et part avec elle.
 - [ ] Délai : réglé hors live, il s'applique au lancement ; réglé en live, « Appliqué au prochain lancement » reste affiché jusqu'au redémarrage du flux.
-- [ ] Micro : couper/rétablir dans OBS (ou F10, ou Mode Live) → badge micro du cadre webcam à jour en ≤ 3 s.
+- [ ] Micro : couper/rétablir dans OBS (ou F10, ou Streamdeck) → badge micro du cadre webcam à jour en ≤ 3 s.
       Nécessite le daemon à jour (relancer LiveSetup après mise à jour).
 - [ ] Couleurs modifiées dans LiveSetup : mises à jour à chaud dans OBS (la transition, elle, change au prochain « Préparer et lancer mon OBS »).
 - [ ] Windows → « Réduire les animations » : plus de mouvement de caméra, de glitch ni de parallaxe.

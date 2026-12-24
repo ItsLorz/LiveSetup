@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.0 — 2026-12-24
+
+- **Ta connexion se teste toute seule** : dès que ton compte ou ta clé Twitch est en place, LiveSetup mesure ton envoi en quelques secondes, sans te bloquer, puis règle la qualité dans OBS (débit, 1080p ou 720p, 60 ou 30 FPS) selon ta connexion et ta carte graphique. Si OBS est ouvert, le réglage est posé au prochain « Préparer et lancer mon OBS ». Le test ne se lance jamais pendant un live, et ne monte jamais au-dessus de ton style.
+- **Le Mode Live devient le Streamdeck** : de vraies touches carrées avec un voyant, pour le live, le micro, la pause, le délai et chaque scène.
+- **4 étapes allégées** : l'essentiel d'abord, le reste dans « Plus d'options » et « Mode Avancé ». Aucune fonction n'a disparu. « Préparer et lancer mon OBS » reste toujours visible en bas de l'étape 4.
+- **Animations** : passage d'une étape à l'autre, touches et cartes qui s'enfoncent, coches qui se dessinent. Elles respectent le réglage Windows « réduire les animations ».
+- **Écrans 1440p** : l'interface grandit d'un cran.
+- **Aperçu dans l'ordre du live** : avant le live, jeu, Just Chatting, pause, fin, webcam.
+- **HOLO VIP en français** : la scène Just Chatting affiche « On papote », et « Starting soon » devient « Avant le live » sur les écrans qui le montraient. Clique sur « Préparer et lancer mon OBS » pour mettre OBS à jour.
+
 ## v1.2.0 — 2026-12-24
 
 - **Ton vrai nombre de followers à l'écran** : la barre d'objectif affiche le total de ta chaîne Twitch dès l'ouverture d'OBS, dans toutes les scènes, et suit chaque nouveau follow. Avant, elle pouvait rester à 0.

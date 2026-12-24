@@ -1,4 +1,4 @@
-//! Mode Live : logique commune à l'interface (boutons) et au daemon (raccourcis).
+//! Streamdeck : logique commune à l'interface (boutons) et au daemon (raccourcis).
 //!
 //! « Pause » bascule entre la scène Pause du style et la scène d'avant. La scène d'avant est
 //! gardée dans `state\pause_return.txt` : un F9 (daemon) puis un clic « Reprendre » (interface)

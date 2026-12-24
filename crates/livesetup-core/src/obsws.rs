@@ -227,7 +227,7 @@ impl ObsClient {
         let deadline = Instant::now() + Duration::from_secs(8);
         self.request_ready("SetStreamServiceSettings", json!({ "streamServiceType": service_type, "streamServiceSettings": settings }), deadline).map(|_| ())
     }
-    // ── Mode Live (requêtes v5 ✅ : GetSceneList, GetSpecialInputs, GetInputMute,
+    // ── Streamdeck (requêtes v5 ✅ : GetSceneList, GetSpecialInputs, GetInputMute,
     //    ToggleInputMute, StartStream, StopStream) ─────────────────────────────
     /// Noms des scènes dans l'ordre affiché par OBS (en haut de la liste = premier).
     /// `GetSceneList.scenes` est rangé par `sceneIndex` croissant = bas de la liste OBS.

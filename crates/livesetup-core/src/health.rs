@@ -52,7 +52,7 @@ pub struct Report {
     pub level: Level,
 }
 
-/// Cause dominante d'un problème, traduite pour un débutant (Mode Live, infobulle du daemon).
+/// Cause dominante d'un problème, traduite pour un débutant (Streamdeck, infobulle du daemon).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Cause {

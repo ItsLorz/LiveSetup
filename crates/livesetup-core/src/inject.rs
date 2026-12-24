@@ -43,7 +43,7 @@ pub struct AutoContextFile {
     pub debounce_ms: u64,
     pub fallback_scene: Option<String>,
     pub rules: Vec<Rule>,
-    /// Scène « Pause » du style (rôle `brb`) : touche Pause du Mode Live. Absente des fichiers
+    /// Scène « Pause » du style (rôle `brb`) : touche Pause du Streamdeck. Absente des fichiers
     /// écrits avant la v1.0 → repli sur une scène nommée « Pause ».
     #[serde(default)]
     pub pause_scene: Option<String>,
@@ -87,6 +87,8 @@ pub struct Plan {
     pub encoder: String,
     pub canvas: (u32, u32),
     pub output: (u32, u32),
+    pub fps: u32,
+    pub video_kbps: u32,
     pub devices: collection::ResolvedDevices,
     pub files: Vec<PlannedFile>,
     pub overlay_names: Vec<String>,
@@ -241,9 +243,6 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
             "x264".into()
         }
     };
-    if encoder == "x264" && p.video.fps >= 60 {
-        r.warn("encoder.cpu", "x264 en 60 i/s peut provoquer des pertes d'images en jeu", Some("Baisse à 30 i/s ou utilise un encodeur matériel."));
-    }
 
     // ── Résolution / fréquence ──────────────────────────────────────────────
     // Écran choisi à l'étape Matériel (s'il est encore branché), sinon l'écran principal.
@@ -263,6 +262,12 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         Res::Size([w, h]) => (*w, *h),
         _ => canvas,
     };
+    // Test de connexion : il peut abaisser le débit et l'image du style (jamais les augmenter).
+    let style = crate::autobitrate::style_of(p, output, encoder != "x264");
+    let crate::autobitrate::Video { output, fps, kbps: video_kbps } = crate::autobitrate::video(&style, output, inp.cfg);
+    if encoder == "x264" && fps >= 60 {
+        r.warn("encoder.cpu", "x264 en 60 i/s peut provoquer des pertes d'images en jeu", Some("Baisse à 30 i/s ou utilise un encodeur matériel."));
+    }
     if output.0 > canvas.0 || output.1 > canvas.1 {
         r.warn("video.output", format!("sortie {}×{} supérieure au canvas {}×{} (agrandissement inutile)", output.0, output.1, canvas.0, canvas.1), None);
     }
@@ -274,15 +279,15 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         r.warn("video.ratio", format!("canvas {}×{} non {label} : les overlays seront étirés/décalés", canvas.0, canvas.1), Some("Utilise video.base = [1920, 1080] pour un écran ultra-large."));
     } else {
         let fmt = if format == layout::Format::Vertical { " (vertical, TikTok / Shorts)" } else { "" };
-        r.ok("video.canvas", format!("canvas {}×{}{fmt} → sortie {}×{} @ {} i/s", canvas.0, canvas.1, output.0, output.1, p.video.fps));
+        r.ok("video.canvas", format!("canvas {}×{}{fmt} → sortie {}×{} @ {} i/s", canvas.0, canvas.1, output.0, output.1, fps));
     }
     if format == layout::Format::Vertical {
         r.info("format.vertical", "format vertical : webcam en haut, jeu au centre, chat en bas — profil séparé, ta version horizontale reste installée");
         manual.push("TikTok : récupère l'URL du serveur et la clé dans TikTok LIVE Producer (si ton compte y a accès), puis colle-les dans OBS → Paramètres → Stream (Personnalisé). TikTok affiche déjà ses commentaires : masque la source « Chat » (icône œil) si tu ne streames que sur TikTok.".into());
     }
     if let Some(d) = primary {
-        if d.refresh_hz > 0 && p.video.fps > d.refresh_hz {
-            r.warn("video.fps", format!("{} i/s > fréquence de l'écran ({} Hz)", p.video.fps, d.refresh_hz), None);
+        if d.refresh_hz > 0 && fps > d.refresh_hz {
+            r.warn("video.fps", format!("{fps} i/s > fréquence de l'écran ({} Hz)", d.refresh_hz), None);
         }
     }
 
@@ -447,8 +452,6 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
 
     // ── Contenu des fichiers ─────────────────────────────────────────────────
     let encoder_info = ids::simple_encoder(&encoder).expect("encodeur validé");
-    // Auto-Bitrate : le test de connexion peut abaisser le débit du style (jamais l'augmenter).
-    let video_kbps = crate::autobitrate::effective(p.output.video_bitrate_kbps, inp.cfg.bitrate_kbps);
     if video_kbps < p.output.video_bitrate_kbps {
         r.ok("output.bitrate", format!("Débit vidéo adapté à ta connexion : {video_kbps} kb/s (style : {} kb/s)", p.output.video_bitrate_kbps));
     }
@@ -456,7 +459,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         name: profile_name.clone(),
         base: canvas,
         output,
-        fps: p.video.fps,
+        fps,
         downscale: p.video.downscale.clone(),
         encoder: encoder_info,
         video_bitrate_kbps: video_kbps,
@@ -547,6 +550,8 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         encoder,
         canvas,
         output,
+        fps,
+        video_kbps,
         devices,
         files,
         overlay_files,

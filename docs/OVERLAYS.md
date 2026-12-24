@@ -46,7 +46,7 @@ Ajouts de la v2 (le tableau ci-dessous reste valable) : `config` (pseudo, couleu
 - **Méthodes acceptées de l'extérieur** : `OVERLAY_METHODS` (`obsws.rs`) ; le test `overlay_methods_match_the_js_contract` la compare à `overlay-api.js`.
 - **Arguments simples** : la requête `emit_event` d'obs-browser ne garde que les tableaux d'objets (constaté dans OBS 33.0.3) ; LiveSetup envoie donc aussi les arguments en texte JSON (`argsJson`).
 - **`setSafeZones`** ne concerne que les sources plein cadre (`body.scr`).
-- **État envoyé** : `scene` par OBS (`obsSceneChanged`), `live` / `streamStart` par le daemon, `mic` par le daemon et le Mode Live.
+- **État envoyé** : `scene` par OBS (`obsSceneChanged`), `live` / `streamStart` par le daemon, `mic` par le daemon et le Streamdeck.
 
 ### Design system (`_base/base.css`)
 

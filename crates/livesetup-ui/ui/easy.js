@@ -64,7 +64,8 @@
     const dot = $('#feas-dot');
     const r = S.easyBoth?.resolution;
     if (r) {
-      const [cls, txt] = LIGHT[r.light];
+      // Sans mesure, le verdict n'est qu'une prudence : on propose le test plutôt que d'inquiéter.
+      const [cls, txt] = r.light === 'orange' && !S.easyBoth.upload_kbps ? ['', 'À tester'] : LIGHT[r.light];
       dot.innerHTML = `<i class="dot ${cls}"></i><em>${txt}</em>`;
       dot.title = r.reasons.length ? r.reasons.join('\n') : 'Ton PC et ta connexion suivent pour les deux';
     }
@@ -72,20 +73,19 @@
     if (S.dest !== 'both' || !r) { note.hidden = true; return; }
     note.hidden = false;
     note.className = 'feas-note ' + r.light;
-    const up = !S.easyBoth.upload_kbps;
-    const upRow = `<span class="up-row"><label>Ton débit d'envoi <input type="number" id="up-mbps" min="0.5" max="10000" step="0.1" placeholder="ex. 20"> Mb/s</label>
-      <button class="btn small" data-x="save-up">Enregistrer</button><button class="link" data-x="speedtest">Le mesurer (speedtest)</button></span>`;
-    const switches = `<span class="row start"><button class="btn small" data-x="twitch">Twitch seul</button><button class="btn small" data-x="tiktok">TikTok seul</button></span>`;
-    const reasons = r.reasons.length ? `<ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-    const plugin = S.easyBoth.vertical_installed ? '' : '<p class="mini">Un module gratuit (format vertical synchronisé) s\'installera à l\'étape 4, en 1 clic guidé.</p>';
+    const test = S.easyBoth.upload_kbps ? '' : '<button class="btn small soft" data-net="run">Tester ma connexion</button>';
+    const switches = '<button class="btn small" data-x="twitch">Twitch seul</button><button class="btn small" data-x="tiktok">TikTok seul</button>';
+    const plugin = S.easyBoth.vertical_installed ? '' : '<p class="mini">Un module gratuit s\'installera à l\'étape 4, en 1 clic.</p>';
+    const why = `<details class="more"><summary>Pourquoi ?</summary><ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${test ? '<button class="link" data-net="manual">Je connais déjà mon débit d\'envoi</button>' : ''}</details>`;
     if (r.light === 'green') {
-      note.innerHTML = `${ICO.ok}<div><b>Ton PC suit : 16:9 pour Twitch et 9:16 pour TikTok, avec le même look.</b>${plugin}</div>`;
+      note.innerHTML = `${ICO.ok}<div><b>Ton PC suit pour les deux, avec le même look.</b>${plugin}</div>`;
     } else if (r.light === 'orange') {
-      note.innerHTML = `${ICO.warn}<div><b>Possible, avec un peu de marge à vérifier.</b>${reasons}${up ? upRow : ''}${plugin}
-        <p class="mini">En cas de doute, commence par une seule plateforme :</p>${switches}</div>`;
+      note.innerHTML = `${ICO.warn}<div><b>${test ? 'Teste ta connexion pour savoir si elle suit pour les deux.' : 'Ça passe, avec peu de marge.'}</b>
+        <span class="row start">${test}${switches}</span>${why}${plugin}</div>`;
     } else {
-      note.innerHTML = `${ICO.fail}<div><b>Un peu juste pour les deux à la fois.</b>${reasons}
-        <p class="mini">Le plus sûr : une seule plateforme. Tu pourras passer aux deux plus tard.</p>${switches}${up ? upRow : ''}</div>`;
+      note.innerHTML = `${ICO.fail}<div><b>Trop juste pour les deux à la fois : commence par une seule.</b>
+        <span class="row start">${switches}${test}</span>${why}</div>`;
     }
   }
 
@@ -109,11 +109,6 @@
     const x = (e.target.closest('[data-x]') || {}).dataset?.x;
     if (x === 'twitch' || x === 'tiktok') { await setDest(x); toast(`Mode sûr : ${DEST_LABEL[x]} seul. Tu pourras ajouter l'autre plus tard.`, 'good'); }
     if (x === 'retry') refresh();
-    if (x === 'speedtest') invoke('easy_open_help', { which: 'speedtest' }).catch((err) => toast(String(err), 'bad'));
-    if (x === 'save-up') {
-      const v = parseFloat(String($('#up-mbps').value).replace(',', '.'));
-      try { await invoke('easy_set_upload', { mbps: v }); await syncBitrate(); toast('Débit enregistré.', 'good'); refresh(); } catch (err) { toast(String(err), 'bad'); }
-    }
   });
 
   Easy.setDest = setDest;
@@ -134,7 +129,7 @@
     $('#cam-pv').srcObject = null;
     $('#cam-empty').textContent = 'Aperçu de ta webcam';
     $('#tester').classList.remove('on');
-    $('#vu-bar').style.width = '0';
+    $('#vu-bar').style.transform = '';
     $('#test-media').textContent = 'Tester mon micro & ma webcam';
   }
   Easy.stopMedia = stopMedia;
@@ -230,7 +225,7 @@
       for (const v of buf) peak = Math.max(peak, Math.abs(v));
       const db = 20 * Math.log10(peak + 1e-9);
       const bar = $('#vu-bar');
-      bar.style.width = (Math.max(0, Math.min(1, (db + 60) / 60)) * 100).toFixed(1) + '%';
+      bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (db + 60) / 60)).toFixed(3)})`;
       bar.className = db > MIC.hot ? 'hot' : db >= MIC.good ? 'good' : '';
       const now = performance.now(), recent = (k, ms) => now - since[k] < ms;
       for (const k of ['good', 'low', 'hot']) if (db >= MIC[k]) since[k] = now;
@@ -267,7 +262,7 @@
   async function enterLaunch() {
     $('#advanced').open = false; // Mode Avancé toujours replié en arrivant sur l'étape
     if (window.Extras) Extras.renderAlertsCard();
-    if (window.Live) Live.renderNet();
+    Net.render();
     $('#checklist').innerHTML = '<div class="skeleton"></div>';
     $('#alerts').innerHTML = '';
     $('#keys').innerHTML = '<div class="skeleton tall"></div>';
@@ -290,8 +285,8 @@
   };
   // Le serveur a pu changer le débit conseillé (saisie manuelle, test Twitch) : la page suit.
   async function syncBitrate() {
-    try { const c = await invoke('get_config'); S.cfg.bitrate_kbps = c.bitrate_kbps ?? null; } catch (e) { /* sans effet */ }
-    if (window.Live) Live.renderNet();
+    try { const c = await invoke('get_config'); S.cfg.bitrate_kbps = c.bitrate_kbps ?? null; S.cfg.auto_quality = c.auto_quality; } catch (e) { /* sans effet */ }
+    Net.render();
   }
 
   async function refreshLaunch() {
@@ -299,13 +294,16 @@
     renderLaunch();
   }
 
+  const seen = {}; // dernier état affiché de chaque ligne : une coche ne s'anime que lorsqu'elle vient d'être gagnée
   function renderLaunch() {
     const st = S.easy, r = st.resolution;
-    $('#checklist').innerHTML = r.checklist.map((t) => {
+    // Le test de connexion a sa propre carte, et ce qui se fait tout seul n'a rien à demander.
+    $('#checklist').innerHTML = r.checklist.filter((t) => t.id !== 'upload' && t.status !== 'auto').map((t) => {
       const [cls, label] = STATUS[t.status];
-      return `<div class="todo ${t.status}"><span class="todo-ico ${cls}">${ICO[cls === 'info' ? 'info' : cls]}</span><span class="todo-txt">${esc(t.label)}</span>
-        ${t.action && t.status === 'todo' ? `<button class="btn small" data-act="${t.action}">${ACTION_LABEL[t.action]}</button>` : ''}
-        <span class="badge ${cls}">${label}</span></div>`;
+      const was = seen[t.id];
+      seen[t.id] = t.status;
+      return `<div class="todo ${t.status}${t.status === 'ready' && was && was !== 'ready' ? ' fresh' : ''}"><span class="todo-ico ${cls}" role="img" aria-label="${label}">${ICO[cls]}</span><span class="todo-txt">${esc(t.label)}</span>
+        ${t.action && t.status === 'todo' ? `<button class="btn small" data-act="${t.action}">${ACTION_LABEL[t.action]}</button>` : ''}</div>`;
     }).join('');
     renderKeys();
     renderAlerts();
@@ -323,9 +321,9 @@
     const out = [];
     if (r.state === 'fallback_safe' || (r.state === 'simulcast_guided' && r.light === 'orange')) {
       const red = r.state === 'fallback_safe';
-      out.push(`<div class="alert ${red ? 'fail' : 'warn'}">${ICO[red ? 'fail' : 'warn']}<div><b>${red ? 'Ton PC ou ta connexion est trop juste pour les deux à la fois' : 'Twitch + TikTok : un peu juste sur ce PC'}</b>
-        ${r.reasons.length ? `<details><summary>Que s'est-il passé ?</summary><ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-        <span class="row start"><button class="btn small primary" data-act="switch_twitch_only">Passer en Twitch seul</button><button class="btn small" data-act="switch_tiktok_only">TikTok seul</button></span></div></div>`);
+      out.push(`<div class="alert ${red ? 'fail' : 'warn'}">${ICO[red ? 'fail' : 'warn']}<div><b>${red ? 'Ton PC ou ta connexion est trop juste pour les deux à la fois' : (S.easy.upload_kbps ? 'Twitch + TikTok : ça passe, avec peu de marge' : 'Teste ta connexion pour savoir si elle suit pour les deux')}</b>
+        ${r.reasons.length ? `<details><summary>Pourquoi ?</summary><ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+        <span class="row start"><button class="btn small" data-act="switch_twitch_only">Twitch seul</button><button class="btn small" data-act="switch_tiktok_only">TikTok seul</button></span></div></div>`);
     }
     const seen = new Set();
     for (const h of S.plan?.humans ?? []) {
@@ -337,7 +335,7 @@
       const lvl = h.level === 'info' ? 'info' : h.level;
       out.push(`<div class="alert ${lvl}">${ICO[lvl] ?? ICO.info}<div><b>${esc(h.title)}</b>
         ${h.action ? `<button class="btn small" data-act="${h.action}">${esc(h.action_label || ACTION_LABEL[h.action] || 'Réparer')}</button>` : ''}
-        ${h.level === 'warn' || h.level === 'fail' ? `<details><summary>Que s'est-il passé ?</summary><p>${esc(h.detail)}</p></details>` : ''}</div></div>`);
+        ${h.level === 'warn' || h.level === 'fail' ? `<details><summary>${h.level === 'fail' ? 'Que s\'est-il passé ?' : 'En savoir plus'}</summary><p>${esc(h.detail)}</p></details>` : ''}</div></div>`);
     }
     $('#alerts').innerHTML = out.join('');
   }
@@ -360,22 +358,21 @@
     const badge = saved ? '<span class="badge ok">Clé enregistrée</span>' : '<span class="badge warn">Clé à ajouter</span>';
     const help = p === 'twitch'
       ? `<div class="help" hidden><p>Sur <b>twitch.tv</b> : Tableau de bord des créateurs → <b>Paramètres → Stream</b> → « Clé de stream principale » → <b>Copier</b>.</p>
-         <p class="mini">Ne la donne à personne : elle permet de streamer sur ta chaîne.</p><button class="btn small ghost" data-k="open-twitch">Ouvrir mon tableau de bord Twitch</button></div>`
+         <p class="mini">Ne la donne à personne.</p><button class="btn small ghost" data-k="open-twitch">Ouvrir mon tableau de bord Twitch</button></div>`
       : `<div class="help" hidden><p>Dans <b>TikTok LIVE Producer</b> (sur ordinateur) : copie l'<b>URL du serveur</b> puis la <b>clé de stream</b>.</p>
          <p class="mini">TikTok réserve cet accès à certains comptes, et donne une nouvelle URL et une nouvelle clé à chaque live : recolle-les avant chaque live (« Changer »).</p></div>`;
     if (saved) {
       return `<div class="key-card" data-p="${p}"><div class="kc-head"><b>${name}</b>${badge}</div>
-        <p class="mini">Clé enregistrée sur ce PC, chiffrée. Elle n'est jamais affichée ni partagée.</p>
-        <span class="row start"><button class="btn small" data-k="test">Tester</button><button class="btn small ghost" data-k="change">Changer</button><button class="btn small ghost danger" data-k="forget">Oublier</button></span>
+                <span class="row start"><button class="btn small" data-k="test">Tester</button><button class="btn small ghost" data-k="change">Changer</button><button class="btn small ghost danger" data-k="forget">Oublier</button></span>
         <p class="kmsg mini"></p></div>`;
     }
     return `<div class="key-card" data-p="${p}"><div class="kc-head"><b>${name}</b>${badge}</div>
       ${p === 'tiktok' ? `<label class="field"><span>URL du serveur</span><input type="text" data-f="server" placeholder="rtmp://…" spellcheck="false" autocomplete="off"></label>` : ''}
       <label class="field"><span>Clé de stream <button type="button" class="link" data-k="help">Où trouver ma clé ?</button></span>
         <span class="key-row"><input type="password" data-f="key" placeholder="${p === 'twitch' ? 'live_…' : 'Clé de stream'}" spellcheck="false" autocomplete="off">
-        <button type="button" class="icon-btn" data-k="eye" title="Afficher / masquer pendant la saisie" aria-label="Afficher la clé"><svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button></span></label>
+        <button type="button" class="icon-btn" data-k="eye" title="Afficher / masquer pendant la saisie" aria-label="Afficher la clé"><svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button>
+        <button type="button" class="btn soft" data-k="save">Enregistrer</button></span></label>
       ${help}
-      <span class="row start"><button class="btn small primary" data-k="save">Enregistrer</button></span>
       <p class="kmsg mini"></p></div>`;
   }
 
@@ -383,7 +380,7 @@
     const eff = S.easy.resolution.effective;
     const list = eff === 'both' ? ['twitch', 'tiktok'] : [eff];
     $('#keys').innerHTML = `<h3>Tes plateformes</h3>${list.map(keyCard).join('')}
-      <p class="mini">Tes clés restent sur ce PC (chiffrées) et sont envoyées directement à OBS, jamais ailleurs.</p>`;
+      <p class="mini">Chiffrées sur ce PC, envoyées seulement à OBS.</p>`;
   }
 
   // OBS déjà ouvert sur la configuration de cette destination : la nouvelle clé y part tout de suite
@@ -399,6 +396,7 @@
     } catch (err) { return ['OBS ne l\'a pas encore reçue. ' + err, 'bad']; }
   }
 
+  $('#keys').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('[data-k="save"]', e.target.closest('.key-card')).click(); } });
   $('#keys').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-k]');
     if (!btn) return;
@@ -413,6 +411,7 @@
           const key = $('[data-f="key"]', card).value;
           const server = $('[data-f="server"]', card)?.value ?? null;
           await invoke('easy_set_key', { platform: p, key, server });
+          if (p === 'twitch') Net.auto();
           const [note, kind] = await pushKey(p);
           toast(`Clé ${DEST_LABEL[p]} enregistrée et chiffrée. ${note}`, kind);
           await refreshLaunch();
@@ -424,7 +423,8 @@
           const r = await invoke('easy_test_key', { platform: p });
           out.className = 'kmsg mini ' + (r.ok ? 'good' : 'bad');
           out.textContent = r.message;
-          if (r.upload_kbps) { await syncBitrate(); refreshLaunch(); }
+          // Débit mesuré avec la clé : il est déjà enregistré. Sinon, le test de connexion prend le relais.
+          if (r.upload_kbps) { await syncBitrate(); refreshLaunch(); } else if (r.ok && p === 'twitch') Net.auto();
         });
       case 'change':
         return rewriteCard(p);
@@ -458,7 +458,7 @@
       case 'install_vertical': return openRepair();
       case 'test_upload': {
         // Test automatique (≈ 5 s) d'abord ; la saisie manuelle reste en secours.
-        if (window.Live && (await Live.runUploadTest())) return refreshLaunch();
+        if (await Net.run()) return refreshLaunch();
         if (S.easy.upload_test && S.easy.resolution.checklist.some((t) => t.id === 'twitch' && t.status === 'ready')) {
           const b = $('.key-card[data-p="twitch"] [data-k="test"]');
           if (b) return b.click();
@@ -492,12 +492,12 @@
   Easy.askUploadManual = async () => {
     const v = await askUpload();
     if (!v) return;
-    try { await invoke('easy_set_upload', { mbps: v }); await syncBitrate(); toast('Débit enregistré.', 'good'); Easy.replan(); } catch (err) { toast(String(err), 'bad'); }
+    try { await invoke('easy_set_upload', { mbps: v }); await syncBitrate(); toast('Qualité réglée sur ta connexion.', 'good'); if (S.step === 4) Easy.replan(); else refresh(); } catch (err) { toast(String(err), 'bad'); }
   };
   function askUpload() {
     return new Promise((resolve) => {
       $('#modal-title').textContent = 'Ton débit d\'envoi';
-      $('#modal-text').innerHTML = 'Fais un test sur speedtest.net (bouton ci-dessous), puis note le chiffre « Envoi / Upload » en Mb/s :'
+      $('#modal-text').innerHTML = 'Fais un test sur speedtest.net, puis note ici le chiffre « Envoi » (Upload) :'
         + '<span class="up-row"><input type="number" id="ask-up" min="0.5" max="10000" step="0.1" placeholder="ex. 20"> Mb/s <button class="link" id="ask-speed">Ouvrir speedtest</button></span>';
       $('#modal-yes').textContent = 'Enregistrer';
       $('#modal').hidden = false;
@@ -512,18 +512,20 @@
   function renderRecap() {
     const p = S.plan;
     if (!p) return;
-    const ps = S.presets.find((x) => x.id === S.preset), th = S.themes.find((t) => t.id === p.theme);
+    $('#opt-quality').checked = !!S.cfg.auto_quality;
+    const th = S.themes.find((t) => t.id === p.theme);
     $('#recap').innerHTML = `
       <div class="specs">
-        <div class="spec"><small>Image</small><b>${p.output[0]}×${p.output[1]} · ${ps?.fps ?? ''} i/s</b></div>
+        <div class="spec"><small>Image</small><b>${p.output[0]}×${p.output[1]} · ${p.fps} i/s</b></div>
         <div class="spec"><small>Encodeur</small><b>${esc(ENCODERS[p.encoder] ?? p.encoder)}</b></div>
-        <div class="spec"><small>Débit</small><b>${ps ? (ps.bitrate_kbps / 1000).toLocaleString('fr-FR') + ' Mb/s' : '—'}</b></div>
+        <div class="spec"><small>Débit</small><b>${mbps(p.video_kbps)}</b></div>
       </div>
       <h4>Scènes créées dans OBS</h4><div class="chips">${p.scenes.map((s) => `<span class="chip"><i></i>${esc(s)}</span>`).join('')}</div>
       <h4>Overlays (${esc(th?.name ?? p.theme)})</h4><div class="chips">${p.overlay_names.filter((s) => s.endsWith('.html')).map((s) => `<span class="chip">${esc(OVERLAY_LABELS[s.replace('.html', '')] ?? s)}</span>`).join('')}</div>
       <p class="hint">Profil OBS « ${esc(p.profile_name)} » · tes autres profils et scènes ne sont pas modifiés.${S.easy?.upload_kbps ? ' · Débit d\'envoi connu : ' + mbps(S.easy.upload_kbps) : ''}</p>`;
     $('#checks').innerHTML = p.preflight.checks.map((c) => `<div class="ck ${c.level}">${CHECK_ICONS[c.level] ?? CHECK_ICONS.info}<span>${esc(c.message)}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</span></div>`).join('');
   }
+  $('#opt-quality').addEventListener('change', async (e) => { S.cfg.auto_quality = e.target.checked; if (await saveCfg()) Easy.replan(); });
   $('#adv-ms').addEventListener('click', () => window.openMultistream && window.openMultistream());
   $('#adv-history').addEventListener('click', () => $('#btn-history').click());
   $('#adv-overlays').addEventListener('click', () => invoke('open_folder', { which: 'overlays' }).catch((e) => toast(String(e), 'bad')));
@@ -585,7 +587,7 @@
     ['closing', 'Fermeture propre d\'OBS'],
     ['snapshot', 'Sauvegarde de ta configuration actuelle'],
     ['writing', 'Création de tes scènes et de ton look'],
-    ['websocket', 'Connexion de LiveSetup à OBS'],
+    ['websocket', 'Connexion à OBS'],
     ['launching', 'Ouverture d\'OBS sur ta nouvelle configuration'],
     ['verify', 'Vérification dans OBS'],
     ['vertical', 'Ton look au format vertical'],

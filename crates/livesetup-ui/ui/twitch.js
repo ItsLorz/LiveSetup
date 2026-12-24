@@ -57,6 +57,7 @@ window.Twitch = (() => {
       asking = 0;
       code = '';
       if (found) found();
+      Net.auto(); // en parallèle : règle la qualité d'OBS sans faire attendre
       return adopt(login, { quiet, rename });
     }
   }

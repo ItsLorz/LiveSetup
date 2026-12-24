@@ -1,6 +1,6 @@
-//! Mode Live (mini Stream Deck) et test de connexion (Auto-Bitrate).
+//! Streamdeck (scènes, micro, live, délai) et test de connexion.
 //!
-//! Mode Live : l'interface interroge `live_state` chaque seconde tant que le panneau est ouvert.
+//! Streamdeck : l'interface interroge `live_state` chaque seconde tant que le panneau est ouvert.
 //! Une seule connexion obs-websocket est gardée ouverte (pas de nouvelle authentification à chaque
 //! relevé) ; elle est fermée dès qu'une requête échoue et rouverte au relevé suivant. OBS fermé :
 //! aucune tentative réseau.
@@ -18,13 +18,17 @@
 //! d'échec, l'interface propose la saisie manuelle (speedtest) comme avant.
 
 use crate::{blocking, e, find_preset, R};
-use livesetup_core::autobitrate::{self, Advice};
+use livesetup_core::autobitrate::{self, Advice, Style};
 use livesetup_core::config::UserConfig;
+use livesetup_core::destination::Light;
 use livesetup_core::health::{self, Health};
 use livesetup_core::hotkeys::{self, Action, Hotkeys};
+use livesetup_core::ini::IniDoc;
 use livesetup_core::inject::load_auto_context;
+use livesetup_core::layout::Format;
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::paths::{AppPaths, ObsPaths};
+use livesetup_core::preset::{Preset, Res};
 use livesetup_core::{delay, detect, keywatch, process};
 use livesetup_multistream::target::Config as MsConfig;
 use serde::Serialize;
@@ -567,67 +571,141 @@ fn upload_once(file: &std::path::Path, max_s: u32) -> R<(u32, bool)> {
     }
 }
 
+/// Verdict « Twitch + TikTok en même temps », pour une carte graphique et une connexion connues.
+#[derive(Serialize)]
+pub struct BothVerdict {
+    light: Light,
+    text: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct Connection {
+    #[serde(flatten)]
+    advice: Advice,
+    both: BothVerdict,
+}
+
 #[derive(Serialize)]
 pub struct UploadTest {
     #[serde(flatten)]
-    advice: Advice,
+    conn: Connection,
+    /// Déjà écrit dans le profil OBS de LiveSetup (sinon : au prochain « Préparer et lancer »).
+    applied: bool,
     seconds: f64,
 }
 
-/// Mesure l'envoi (~3-5 s, hors de l'interface), conseille un débit et l'enregistre :
-/// `config.toml` (débit vidéo appliqué au prochain « Préparer et lancer ») et le débit d'envoi
-/// connu (pastille « Ça passe »).
+/// Le style choisi, tel que l'injection le verra sur ce PC.
+fn style(app: &AppPaths, cfg: &UserConfig, preset_id: &str) -> R<Style> {
+    let preset = find_preset(app, preset_id.trim_end_matches("-vertical"))?;
+    let det = crate::easy::detection();
+    let p = adapted(&preset, cfg, Format::parse(&cfg.format));
+    let output = output_of(&p, det.primary_display().map(|d| (d.width, d.height)));
+    let hw = p.output.encoders.iter().find(|x| det.encoders.contains(x)).is_some_and(|x| x != "x264");
+    Ok(autobitrate::style_of(&p, output, hw))
+}
+
+fn adapted(preset: &Preset, cfg: &UserConfig, fmt: Format) -> Preset {
+    let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or(livesetup_core::overlay::THEMES[0].id);
+    livesetup_core::layout::adapt(preset, fmt, theme)
+}
+
+fn output_of(p: &Preset, screen: Option<(u32, u32)>) -> (u32, u32) {
+    match p.video.output {
+        Res::Size([w, h]) => (w, h),
+        _ => screen.unwrap_or((1920, 1080)),
+    }
+}
+
+fn connection(app: &AppPaths, cfg: &UserConfig, preset_id: &str, upload: u32) -> R<Connection> {
+    let light = crate::easy::both_light(app, preset_id);
+    let text = match light {
+        Light::Green => "Twitch + TikTok ensemble : ça passe.",
+        Light::Orange => "Twitch + TikTok ensemble : possible, avec peu de marge.",
+        Light::Red => "Twitch + TikTok ensemble : trop juste, garde une seule plateforme.",
+    };
+    Ok(Connection { advice: autobitrate::recommend(upload, &style(app, cfg, preset_id)?), both: BothVerdict { light, text } })
+}
+
+/// Enregistre un débit d'envoi (mesuré ou saisi) et la qualité qui va avec. Renvoie `true` si le
+/// profil OBS de LiveSetup a pu être réglé tout de suite.
+pub(crate) fn store_upload(app: &AppPaths, upload: u32) -> R<bool> {
+    let path = app.config_file();
+    let mut cfg = UserConfig::load(&path).map_err(e)?;
+    cfg.bitrate_kbps = autobitrate::supported(upload, 160);
+    cfg.auto_quality = true;
+    cfg.save(&path).map_err(e)?;
+    if let Ok(mut c) = MsConfig::load(app) {
+        c.upload_kbps = Some(upload);
+        let _ = c.save(app);
+    }
+    Ok(tune_profile(app, &cfg).unwrap_or(false))
+}
+
+/// OBS fermé : règle le profil déjà créé par LiveSetup. OBS ouvert (il réécrit son profil en se
+/// fermant), pas encore de profil ou opération en cours : rien n'est touché, « Préparer et lancer »
+/// l'écrira.
+fn tune_profile(app: &AppPaths, cfg: &UserConfig) -> R<bool> {
+    let _lock = livesetup_core::backup::OpLock::acquire(app).map_err(e)?;
+    if !process::obs_pids().is_empty() {
+        return Ok(false);
+    }
+    let Some(ini) = our_profile(app) else { return Ok(false) };
+    let marker: serde_json::Value = serde_json::from_slice(&std::fs::read(ini.with_file_name(livesetup_core::inject::MARKER_FILE)).map_err(e)?).map_err(e)?;
+    let id = marker["preset_id"].as_str().unwrap_or_default();
+    let doc = IniDoc::parse(&livesetup_core::util::read_text_lossy(&ini).map_err(e)?);
+    let num = |k: &str| doc.get("Video", k).and_then(|v| v.parse::<u32>().ok());
+    let canvas = num("BaseCX").zip(num("BaseCY"));
+    let base = id.trim_end_matches("-vertical");
+    let fmt = if base == id { Format::Horizontal } else { Format::Vertical };
+    let p = adapted(&find_preset(app, base)?, cfg, fmt);
+    let output = output_of(&p, canvas);
+    let hw = doc.get("SimpleOutput", "StreamEncoder").is_some_and(|x| x != "x264");
+    autobitrate::write_profile(&ini, &autobitrate::video(&autobitrate::style_of(&p, output, hw), output, cfg)).map_err(e)?;
+    Ok(true)
+}
+
+/// Mesure l'envoi (~3-5 s, hors de l'interface), conseille une qualité, l'enregistre et la règle dans
+/// le profil OBS. Refusé en plein live : l'envoi de mesure prendrait la place du stream.
 #[tauri::command]
 pub async fn easy_upload_test(preset_id: String) -> R<UploadTest> {
     blocking(move || {
         let app = app()?;
+        if !process::obs_pids().is_empty() && with_conn(|c| Ok(c.c.stream_status()?["outputActive"] == true)).unwrap_or(false) {
+            return Err("Tu es en direct : le test ralentirait ton live. Refais-le une fois le live terminé.".into());
+        }
         let started = Instant::now();
         let dir = std::env::temp_dir().join(format!("livesetup-up-{}", livesetup_core::util::short_id()));
         std::fs::create_dir_all(&dir).map_err(e)?;
         let file = dir.join("noise.bin");
         let result = (|| -> R<u32> {
             std::fs::write(&file, autobitrate::noise(autobitrate::PROBE_BYTES as usize, livesetup_core::util::now_unix())).map_err(e)?;
-            let (probe, slow) = upload_once(&file, 6)?;
+            let (probe, slow) = upload_once(&file, 4)?;
             if slow {
-                return Ok(probe); // 1 Mo n'est pas passé en 6 s : la mesure est déjà faite
+                return Ok(probe); // 1 Mo n'est pas passé en 4 s : la mesure est déjà faite
             }
             let size = autobitrate::main_size(probe);
             std::fs::write(&file, autobitrate::noise(size as usize, livesetup_core::util::now_unix() ^ 0x5eed)).map_err(e)?;
             // Envoi principal refusé (limite du serveur de mesure) : la sonde suffit.
-            Ok(upload_once(&file, 10).map(|m| m.0).unwrap_or(probe))
+            Ok(upload_once(&file, 6).map(|m| m.0).unwrap_or(probe))
         })();
         let _ = std::fs::remove_dir_all(&dir);
         let upload = result?;
 
-        let preset = find_preset(&app, preset_id.trim_end_matches("-vertical"))?;
-        let mut cfg = UserConfig::load(&app.config_file()).map_err(e)?;
-        let fmt = livesetup_core::layout::Format::parse(&cfg.format);
-        let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or(livesetup_core::overlay::THEMES[0].id).to_string();
-        let adapted = livesetup_core::layout::adapt(&preset, fmt, &theme);
-        let advice = autobitrate::recommend(upload, adapted.output.video_bitrate_kbps, adapted.output.audio_bitrate_kbps);
-        cfg.bitrate_kbps = advice.supported_kbps;
-        cfg.save(&app.config_file()).map_err(e)?;
-        if let Ok(mut c) = MsConfig::load(&app) {
-            c.upload_kbps = Some(upload);
-            let _ = c.save(&app);
-        }
-        Ok(UploadTest { advice, seconds: (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 })
+        let applied = store_upload(&app, upload)?;
+        let cfg = UserConfig::load(&app.config_file()).map_err(e)?;
+        Ok(UploadTest { conn: connection(&app, &cfg, &preset_id, upload)?, applied, seconds: (started.elapsed().as_secs_f64() * 10.0).round() / 10.0 })
     })
     .await
 }
 
-/// Dernier conseil connu (sans nouvelle mesure) pour l'affichage à l'étape 4.
+/// Dernier résultat connu (sans nouvelle mesure) pour l'affichage à l'étape 4.
 #[tauri::command]
-pub async fn easy_upload_known(preset_id: String) -> R<Option<Advice>> {
+pub async fn easy_upload_known(preset_id: String) -> R<Option<Connection>> {
     blocking(move || {
         let app = app()?;
         let Some(upload) = MsConfig::load(&app).ok().and_then(|c| c.upload_kbps) else { return Ok(None) };
-        let Ok(preset) = find_preset(&app, preset_id.trim_end_matches("-vertical")) else { return Ok(None) };
         let cfg = UserConfig::load(&app.config_file()).unwrap_or_default();
-        let fmt = livesetup_core::layout::Format::parse(&cfg.format);
-        let theme = livesetup_core::overlay::canonical_theme(&cfg.branding.theme).unwrap_or(livesetup_core::overlay::THEMES[0].id).to_string();
-        let adapted = livesetup_core::layout::adapt(&preset, fmt, &theme);
-        Ok(Some(autobitrate::recommend(upload, adapted.output.video_bitrate_kbps, adapted.output.audio_bitrate_kbps)))
+        Ok(connection(&app, &cfg, &preset_id, upload).ok())
     })
     .await
 }

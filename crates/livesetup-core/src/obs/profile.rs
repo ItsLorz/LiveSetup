@@ -33,6 +33,15 @@ pub struct ProfileSpec {
     pub delay_sec: u32,
 }
 
+/// Section `[Video]` : taille envoyée et images par seconde.
+pub fn video_params(output: (u32, u32), fps: u32) -> [(&'static str, String); 4] {
+    let (kind, key, val) = match ids::fps_common(fps) {
+        Some(common) => ("0", "FPSCommon", common.to_string()), // ✅ 0 = valeurs courantes, "60"
+        None => ("1", "FPSInt", fps.to_string()),               // VERIFY(OBS) 1 = entier ; ✅ clé
+    };
+    [("OutputCX", output.0.to_string()), ("OutputCY", output.1.to_string()), ("FPSType", kind.to_string()), (key, val)]
+}
+
 pub fn basic_ini(s: &ProfileSpec) -> String {
     let mut d = IniDoc::new();
     d.set("General", "Name", &s.name); // ✅
@@ -65,17 +74,8 @@ pub fn basic_ini(s: &ProfileSpec) -> String {
 
     d.set("Video", "BaseCX", &s.base.0.to_string()); // ✅
     d.set("Video", "BaseCY", &s.base.1.to_string());
-    d.set("Video", "OutputCX", &s.output.0.to_string());
-    d.set("Video", "OutputCY", &s.output.1.to_string());
-    match ids::fps_common(s.fps) {
-        Some(common) => {
-            d.set("Video", "FPSType", "0"); // ✅ 0 = valeurs courantes
-            d.set("Video", "FPSCommon", common); // ✅ "60"
-        }
-        None => {
-            d.set("Video", "FPSType", "1"); // VERIFY(OBS) 1 = entier
-            d.set("Video", "FPSInt", &s.fps.to_string()); // ✅ clé
-        }
+    for (k, v) in video_params(s.output, s.fps) {
+        d.set("Video", k, &v);
     }
     d.set("Video", "ScaleType", ids::scale_type(&s.downscale)); // ✅
     d.set("Video", "ColorFormat", "NV12"); // ✅

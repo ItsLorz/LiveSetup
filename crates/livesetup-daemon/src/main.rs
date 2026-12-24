@@ -331,7 +331,7 @@ fn main() {
     let pause = CheckMenuItem::new("Mode manuel (scènes automatiques en pause)", true, false, None);
     let reload = MenuItem::new("Recharger le preset", true, None);
     let open_ui = MenuItem::new("Ouvrir LiveSetup…", true, None);
-    let open_live = MenuItem::new("Mode Live (scènes, micro, live)…", true, None);
+    let open_live = MenuItem::new("Streamdeck (scènes, micro, live)…", true, None);
     let open_ms = MenuItem::new("Multistream & Dual-Preview…", true, None);
     let quit = MenuItem::new("Quitter", true, None);
     let _ = menu.append_items(&[&status, &PredefinedMenuItem::separator(), &open_live, &pause, &reload, &open_ui, &open_ms, &PredefinedMenuItem::separator(), &quit]);

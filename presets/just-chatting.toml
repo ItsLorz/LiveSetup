@@ -165,7 +165,7 @@ items = [ { source = "Écran Fin", fit = "canvas" } ]
 debounce_ms = 2000
 
 # « Réaction écran » montre tout l'écran : elle ne se lance jamais toute seule (un navigateur au premier
-# plan peut afficher une clé, un mail…). Elle se choisit à la main, dans OBS ou le Mode Live.
+# plan peut afficher une clé, un mail…). Elle se choisit à la main, dans OBS ou le Streamdeck.
 [[auto_context.rules]]
 name = "Discussion"
 priority = 0

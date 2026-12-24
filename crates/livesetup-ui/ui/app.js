@@ -26,11 +26,19 @@ const CHECK_ICONS = {
   warn: '<svg viewBox="0 0 24 24"><path d="M12 2l11 19H1zm1 13h-2v2h2zm0-6h-2v5h2z"/></svg>',
   fail: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm3.5 5.1L12 10.6 8.5 7.1 7.1 8.5l3.5 3.5-3.5 3.5 1.4 1.4 3.5-3.5 3.5 3.5 1.4-1.4-3.5-3.5 3.5-3.5z"/></svg>',
 };
-const OVERLAY_LABELS = { starting_soon: 'Écran Starting Soon', brb: 'Écran Pause', ending: 'Écran de fin', webcam_frame: 'Cadre webcam', info_bar: 'Bandeau infos', chat: 'Chat Twitch', alerts: 'Alertes (follows, subs, raids, bits)', backdrop: 'Fond vertical', just_chatting: 'Décor Just Chatting' };
+const OVERLAY_LABELS = { goal: 'Barre d\'objectif', starting_soon: 'Écran Starting Soon', brb: 'Écran Pause', ending: 'Écran de fin', webcam_frame: 'Cadre webcam', info_bar: 'Bandeau infos', chat: 'Chat Twitch', alerts: 'Alertes (follows, subs, raids, bits)', backdrop: 'Fond vertical', just_chatting: 'Décor Just Chatting' };
 const baseId = (id) => String(id ?? '').replace(/-vertical$/, '');
 // Format de l'aperçu : celui de la destination (Twitch 16:9, TikTok 9:16) ; les deux si Twitch + TikTok.
 const vertical = () => S.pvFmt === 'vertical';
 const CHECK_SVG ='<svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg>';
+
+// Une ligne par style et par look intégrés ; la description complète reste au survol.
+const SHORT = {
+  'fps-competitif': 'Réactif et ultra-fluide', 'just-chatting': 'Ta webcam en grand', 'lets-play': 'Ton jeu et ta webcam', 'live-irl': 'Dehors, avec ton téléphone',
+  'relax-deluxe': 'Nuit bleutée et rubans néon', 'holo-topo': 'Chrome liquide et reflets holo', 'black-white': 'Encre brute, noir et blanc',
+};
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(.16, 1, .3, 1)';
 
 const S = {
   info: null, status: null, det: null, cfg: null, presets: [], themes: [],
@@ -173,9 +181,22 @@ function releasePreviews(id) {
   if (id !== 4 && st) { ro.unobserve(st); st.innerHTML = ''; st.hidden = true; }
 }
 
+// L'étape sortante s'efface d'un côté, la suivante arrive de l'autre. Rien ne bloque la page.
+const ORDER = ['1', '2', '3', '4', 'run', 'done'];
+function slide(from, to) {
+  if (CALM.matches) return;
+  const dir = ORDER.indexOf(to.dataset.view) < ORDER.indexOf(from.dataset.view) ? -1 : 1;
+  [from, to].forEach((v) => v.getAnimations().forEach((a) => a.cancel()));
+  from.animate([{ opacity: 1, transform: 'none', visibility: 'visible' }, { opacity: 0, transform: `translateX(${-24 * dir}px)`, visibility: 'visible' }], { duration: 140, easing: 'ease-out' });
+  to.animate([{ opacity: 0, transform: `translateX(${44 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 40, easing: EASE, fill: 'backwards' });
+}
+
 function showView(id) {
   releasePreviews(id);
-  $$('.view').forEach((v) => v.classList.toggle('on', v.dataset.view === String(id)));
+  const from = $('.view.on'), to = $(`.view[data-view="${id}"]`);
+  $$('.view').forEach((v) => v.classList.toggle('on', v === to));
+  if (from && from !== to) slide(from, to);
+  to.scrollTop = 0;
   const wizard = typeof id === 'number';
   $('#nav-btns').style.display = wizard ? '' : 'none';
   $('#stepper').style.visibility = id === 'noobs' || id === 'error' ? 'hidden' : 'visible';
@@ -188,7 +209,8 @@ function showView(id) {
     });
     $$('#stepper .sep').forEach((s, i) => s.classList.toggle('done', i + 1 < id));
     $('#prev').style.visibility = id > 1 ? 'visible' : 'hidden';
-    $('#next').style.display = id < 4 ? '' : 'none';
+    $('#next').hidden = id === 4;
+    $('#go').hidden = id !== 4;
   }
   $$('#stepper button').forEach((b) => { b.disabled = !wizard || S.busy; });
 }
@@ -224,10 +246,10 @@ async function saveCfg() {
 // ── 1. Style ──────────────────────────────────────────────────────────────
 function renderPresets() {
   $('#presets').innerHTML = S.presets.map((p) => `
-    <button class="preset ${p.id === S.preset ? 'sel' : ''}" data-id="${esc(p.id)}" aria-pressed="${p.id === S.preset}" title="${p.fps} images/s · ${p.scenes.length} scènes">
+    <button class="preset ${p.id === S.preset ? 'sel' : ''}" data-id="${esc(p.id)}" aria-pressed="${p.id === S.preset}" title="${esc(p.description)}">
       <span class="ico">${ICONS[p.id] ?? ICONS._}</span>
       <h2>${esc(p.name)}</h2>
-      <p>${esc(p.description)}</p>
+      <p>${esc(SHORT[p.id] ?? p.description)}</p>
       <span class="check">${CHECK_SVG}</span>
     </button>`).join('');
 }
@@ -235,7 +257,7 @@ $('#presets').addEventListener('click', (e) => {
   const b = e.target.closest('.preset');
   if (!b) return;
   S.preset = b.dataset.id;
-  renderPresets();
+  $$('.preset').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b); });
   if (Easy.refresh) Easy.refresh(); // le débit dépend du style
 });
 $('#presets').addEventListener('dblclick', (e) => { if (e.target.closest('.preset')) goStep(2); });
@@ -247,10 +269,10 @@ function renderInstalledBanner() {
   b.hidden = false;
   const fmt = /-vertical$/.test(st.installed_preset) ? ' (vertical)' : '';
   if (st.overlays_outdated) {
-    b.innerHTML = `${CHECK_ICONS.warn}<span><b>LiveSetup a été mis à jour.</b> Va à l'étape 4 et clique sur « Préparer et lancer mon OBS » : le chat et les alertes d'OBS seront mis à jour eux aussi.</span>`;
+    b.innerHTML = `${CHECK_ICONS.warn}<span><b>LiveSetup a été mis à jour.</b> Clique sur « Préparer et lancer mon OBS » à l'étape 4 pour mettre OBS à jour aussi.</span>`;
     return;
   }
-  b.innerHTML = `${CHECK_ICONS.ok}<span>OBS est déjà configuré avec <b>${esc(p.name)}${fmt}</b>. Change ce que tu veux, puis relance la configuration : l'ancienne version reste restaurable.</span>`;
+  b.innerHTML = `${CHECK_ICONS.ok}<span>OBS est déjà prêt avec <b>${esc(p.name)}${fmt}</b>. Change ce que tu veux, puis relance à l'étape 4.</span>`;
 }
 
 // ── 2. Look ───────────────────────────────────────────────────────────────
@@ -350,9 +372,9 @@ function renderThemes() {
   $$('.thumb').forEach((el) => ro.unobserve(el));
   S.thumbVer++;
   $('#themes').innerHTML = S.themes.map((t) => `
-    <button class="theme ${t.id === S.cfg.branding.theme ? 'sel' : ''}" data-id="${t.id}" aria-pressed="${t.id === S.cfg.branding.theme}">
+    <button class="theme ${t.id === S.cfg.branding.theme ? 'sel' : ''}" data-id="${t.id}" aria-pressed="${t.id === S.cfg.branding.theme}" title="${esc(t.description)}">
       <div class="thumb">${frame(`${OV}/${t.id}/palette/starting_soon.html?thumb&v=${S.thumbVer}`, 1920, 1080)}</div>
-      <div class="theme-info"><span><b>${esc(t.name)}</b><small>${esc(t.description)}</small></span>
+      <div class="theme-info"><span><b>${esc(t.name)}</b><small>${esc(SHORT[t.id] ?? t.description)}</small></span>
         <span class="swatches">${t.palettes[0].colors.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>
     </button>`).join('');
   $$('.thumb').forEach((el) => {
@@ -445,12 +467,12 @@ function renderPreview() {
   $('#pv-fmt').hidden = S.dest !== 'both';
   $$('#pv-fmt button').forEach((b) => b.classList.toggle('on', b.dataset.fmt === S.pvFmt));
   $('#pv-hint').textContent = vert
-    ? 'Ce que verront tes viewers TikTok. Les zones hachurées sont cachées par l\'interface de TikTok.'
-    : 'Ce que verront tes viewers. Chat et alertes en démo : ils s\'animent pour de vrai pendant le live.';
+    ? 'Zones hachurées : cachées par TikTok.'
+    : 'Exactement ce que verront tes viewers.';
   const scenes = layoutFor(th, vert ? 'vertical' : 'horizontal');
   const L = scenes && (S.pvEl === 'talk' ? scenes.find((x) => x.talk) || scenes[0] : scenes[0]);
   if (scenes) $('#pv-tabs [data-el="talk"]').hidden = !scenes.some((x) => x.talk);
-  if (scenes) $('#pv-tabs [data-el="scene"]').textContent = 'Scène ' + scenes[0].scene;
+  if (scenes) $('#pv-tabs [data-el="scene"]').textContent = scenes[0].scene === 'Jeu' ? 'Scène de jeu' : 'Scène ' + scenes[0].scene;
   let html;
   if (S.pvEl === 'scene' || S.pvEl === 'talk') {
     if (!L) return; // positions demandées à Rust : l'aperçu se dessine à leur arrivée
@@ -582,16 +604,16 @@ function renderChatStatus() {
   const ch = twitchChannel(), el = $('#chat-status');
   if (S.dest === 'tiktok' && !ch) {
     el.className = 'chat-status ok';
-    el.innerHTML = `${CHECK_ICONS.info}<span>TikTok affiche déjà tes commentaires et tes cadeaux : rien à régler.</span>`;
+    el.innerHTML = `${CHECK_ICONS.info}<span>TikTok affiche déjà tes commentaires.</span>`;
     return;
   }
   const p = pseudoAsChannel();
   el.className = 'chat-status ' + (ch ? 'ok' : 'warn');
   el.innerHTML = ch
-    ? `${CHECK_ICONS.ok}<span>Chat et alertes (subs, raids, bits) de <b>twitch.tv/${esc(ch)}</b>, en direct. Les alertes de follow se règlent à l'étape 4.</span>`
+    ? `${CHECK_ICONS.ok}<span>Chat et alertes de <b>twitch.tv/${esc(ch)}</b></span>`
     : p
       ? `${CHECK_ICONS.warn}<span>Ta chaîne Twitch, c'est <b>${esc(p)}</b> ? <button type="button" class="btn small" id="use-pseudo">Utiliser ${esc(p)}</button></span>`
-      : `${CHECK_ICONS.warn}<span>Ajoute ton <b>Twitch</b> dans « Tes réseaux » pour afficher ton chat et tes alertes en direct.</span>`;
+      : `${CHECK_ICONS.warn}<span>Ajoute ton <b>Twitch</b> au-dessus pour afficher ton chat.</span>`;
 }
 $('#chat-status').addEventListener('click', (e) => {
   if (!e.target.closest('#use-pseudo')) return;
@@ -761,7 +783,7 @@ function fillAudio(sel, devices, saved) {
   // Appareil enregistré mais débranché : il reste choisi (OBS le reprendra tout seul une fois
   // rebranché), au lieu d'être remplacé en silence par celui de Windows.
   const gone = saved && saved.id && !devices.some((d) => d.id === saved.id);
-  sel.innerHTML = `<option value="">Par défaut de Windows${def ? ' · ' + esc(def.name) : ''}</option>`
+  sel.innerHTML = `<option value="">${def ? esc(def.name) + ' (par défaut)' : 'Par défaut de Windows'}</option>`
     + (gone ? `<option value="${esc(saved.id)}" selected>${esc(saved.name || 'Appareil enregistré')} (débranché)</option>` : '')
     + devices.map((d) => `<option value="${esc(d.id)}" ${saved && saved.id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
 }
@@ -775,8 +797,8 @@ function renderHardware() {
     ['Carte graphique', gpu ? gpu.name : 'Non détectée', gpu ? `${(gpu.dedicated_vram_mb / 1024).toFixed(gpu.dedicated_vram_mb >= 10240 ? 0 : 1)} Go de mémoire vidéo` : ''],
     ['Vidéo encodée par', enc && enc !== 'x264' ? 'Ta carte graphique' : 'Ton processeur', enc && enc !== 'x264' ? 'Zéro impact sur tes FPS' : 'Garde des réglages légers'],
   ];
-  $('#hw-summary').innerHTML = cards.map(([k, v, s]) => `<div class="hw-card"><small>${k}</small><b title="${esc(v)}">${esc(v)}</b><em>${esc(s)}</em></div>`).join('')
-    + screenCard(d);
+  $('#hw-screens').innerHTML = screenCard(d);
+  $('#hw-summary').innerHTML = cards.map(([k, v, s]) => `<div class="hw-card"><small>${k}</small><b title="${esc(v)}">${esc(v)}</b><em>${esc(s)}</em></div>`).join('');
   renderVod();
 
   const m = S.cfg.audio_mapping;
@@ -801,12 +823,12 @@ function renderHardware() {
     camSel.value = saved ? (match(saved)?.obs_id ?? saved) : (physical?.obs_id ?? '');
     const n = cams.filter((c) => !c.is_virtual).length;
     $('#cam-hint').textContent = n
-      ? `${n} caméra${n > 1 ? 's' : ''} branchée${n > 1 ? 's' : ''} détectée${n > 1 ? 's' : ''} sur ce PC`
-      : 'Aucune caméra branchée en ce moment : branche-la puis reviens sur cette étape';
+      ? (n > 1 ? `${n} caméras trouvées` : 'Trouvée')
+      : 'Débranchée : branche-la, elle apparaîtra ici';
   } else {
     camSel.disabled = true;
     camSel.innerHTML = '<option value="">Aucune caméra détectée</option>';
-    $('#cam-hint').textContent = 'Branche ta webcam puis reviens sur cette étape (ou choisis-la plus tard dans OBS)';
+    $('#cam-hint').textContent = 'Branche-la, elle apparaîtra ici';
   }
   $('#hw-warns').innerHTML = d.warnings.map((w) => `<div class="warn-line">${esc(w)}</div>`).join('');
 }
@@ -823,11 +845,11 @@ function detectHardware() {
     renderHardware();
   }).catch(() => {
     if (S.det) return;
-    $('#hw-summary').innerHTML = '<div class="warn-line">Ton matériel n\'a pas pu être lu. <button type="button" class="btn small" id="hw-retry">Réessayer</button></div>';
+    $('#hw-warns').innerHTML = '<div class="warn-line">Ton matériel n\'a pas pu être lu. <button type="button" class="btn small" id="hw-retry">Réessayer</button></div>';
   }).finally(() => { detecting = null; detectedAt = Date.now(); });
   return detecting;
 }
-$('#hw-summary').addEventListener('click', (e) => { if (e.target.closest('#hw-retry')) detectHardware(); });
+$('#hw-warns').addEventListener('click', (e) => { if (e.target.closest('#hw-retry')) detectHardware(); });
 if (navigator.mediaDevices) {
   navigator.mediaDevices.addEventListener('devicechange', () => {
     clearTimeout(plugTimer);
@@ -845,23 +867,19 @@ function chosenDisplay(d) {
 }
 function screenCard(d) {
   const list = sortedDisplays(d), cur = chosenDisplay(d);
-  if (!cur) return '<div class="hw-card"><small>Écran capturé</small><b>—</b><em>Aucun écran détecté</em></div>';
-  if (list.length < 2) {
-    return `<div class="hw-card"><small>Écran capturé</small><b>${cur.width}×${cur.height}</b><em>${cur.refresh_hz} Hz</em></div>`;
-  }
-  return `<div class="hw-card screens"><small>Écran capturé</small>
-    <div class="scr-list" role="radiogroup" aria-label="Écran à capturer">${list.map((x, i) => `
+  if (!cur) return '<p class="mini">Aucun écran détecté</p>';
+  if (list.length < 2) return `<div class="scr-one" title="${cur.width}×${cur.height} à ${cur.refresh_hz} Hz">Ton écran</div>`;
+  return `<div class="scr-list" role="radiogroup" aria-label="Écran à capturer">${list.map((x, i) => `
       <button type="button" role="radio" class="scr-btn ${x === cur ? 'on' : ''}" title="${x.monitor_id ? (x.primary ? 'Écran principal de Windows · ' : '') + `${x.width}×${x.height} à ${x.refresh_hz} Hz` : 'Écran non reconnu par Windows : OBS prendra l\'écran principal'}" aria-checked="${x === cur}" data-mon="${esc(x.monitor_id ?? '')}" ${x.monitor_id ? '' : 'disabled'}>
-        <b>Écran ${i + 1}${x.primary ? ' ★' : ''}</b><span>${x.width}×${x.height}</span><span>${x.refresh_hz} Hz</span></button>`).join('')}
-    </div></div>`;
+        <b>Écran ${i + 1}</b><span>${x.primary ? 'principal' : `${x.width}×${x.height}`}</span></button>`).join('')}
+    </div>`;
 }
-$('#hw-summary').addEventListener('click', (e) => {
+$('#hw-screens').addEventListener('click', (e) => {
   const b = e.target.closest('.scr-btn');
   if (!b || b.disabled || !S.det) return;
   S.cfg.devices.monitor_id = b.dataset.mon || null;
-  $('#hw-summary .screens').outerHTML = screenCard(S.det);
-  const cur = chosenDisplay(S.det);
-  toast(`Écran capturé : ${cur.width}×${cur.height}. Ton stream sera à la taille de cet écran.`, 'good');
+  $$('.scr-btn').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+  toast(`${$('b', b).textContent} sera montré à tes viewers.`, 'good');
 });
 
 // ── Rediffusion Twitch sans musique (piste VOD) ──

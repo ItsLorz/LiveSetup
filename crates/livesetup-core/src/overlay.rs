@@ -653,7 +653,7 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
             continue;
         }
         let (kicker, title, subtitle) = match stem {
-            "starting_soon" => ("Starting soon", b.starting_title.as_str(), b.starting_subtitle.as_str()),
+            "starting_soon" => ("Avant le live", b.starting_title.as_str(), b.starting_subtitle.as_str()),
             "brb" => ("Pause", b.brb_title.as_str(), b.brb_subtitle.as_str()),
             "ending" => ("Fin du live", b.ending_title.as_str(), b.ending_subtitle.as_str()),
             _ => ("", "", ""),

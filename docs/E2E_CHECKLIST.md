@@ -29,7 +29,7 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 - [ ] Mettre en pause dans LiveSetup : la coche de l'icône près de l'horloge suit. Et inversement.
 - [ ] En pause, F9 et F10 marchent encore.
 
-## 3 bis. Raccourcis (Mode Live)
+## 3 bis. Raccourcis (Streamdeck)
 - [ ] OBS fermé : badges « Prêt », F5 actualise la page du navigateur. OBS ouvert : badges « Actif ».
 - [ ] En jeu, plein écran : F1 à F5 changent de scène avec la transition du look.
 - [ ] LiveSetup au premier plan, clavier à touches macro branché : « Changer » → Num4 seul : accepté, Verr Num allumé ou éteint. « Changer » → M : avertissement jaune, accepté.
@@ -41,7 +41,13 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 - [ ] Souris : Mouse4 capté ; le pointeur reste fluide en jeu.
 - [ ] Jeu lancé en administrateur : F1 à F5 répondent (touches réservées).
 
-## 4. Mode Live
+## 3 ter. Test de connexion automatique
+- [ ] Connecter Twitch : « Analyse de ta connexion en cours… » apparaît, l'appli reste utilisable, puis un résultat clair.
+- [ ] OBS fermé : dans OBS > Paramètres > Sortie et Vidéo, le débit, la taille et les FPS correspondent au résultat affiché.
+- [ ] Sans Internet : « Test impossible pour l'instant », rien n'est bloqué et les réglages d'avant sont gardés.
+- [ ] Pendant un live : le test est refusé.
+
+## 4. Streamdeck
 - [ ] Délai réglé OBS fermé, puis OBS ouvert : même valeur.
 - [ ] Live lancé avec 15 s de délai : l'écart se voit sur un téléphone.
 - [ ] Twitch + TikTok : arrêter TikTok seul affiche « TikTok ne diffuse pas ».
@@ -65,7 +71,7 @@ Avatar
 
 Jour / Nuit
 - [ ] Le cercle part du bouton, dure moins d'une demi-seconde, sans saccade ni flash.
-- [ ] En Jour, puis en Nuit : 4 étapes, Guide, Mode Live, Historique, Mode Avancé, galerie des looks, pied de page.
+- [ ] En Jour, puis en Nuit : 4 étapes, Guide, Streamdeck, Historique, Mode Avancé, galerie des looks, pied de page.
 - [ ] Relance à froid, Windows en clair puis en sombre : la fenêtre s'ouvre directement dans le bon thème.
 - [ ] Windows → Accessibilité → Effets d'animation désactivés : changement immédiat.
 

@@ -1,4 +1,4 @@
-//! Raccourcis globaux du Mode Live : une scène par touche (F1 à F5), Pause / Reprendre (F9),
+//! Raccourcis globaux du Streamdeck : une scène par touche (F1 à F5), Pause / Reprendre (F9),
 //! micro (F10). Ce module décrit les touches ; l'écoute elle-même est dans [`crate::keywatch`].
 //!
 //! Format texte lisible, stocké dans `config.toml` et dans les fichiers `.livesetup` :

@@ -61,7 +61,7 @@ fn ws(o: &ObsPaths) -> R<ObsClient> {
 
 /// Détection matérielle mise en cache 60 s (l'étape 1 la redemande à chaque clic).
 static DET: Mutex<Option<(Instant, Detection)>> = Mutex::new(None);
-fn detection() -> Detection {
+pub(crate) fn detection() -> Detection {
     let mut g = DET.lock().unwrap_or_else(|p| p.into_inner());
     if let Some((t, d)) = g.as_ref() {
         if t.elapsed() < Duration::from_secs(60) {
@@ -106,6 +106,11 @@ fn facts(app: &AppPaths, det: &Detection, preset_id: &str) -> Facts {
         twitch_key: has(app, TWITCH_KEY),
         tiktok_key: has(app, TIKTOK_KEY) && has(app, TIKTOK_SERVER),
     }
+}
+
+/// Twitch + TikTok en même temps, avec les réglages en place : ça passe, ou pas ?
+pub(crate) fn both_light(app: &AppPaths, preset_id: &str) -> destination::Light {
+    destination::feasibility(Destination::Both, &facts(app, &detection(), preset_id)).0
 }
 
 #[derive(Serialize)]
@@ -213,14 +218,7 @@ pub async fn easy_test_key(platform: String) -> R<KeyTest> {
                             return Ok(KeyTest { ok: true, message: format!("Clé Twitch valide · ta connexion tient au moins {:.1} Mb/s", m.kbps as f64 / 1000.0), upload_kbps: None })
                         }
                         Ok(relay::Measure { kbps, .. }) => {
-                            if let Ok(mut c) = MsConfig::load(&app) {
-                                c.upload_kbps = Some(kbps);
-                                let _ = c.save(&app);
-                            }
-                            if let Ok(mut cfg) = UserConfig::load(&app.config_file()) {
-                                cfg.bitrate_kbps = livesetup_core::autobitrate::recommend(kbps, livesetup_core::autobitrate::TIERS[0], 160).supported_kbps;
-                                let _ = cfg.save(&app.config_file());
-                            }
+                            let _ = crate::live::store_upload(&app, kbps);
                             return Ok(KeyTest { ok: true, message: format!("Clé Twitch valide · ta connexion envoie {:.1} Mb/s", kbps as f64 / 1000.0), upload_kbps: Some(kbps) });
                         }
                         // Internet coupé pendant le test : la clé n'y est pour rien.
@@ -256,16 +254,8 @@ pub async fn easy_set_upload(mbps: f64) -> R<()> {
         if !(0.5..=10_000.0).contains(&mbps) {
             return Err("Indique ton débit d'envoi en Mb/s (ex. 20).".into());
         }
-        let app = app()?;
-        let mut c = MsConfig::load(&app).map_err(e)?;
-        let kbps = (mbps * 1000.0).round() as u32;
-        c.upload_kbps = Some(kbps);
-        c.save(&app).map_err(e)?;
-        // Même règle que le test automatique : palier supporté par cette connexion.
-        let path = app.config_file();
-        let mut cfg = UserConfig::load(&path).map_err(e)?;
-        cfg.bitrate_kbps = livesetup_core::autobitrate::recommend(kbps, livesetup_core::autobitrate::TIERS[0], 160).supported_kbps;
-        cfg.save(&path).map_err(e)
+        // Même règle que le test automatique.
+        crate::live::store_upload(&app()?, (mbps * 1000.0).round() as u32).map(|_| ())
     })
     .await
 }

@@ -214,7 +214,7 @@ fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Des
         });
     }
     if c.is_streaming()? {
-        out.push(check("live", Level::Info, "Tu es déjà en direct", "Ouvre le Mode Live pour suivre la santé du stream.", Some("open_live")));
+        out.push(check("live", Level::Info, "Tu es déjà en direct", "Ouvre le Streamdeck pour suivre la santé du stream.", Some("open_live")));
     }
     Ok(())
 }

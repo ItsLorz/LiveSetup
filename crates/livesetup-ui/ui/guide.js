@@ -12,7 +12,7 @@
   const FIX = {
     connect_twitch: 'Ajouter ma clé Twitch', connect_tiktok: 'Ajouter ma clé TikTok', send_keys: 'Envoyer ma clé à OBS', goto_launch: 'Aller à l\'étape 4',
     test_upload: 'Tester ma connexion', install_obs: 'Installer OBS', install_vertical: 'Installer le module', pick_devices: 'Choisir mon matériel',
-    unmute: 'Rétablir le micro', open_live: 'Ouvrir le Mode Live', open_obs: 'Ouvrir OBS', start_background: 'Activer',
+    unmute: 'Rétablir le micro', open_live: 'Ouvrir le Streamdeck', open_obs: 'Ouvrir OBS', start_background: 'Activer',
   };
   const mb = (k) => (k / 1000).toFixed(1).replace('.', ',') + ' Mb/s';
 
@@ -148,11 +148,11 @@
         <p>LiveSetup regarde OBS, ta clé, ton micro, tes scènes et ta connexion. Rien n'est modifié ni diffusé.</p>
         <div class="row start">${checking ? '<button type="button" class="btn small primary" disabled>Vérification…</button>' : btn('check', report ? 'Tester à nouveau' : 'Tester ma config', 'primary')}${verdict}</div>
         <div class="g-checks" aria-live="polite">${list}</div></div>
-      <div class="g-line"><span><b>Lancer</b><small>${both ? 'Mode Live → « Démarrer le live » pour Twitch, puis le bouton de diffusion du panneau « Vertical » d\'OBS pour TikTok.' : 'Mode Live → « Démarrer le live ». Regarde ensuite ton live sur ton téléphone pour vérifier l\'image et le son.'}</small></span>${btn('live', 'Ouvrir le Mode Live')}</div>
+      <div class="g-line"><span><b>Lancer</b><small>${both ? 'Streamdeck → « Démarrer le live » pour Twitch, puis le bouton de diffusion du panneau « Vertical » d\'OBS pour TikTok.' : 'Streamdeck → « Démarrer le live ». Regarde ensuite ton live sur ton téléphone pour vérifier l\'image et le son.'}</small></span>${btn('live', 'Ouvrir le Streamdeck')}</div>
       <h4>En cas de problème</h4>
-      ${fold('drops', 'Le live saccade ou perd des images (dropped frames)', `<p>Le voyant du <b>Mode Live</b> dit d'où ça vient :</p><ul><li><b>Connexion</b> : branche un câble réseau, coupe les téléchargements, puis refais le test. LiveSetup baisse la qualité si besoin (appliqué au prochain « Préparer et lancer »).</li><li><b>Carte graphique ou processeur</b> : limite les images par seconde de ton jeu, baisse ses réglages, ferme ce qui tourne à côté.</li></ul><div class="row start">${btn('live', 'Voir le voyant')}${btn('upload', 'Retester ma connexion', 'ghost')}</div>`)}
+      ${fold('drops', 'Le live saccade ou perd des images (dropped frames)', `<p>Le voyant du <b>Streamdeck</b> dit d'où ça vient :</p><ul><li><b>Connexion</b> : branche un câble réseau, coupe les téléchargements, puis refais le test. LiveSetup baisse la qualité si besoin (appliqué au prochain « Préparer et lancer »).</li><li><b>Carte graphique ou processeur</b> : limite les images par seconde de ton jeu, baisse ses réglages, ferme ce qui tourne à côté.</li></ul><div class="row start">${btn('live', 'Ouvrir le Streamdeck')}${btn('upload', 'Retester ma connexion', 'ghost')}</div>`)}
       ${fold('cut', 'Une plateforme se coupe', `<ul><li><b>Twitch</b> : ne touche à rien, OBS se reconnecte tout seul. Après une minute, arrête puis relance le live.</li>${S.dest !== 'twitch' ? `<li><b>TikTok</b> : ${both ? 'relance la diffusion dans le panneau « Vertical ». Twitch continue pendant ce temps' : 'relance le live'}. Si TikTok refuse, sa clé a expiré : prends-en une nouvelle dans TikTok LIVE Producer.</li>` : ''}</ul>${S.dest !== 'twitch' ? `<div class="row start">${btn('fix', 'Changer ma clé TikTok', '', 'connect_tiktok')}</div>` : ''}`)}
-      ${fold('black', 'Image noire ou pas de son dans OBS', `<ul><li><b>Webcam noire</b> : ferme l'application qui l'utilise, puis double-clique sur « Webcam » dans OBS.</li><li><b>Mauvais écran</b> : choisis l'écran à capturer à l'étape 3, puis relance « Préparer et lancer ».</li><li><b>Pas de voix</b> : vérifie que le micro n'est pas coupé dans le Mode Live.</li></ul>`)}
+      ${fold('black', 'Image noire ou pas de son dans OBS', `<ul><li><b>Webcam noire</b> : ferme l'application qui l'utilise, puis double-clique sur « Webcam » dans OBS.</li><li><b>Mauvais écran</b> : choisis l'écran à capturer à l'étape 3, puis relance « Préparer et lancer ».</li><li><b>Pas de voix</b> : vérifie que le micro n'est pas coupé dans le Streamdeck.</li></ul>`)}
       <div class="g-line"><span><b>Tout remettre comme avant</b><small>${can ? 'OBS retrouve ta configuration d\'avant LiveSetup. L\'état actuel est lui aussi sauvegardé.' : 'Aucun lancement à annuler. Tes autres sauvegardes sont dans l\'Historique.'}</small></span>${can ? btn('rollback', 'Restaurer l\'ancienne config', 'danger') : btn('history', 'Voir l\'Historique', 'ghost')}</div>`;
   }
 
@@ -249,7 +249,7 @@
     if (testing) return;
     testing = true;
     paint();
-    try { if (!(await Live.runUploadTest())) toast('Le test n\'a pas abouti : réessaie, ou indique ton débit à l\'étape 4.', 'bad'); }
+    try { if (!(await Net.run())) toast('Le test n\'a pas abouti : réessaie, ou indique ton débit à l\'étape 4.', 'bad'); }
     finally { testing = false; await refresh(); }
   }
   async function fix(act) {

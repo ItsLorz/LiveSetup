@@ -255,7 +255,11 @@ output { color: var(--a2); font-weight: 600; }
 .goal-form > * { min-width: 0; }
 .goal-form #g-label { grid-column: 1 / -1; order: -1; height: 38px; font-size: inherit; color: inherit; }
 .goal-form #g-kind { grid-column: 1 / -1; order: -2; }
-.goal-form[hidden], .deluxe[hidden] { display: none; }
+.goal-form[hidden] { display: none; }
+.goal-form .goal-on { grid-column: 1 / -1; order: -3; font-size: 12.5px; font-weight: 600; font-style: normal; color: var(--muted); }
+.goal-form .mini { grid-column: 1 / -1; margin: 2px 0 0; }
+.goal-form + .goal-form { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.goal-form input:disabled { opacity: 1; color: var(--ok); font-weight: 700; }
 .afx-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .afx { cursor: pointer; }
 .afx input { position: absolute; opacity: 0; pointer-events: none; }
@@ -953,6 +957,22 @@ button.g-item { cursor: pointer; border-radius: 8px; } button.g-item:hover { bac
 .sp-busy .sp-face { opacity: .5; animation: blink 1s infinite; }
 .sp-sec { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; margin-top: 6px; border-top: 1px solid var(--line); }
 .sp-sec h4, .rs-list h4 { margin: 0; font: 700 14px var(--display); }
+.lv-tt { display: flex; flex-direction: column; gap: 10px; }
+.lv-tt[hidden] { display: none; }
+.lv-tt > * { margin: 0; }
+.lv-count { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; }
+.lv-count .btn { width: 100%; justify-content: center; }
+.lv-count input { text-align: center; font: 700 17px var(--display); }
+.sp-tw { display: flex; flex-direction: column; gap: 12px; }
+.sp-tw .row { justify-content: flex-start; gap: 8px 14px; flex-wrap: wrap; }
+.sp-tw p { margin: 0; font-size: 13.5px; }
+.tw-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 14px; }
+.tw-card > svg { width: 26px; height: 26px; flex: none; fill: #9146FF; }
+.tw-card > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.tw-card b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-card small { color: var(--muted); font-size: 12.5px; }
+.tw-count { font: 800 24px/1 var(--display); text-align: right; font-variant-numeric: tabular-nums; }
+.tw-count small { display: block; margin-top: 4px; font: 500 12px/1 var(--font, system-ui); }
 .sp-theme { flex-direction: row; align-items: center; justify-content: space-between; }
 .sp-theme small { color: var(--muted); font-size: 12.5px; }
 .th { position: relative; width: 68px; height: 36px; padding: 0; border-radius: 99px; border: 1px solid var(--line2); background: var(--well2); cursor: pointer; }
@@ -1051,11 +1071,10 @@ button.g-item { cursor: pointer; border-radius: 8px; } button.g-item:hover { bac
 .hl-form > :not(.hl-logo) { animation: hl-rise .5s .55s cubic-bezier(.2, .8, .2, 1) backwards; }
 .hl-form h1 { margin: 0 0 8px; font: 700 30px var(--display); letter-spacing: -.02em; }
 .hl-sub { margin: 0 0 20px; color: var(--soft); font-size: 15px; }
-.hl-field { display: flex; align-items: center; width: 100%; height: 54px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--fill); font-size: 18px; transition: border-color .2s, box-shadow .2s; }
-.hl-field:focus-within { border-color: var(--a1); box-shadow: 0 0 0 4px rgba(139, 108, 255, .2); }
-.hl-field span { color: var(--muted); }
-.hl-field input { flex: 1; min-width: 0; padding: 0 0 0 2px; border: 0; background: none; font-weight: 600; }
-.hello .hl-field input, .hello .hl-field input:focus { border: 0; outline: none; box-shadow: none; background: none; border-radius: 0; }
+.hl-step { width: 100%; display: flex; flex-direction: column; align-items: center; min-height: 236px; }
+.hl-tw svg { width: 22px; height: 22px; fill: currentColor; }
+.hl-code { margin: 0 0 20px; font: 800 38px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .14em; color: var(--text); user-select: text; }
+.hl-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line2); border-top-color: var(--a2); animation: spin .8s linear infinite !important; }
 .hl-form .err, .hl-form .err:empty { display: block; min-height: 21px; margin: 8px 0 10px; }
 .hl-form .btn { width: 100%; justify-content: center; }
 .hl-form .link { margin: 14px 0 6px; }

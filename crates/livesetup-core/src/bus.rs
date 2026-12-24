@@ -65,8 +65,10 @@ enum Role {
 /// Champs de `setState` rejoués aux nouvelles pages. Pas `scene` ni `phase` : ils déclenchent une
 /// animation de sortie.
 const STICKY: [&str; 3] = ["mic", "live", "streamStart"];
-/// Dernier total de followers (`setGoal`), rejoué aussi : barre d'objectif.
+/// Derniers totaux (`setGoal`) : followers Twitch et TikTok, pour la barre d'objectif. Rejoués aux nouvelles
+/// pages par un **vrai** `setGoal` : glissés dans `setState`, la barre ne les verrait pas.
 const FOLLOWERS: &str = "followers";
+const TIKTOK: &str = "tiktok";
 const MAX_CLIENTS: usize = 64;
 
 #[derive(Default)]
@@ -122,10 +124,11 @@ impl Bus {
         self.clients.lock().map(|c| c.list.len()).unwrap_or(0)
     }
 
-    /// OBS fermé : le dernier état connu ne vaut plus rien pour les prochaines pages.
+    /// OBS fermé : le dernier état connu ne vaut plus rien pour les prochaines pages. Le total Twitch
+    /// reste vrai : il ne vient pas d'OBS.
     pub fn forget_state(&self) {
         if let Ok(mut c) = self.clients.lock() {
-            c.state.clear();
+            c.state.retain(|k, _| k == FOLLOWERS);
         }
     }
 }
@@ -138,8 +141,12 @@ fn broadcast(clients: &Clients, msg: &str) {
 
 fn remember(state: &mut Map<String, Value>, msg: &str) {
     let Ok(v) = serde_json::from_str::<Value>(msg) else { return };
-    if let Some(n) = v["args"][0]["followers"].as_u64().filter(|_| v["method"] == "setGoal") {
-        state.insert(FOLLOWERS.into(), json!(n));
+    if v["method"] == "setGoal" {
+        for k in [FOLLOWERS, TIKTOK] {
+            if let Some(n) = v["args"][0][k].as_u64() {
+                state.insert(k.into(), json!(n));
+            }
+        }
     }
     let Some(o) = v["args"][0].as_object().filter(|_| v["method"] == "setState") else { return };
     for k in STICKY {
@@ -150,6 +157,16 @@ fn remember(state: &mut Map<String, Value>, msg: &str) {
     if o.get("live") == Some(&Value::Bool(false)) {
         state.remove("streamStart");
     }
+}
+
+/// Ce qu'une page qui vient d'arriver doit savoir : état durable, puis totaux de la barre d'objectif.
+fn hello(state: &Map<String, Value>) -> Vec<String> {
+    let pick = |keys: &[&str]| -> Map<String, Value> { state.iter().filter(|(k, _)| keys.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect() };
+    [("setState", pick(&STICKY)), ("setGoal", pick(&[FOLLOWERS, TIKTOK]))]
+        .into_iter()
+        .filter(|(_, o)| !o.is_empty())
+        .map(|(m, o)| json!({ "method": m, "args": [o], "id": crate::util::short_id() }).to_string())
+        .collect()
 }
 
 /// La page est-elle encore là ? Les pages n'envoient rien : une fin de flux ou une trame de
@@ -198,11 +215,8 @@ fn handle(stream: TcpStream, clients: Clients, token: &str) {
             // quand une nouvelle page arrive.
             if let Ok(mut c) = clients.lock() {
                 c.list.retain(alive);
-                if c.list.len() < MAX_CLIENTS {
-                    let hello = (!c.state.is_empty()).then(|| json!({ "method": "setState", "args": [c.state], "id": crate::util::short_id() }).to_string());
-                    if hello.is_none_or(|m| ws.send(Message::Text(m)).is_ok()) {
-                        c.list.push(ws);
-                    }
+                if c.list.len() < MAX_CLIENTS && hello(&c.state).into_iter().all(|m| ws.send(Message::Text(m)).is_ok()) {
+                    c.list.push(ws);
                 }
             }
         }
@@ -374,10 +388,18 @@ mod tests {
         let _next = subscribe(bus.port, None).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         assert!(wait(1), "{} abonnés", bus.subscribers());
+        // Total déjà envoyé : une page ouverte ensuite le reçoit par `setGoal`, comme les autres.
+        bus.publish("setGoal", json!([{ "followers": 12 }]));
+        bus.publish("setGoal", json!([{ "tiktok": 340 }]));
+        let mut goal = subscribe(bus.port, None).unwrap();
+        let mut got = || { let Message::Text(t) = goal.read().unwrap() else { panic!() }; serde_json::from_str::<Value>(&t).unwrap() };
+        let (state, totals) = (got(), got());
+        assert_eq!((state["method"].as_str(), state["args"][0].get("followers")), (Some("setState"), None));
+        assert_eq!((totals["method"].as_str(), &totals["args"]), (Some("setGoal"), &json!([{ "followers": 12, "tiktok": 340 }])));
         // Fin du live puis OBS fermé.
         bus.publish("setState", json!([{ "live": false }]));
         assert!(!bus.clients.lock().unwrap().state.contains_key("streamStart"));
         bus.forget_state();
-        assert!(bus.clients.lock().unwrap().state.is_empty());
+        assert_eq!(bus.clients.lock().unwrap().state, json!({ "followers": 12 }).as_object().unwrap().clone(), "le total Twitch reste vrai");
     }
 }

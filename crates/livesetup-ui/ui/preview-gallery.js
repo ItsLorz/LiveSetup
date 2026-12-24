@@ -19,12 +19,12 @@ const TALK = {
 const INK_TALK = { screen: [56 / 1920, 60 / 1080, 1248 / 1920, 702 / 1080], cam: [1368 / 1920, 60 / 1080, 512 / 1920, 288 / 1080], chat: [1432 / 1920, 534 / 1080, 0.2, 0.40] };
 // Relax Deluxe : écran, caméra et chat dans le grand cadre ; barre d'objectif (layout.rs, RELAX_*, GOAL_*).
 const RELAX_TALK = { screen: [524 / 1920, 52 / 1080, 1200 / 1920, 675 / 1080], cam: [524 / 1920, 750 / 1080, 496 / 1920, 279 / 1080], chat: [62 / 1920, 200 / 1080, 0.22, 0.52] };
-const GOAL = { h: [0.985 - 400 / 1920, 0.735 - 90 / 1080, 400 / 1920, 80 / 1080], hud: [0.985 - 400 / 1920, 0.636 + 10 / 1080, 400 / 1920, 80 / 1080], talk: [1444 / 1920, 949 / 1080, 400 / 1920, 80 / 1080], ink: [904 / 1920, 948 / 1080, 400 / 1920, 80 / 1080], v: [0.05, 0.3315, 480 / 1080, 96 / 1920] };
+const GOAL = { h: [0.985 - 400 / 1920, 0.735 - 90 / 1080, 400 / 1920, 80 / 1080], hud: [0.985 - 400 / 1920, 0.636 + 10 / 1080, 400 / 1920, 80 / 1080], talk: [1444 / 1920, 949 / 1080, 400 / 1920, 80 / 1080], holo: [728 / 1920, 674 / 1080, 400 / 1920, 80 / 1080], vholo: [0.05, 0.3, 480 / 1080, 96 / 1920], ink: [904 / 1920, 948 / 1080, 400 / 1920, 80 / 1080], v: [0.05, 0.3315, 480 / 1080, 96 / 1920] };
 const HUD = [['killfeed', [0.76, 0.04, 0.225, 0.13]]]; // le reste de l'interface est déjà sur l'image
 const ALERTS = {
   follow: { kind: 'follow', kicker: 'Nouveau follow', name: 'Lunaa', detail: 'suit la chaîne', test: true },
-  sub: { kind: 'sub', kicker: 'Nouvel abonné', name: 'Kaelyn', detail: 'Abonnement Tier 1', test: true },
-  gift: { kind: 'gift', kicker: 'Abonnements offerts', name: 'NoxFR', detail: '5 abonnements offerts à la commu !', test: true },
+  sub: { kind: 'sub', kicker: 'Nouveau sub', name: 'Kaelyn', detail: 'Sub Tier 1', test: true },
+  gift: { kind: 'gift', kicker: 'Subs offerts', name: 'NoxFR', detail: '5 subs offerts à la commu !', test: true },
   raid: { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !', test: true },
   bits: { kind: 'bits', kicker: 'Bits', name: 'pixel_tom', detail: '500 bits envoyés', msg: 'Allez on lâche rien !', test: true },
 };
@@ -94,13 +94,13 @@ function render() {
   const box = (r) => { const p = px(r); return `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`; };
   const frame = (el, r, demo) => {
     const p = px(r);
-    const extra = (demo ? '&demo' : '') + ($('#safe').checked ? '&safe' : '');
+    const extra = (demo ? '&demo' : '') + ($('#safe').checked ? '&safe' : '') + (vert ? '&fmt=v' : '');
     return `<iframe data-el="${el}" src="${base}${el}.html?v=${v}${extra}" style="${box(r)}" width="${p.w}" height="${p.h}" scrolling="no"></iframe>`;
   };
   // Caméra factice : dans la fenêtre du cadre, découpée comme dans OBS (cam-shape.js).
   const cam = (r) => { const p = px(r), c = camWindow(S.look, p.w, p.h); return `<div class="cam" style="left:${p.x + c.x}px;top:${p.y + c.y}px;width:${c.w}px;height:${c.h}px;clip-path:${c.clip}"></div>`; };
   const full = [0, 0, 1, 1];
-  const ink = S.look === 'black-white', hud = !vert && ink, relax = S.look === 'relax-deluxe', goal = ink || relax;
+  const ink = S.look === 'black-white', hud = !vert && ink, relax = S.look === 'relax-deluxe', goalV = S.look === 'holo-topo' ? GOAL.vholo : GOAL.v;
   const L = LAYOUT[vert ? 'v' : hud ? 'hud' : 'h'];
   let html = '', note = '';
   switch (S.scene) {
@@ -112,13 +112,13 @@ function render() {
         ? frame('backdrop', full) + `<div class="game" style="${box(L.game)}"></div>`
         : `<div class="game hud" style="${box(full)}">${hud ? HUD.map(([n, r]) => `<i style="${box(r)}">${n}</i>`).join('') : ''}</div>`;
       html += cam(L.cam) + frame('webcam_frame', L.cam) + frame('info_bar', L.bar)
-        + (goal ? frame('goal', vert ? GOAL.v : hud ? GOAL.hud : GOAL.h) : '') + frame('chat', L.chat, true) + frame('alerts', L.alerts, true);
+        + frame('goal', vert ? goalV : hud ? GOAL.hud : GOAL.h) + frame('chat', L.chat, true) + frame('alerts', L.alerts, true);
       note = hud ? 'Jeu · placement « hors interface FPS » (minimap, killfeed, score, munitions dégagés)' : 'Jeu · image et webcam fictives';
       break;
     case 'talk': {
       const t = vert ? TALK.v : relax ? RELAX_TALK : ink ? INK_TALK : TALK.h, chat = t.chat;
       html = frame('just_chatting', full) + `<div class="game" style="${box(t.screen)}"></div>` + cam(t.cam) + frame('webcam_frame', t.cam)
-        + (vert ? frame('info_bar', L.bar) : '') + (goal ? frame('goal', vert ? GOAL.v : ink ? GOAL.ink : GOAL.talk) : '') + frame('chat', chat, true);
+        + (vert ? frame('info_bar', L.bar) : '') + frame('goal', vert ? goalV : ink ? GOAL.ink : relax ? GOAL.talk : GOAL.holo) + frame('chat', chat, true);
       note = 'Just Chatting · caméra et écran visibles ensemble';
       break;
     }

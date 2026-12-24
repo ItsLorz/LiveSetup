@@ -56,7 +56,9 @@ Cet audit complète `AUDIT_V1.md` : seuls les défauts trouvés cette fois sont 
 - Facultative, une seule permission en lecture (`moderator:read:followers`). Autorisation par code : ni mot de passe, ni secret d'application.
 - Jetons chiffrés (DPAPI), jamais dans `config.toml`, un preset, un fichier `.livesetup`, un journal ou la page de l'application.
 - Envoyés seulement à `id.twitch.tv` et `api.twitch.tv`, en HTTPS (WinHTTP), sans suivre de redirection.
-- « Déconnecter Twitch » efface les jetons du PC et les révoque chez Twitch.
+- Photo de profil Twitch : à la première liaison ou sur demande, téléchargée seulement depuis `https://static-cdn.jtvnw.net/`, 4 Mo au plus, puis redessinée par la page comme une photo choisie à la main.
+- Le total de followers est gardé dans `twitch-followers.json` avec l'identifiant du compte (donnée publique, aucun jeton). Il n'est pas exporté avec une config partagée.
+- « Délier » efface les jetons du PC et les révoque chez Twitch.
 
 ## Mises à jour (v1.0.1)
 

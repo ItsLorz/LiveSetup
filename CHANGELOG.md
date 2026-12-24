@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.0 — 2026-12-24
+
+- **Ton vrai nombre de followers à l'écran** : la barre d'objectif affiche le total de ta chaîne Twitch dès l'ouverture d'OBS, dans toutes les scènes, et suit chaque nouveau follow. Avant, elle pouvait rester à 0.
+- **Barre d'objectif dans les 3 looks** : HOLO VIP a maintenant la sienne.
+- **Connexion Twitch dès le premier lancement** : plus de pseudo à taper. Tu te connectes avec Twitch, et LiveSetup récupère ton pseudo, ta photo, ta chaîne et tes followers. À l'étape 2, « reprendre celui de Twitch » remplace un pseudo déjà choisi. Pas de compte Twitch ? Un lien permet de continuer sans.
+- **Ton compte Twitch dans « Mon espace »** : lie-le en un clic (tu acceptes sur le site de Twitch). Ta chaîne, ton chat, tes alertes de follow et ton nombre de followers se règlent ensemble. Tu peux aussi reprendre ta photo Twitch, ou délier le compte.
+- **TikTok a son propre nombre** : sur un live TikTok (vertical), la barre affiche tes followers TikTok, jamais ceux de Twitch. TikTok ne laisse pas LiveSetup lire ce nombre : tu le saisis à l'étape 2 et tu le changes pendant le live dans le Mode Live.
+- **« Abonnés » devient « Subs »**, dans l'objectif et dans les alertes. L'objectif « Libre » disparaît : il repasse sur les followers.
+
 ## v1.1.1 — 2026-12-23
 
 - **Nouveau logo** : dans l'appli, l'icône Windows, l'installateur et près de l'horloge, où une pastille indique toujours l'état d'OBS.

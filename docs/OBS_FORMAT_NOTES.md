@@ -108,7 +108,8 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 
 - ✅ Vérifié le 2026-12-22 sur une chaîne active : connexion IRC anonyme `wss://irc-ws.chat.twitch.tv:443`, `PASS SCHMOOPIIE` + `NICK justinfan<nombre>`, `CAP REQ :twitch.tv/tags twitch.tv/commands`. `ROOMSTATE` arrive à l'entrée, et n'arrive pas si la chaîne n'existe pas.
 - 🔶 À vérifier : tags `USERNOTICE` utilisés (`msg-id` = sub, resub, subgift, submysterygift, raid, giftpaidupgrade… ; `msg-param-cumulative-months`, `msg-param-sub-plan`, `msg-param-mass-gift-count`, `msg-param-recipient-display-name`, `msg-param-displayName`, `msg-param-viewerCount`) et `bits` sur `PRIVMSG`.
-- Les follows ne passent pas par l'IRC. Le daemon relit `GET /helix/channels/followers` toutes les 5 s quand OBS est ouvert (`livesetup-core/src/twitch.rs`), avec l'autorisation du streamer : « Device Code Grant Flow », client public, permission `moderator:read:followers`. Sinon, widget tiers.
+- Les follows ne passent pas par l'IRC. Le daemon relit `GET /helix/channels/followers` toutes les 5 s quand OBS est ouvert (`livesetup-core/src/twitch.rs`), avec l'autorisation du streamer : « Device Code Grant Flow », client public, permission `moderator:read:followers`. Le champ `total` de la même réponse alimente la barre d'objectif. OBS fermé, l'interface relit ce total elle-même ; un verrou de fichier évite deux renouvellements de jeton en même temps. Sinon, widget tiers.
+- TikTok : aucune API publique ne donne le nombre de followers sans application validée par TikTok. LiveSetup le demande donc à la main.
 - 🔶 À vérifier avec un vrai identifiant d'application : l'enchaînement complet (code, jeton, renouvellement), testé seulement sur un faux serveur.
 - Sources `chat` / `alerts` : `shutdown` et `restart_when_active` à `false` pour garder la connexion d'une scène à l'autre ; `reroute_audio` à `false` (le carillon sort sur la sortie audio Windows, capturée par « Audio Bureau »).
 

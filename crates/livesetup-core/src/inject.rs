@@ -154,7 +154,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
     let format = layout::Format::parse(&inp.cfg.format);
     let theme = inp.preset.overlay.as_ref().map(|o| overlay::pick_theme(&inp.cfg.branding.theme, &o.theme)).unwrap_or("");
     let mut adapted = layout::adapt(inp.preset, format, theme);
-    if inp.cfg.branding.shows_goal(theme) {
+    if inp.cfg.branding.goal.enabled {
         layout::add_goal(&mut adapted, format, theme);
     }
     // Piste VOD Twitch sans musique : seulement si Twitch fait partie des destinations.
@@ -358,8 +358,9 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
     // ── Overlays (rendus en mémoire) ─────────────────────────────────────────
     let overlay_dir = inp.app.overlays_dir().join(&p.meta.id);
     // Le thème choisi par l'utilisateur (marque) prime sur celui proposé par le preset.
+    let brand = inp.cfg.branding.for_format(format);
     let overlay_files = match &p.overlay {
-        Some(o) => match overlay::render_set(overlay::pick_theme(&inp.cfg.branding.theme, &o.theme), &o.elements, &inp.cfg.branding, inp.assets) {
+        Some(o) => match overlay::render_set(overlay::pick_theme(&brand.theme, &o.theme), &o.elements, &brand, inp.assets) {
             Ok(f) => {
                 let n = f.iter().filter(|(n, _)| n.ends_with(".html")).count();
                 r.ok("overlays", format!("{n} overlays « {} » prêts", overlay::theme_label(overlay::pick_theme(&inp.cfg.branding.theme, &o.theme))));

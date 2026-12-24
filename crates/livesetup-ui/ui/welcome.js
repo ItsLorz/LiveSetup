@@ -1,17 +1,15 @@
-// Accueil : pseudo Twitch demandé au premier lancement, puis « Ravi de te revoir » aux suivants.
+// Accueil : connexion Twitch au premier lancement (elle donne le pseudo), puis « Ravi de te revoir ».
 // Chargé avant app.js, qui l'appelle à la fin du démarrage ($, S, esc… viennent de app.js).
 'use strict';
 
 window.Welcome = (() => {
-  const SKIP = 'livesetup.pseudo-plus-tard';
+  const SKIP = 'livesetup.sans-twitch';
   const DEFAULT = 'MonPseudo'; // valeur d'origine de la configuration : pas un vrai pseudo
   const store = {
     get: () => { try { return localStorage.getItem(SKIP) === '1'; } catch { return false; } },
-    set: () => { try { localStorage.setItem(SKIP, '1'); } catch { /* stockage indisponible : la question reviendra */ } },
+    set: () => { try { localStorage.setItem(SKIP, '1'); } catch { /* stockage indisponible : l'écran reviendra */ } },
   };
   const name = () => { const p = (S.cfg.branding.pseudo || '').trim(); return p === DEFAULT ? '' : p; };
-  // Accepte « Pseudo », « @Pseudo » ou le lien de la chaîne.
-  const clean = (v) => v.trim().replace(/\/+$/, '').split('/').pop().replace(/^@/, '');
 
   let shown = false;
 
@@ -69,57 +67,57 @@ window.Welcome = (() => {
     await close(el);
   }
 
+  // Premier lancement : le compte Twitch donne le pseudo, la photo, la chaîne et les followers.
   function ask() {
-    const el = open(`<form class="hl-box hl-form" role="dialog" aria-modal="true" aria-labelledby="hl-title" autocomplete="off" novalidate>
-      ${LOGO}<h1 id="hl-title">Bienvenue sur LiveSetup</h1>
-      <p class="hl-sub">C'est quoi ton pseudo Twitch&nbsp;? Il s'affichera sur ton stream et reliera ton chat et tes alertes.</p>
-      <label class="hl-field"><span>twitch.tv/</span><input id="hl-pseudo" maxlength="60" spellcheck="false" placeholder="tonpseudo" aria-label="Ton pseudo Twitch" aria-describedby="hl-err"></label>
-      <p class="err" id="hl-err" role="alert"></p>
-      <button type="submit" class="btn primary big">C'est parti</button>
-      <button type="button" class="link discreet" id="hl-later">Plus tard</button>
-      <p class="mini">Aucun mot de passe demandé. Tu pourras le changer à l'étape 2.</p></form>`);
-    const input = $('#hl-pseudo'), err = $('#hl-err');
-    input.focus();
-    input.addEventListener('input', () => { err.textContent = ''; });
+    const el = open(`<div class="hl-box hl-form" role="dialog" aria-modal="true" aria-labelledby="hl-title">
+      ${LOGO}<h1 id="hl-title">Bienvenue sur LiveSetup</h1><div class="hl-step" id="hl-step"></div></div>`);
+    const step = $('#hl-step');
+    let err = '', busy = 0, tries = 0, wait = false; // busy : numéro de l'essai en cours
     return new Promise((done) => {
-      let busy = false;
-      const later = async () => {
-        if (busy) return;
-        busy = true;
-        removeEventListener('keydown', esc_);
-        store.set();
-        await close(el);
-        done();
-      };
-      const esc_ = (e) => { if (e.key === 'Escape') later(); };
-      addEventListener('keydown', esc_);
-      $('#hl-later').addEventListener('click', later);
-      $('form', el).addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (busy) return;
-        const p = clean(input.value);
-        if (!/^[A-Za-z0-9_]{2,25}$/.test(p)) {
-          err.textContent = p ? 'Un pseudo Twitch contient 2 à 25 lettres, chiffres ou « _ », sans espace ni accent.' : 'Écris ton pseudo, ou choisis « Plus tard ».';
-          input.focus();
-          return;
+      const leave = async () => { unwatch(); await close(el); done(); };
+      function paint() {
+        if (wait) {
+          step.innerHTML = '<p class="hl-sub" role="status">Compte accepté. On récupère ton pseudo et ta photo…</p><i class="hl-spin" aria-hidden="true"></i>';
+        } else if (Twitch.code) {
+          step.innerHTML = `<p class="hl-sub">Une page Twitch vient de s'ouvrir dans ton navigateur. Vérifie qu'elle affiche ce code, clique sur « Autoriser », puis reviens ici.</p>
+            <p class="hl-code" aria-label="Code Twitch">${esc(Twitch.code)}</p>
+            <button type="button" class="btn big" data-hl="reopen">Rouvrir la page Twitch</button>
+            <button type="button" class="link discreet" data-hl="cancel">Annuler</button>`;
+        } else {
+          step.innerHTML = `<p class="hl-sub">Connecte-toi avec Twitch : ton pseudo, ta photo, ton chat et ton nombre de followers se règlent tout seuls.</p>
+            <button type="button" class="btn primary big hl-tw" data-hl="connect" ${busy ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M5.36 1.5H22v13l-5 5h-4l-3 3H7v-3H2V6.14zM6 3.5v12h3v3l3-3h5l3-3v-9zM11 6.5h2v5h-2zM16 6.5h2v5h-2z"/></svg>${busy ? 'Ouverture de Twitch…' : 'Se connecter avec Twitch'}</button>
+            <p class="err" role="alert">${esc(err)}</p>
+            <button type="button" class="link discreet" data-hl="without">Je n'ai pas de compte Twitch</button>
+            <p class="mini">La connexion se fait sur le site de Twitch : LiveSetup ne voit jamais ton mot de passe.</p>`;
         }
-        busy = true;
-        const old = structuredClone(S.cfg.branding);
-        S.cfg.branding.pseudo = p;
-        useChannel(p);
-        fillBrandForm();
-        if (!(await saveCfg())) { // rien n'est enregistré : on ne fait pas semblant
-          S.cfg.branding = old;
-          fillBrandForm();
-          err.textContent = 'Ton pseudo n\'a pas pu être enregistré. Réessaie, ou choisis « Plus tard ».';
-          busy = false;
-          return;
-        }
-        removeEventListener('keydown', esc_);
+        $('button', step)?.focus();
+      }
+      let last = null; // redessiné seulement quand l'étape change : le focus reste en place
+      const unwatch = Twitch.watch(() => { if (Twitch.code !== last && !wait) { last = Twitch.code; paint(); } });
+      step.addEventListener('click', async (e) => {
+        const what = e.target.closest('[data-hl]')?.dataset.hl;
+        if (what === 'reopen') return Twitch.reopen();
+        if (what === 'cancel') { busy = 0; return Twitch.stop(); }
+        if (what === 'without') { busy = 0; Twitch.stop(); store.set(); return leave(); }
+        if (what !== 'connect' || busy) return;
+        const me = busy = ++tries;
+        err = '';
+        paint();
+        const who = await Twitch.connect({
+          quiet: true,
+          error: (m) => { err = /^réseau/.test(m) ? 'Twitch ne répond pas. Vérifie ta connexion Internet, puis réessaie.' : m; },
+          found: () => { wait = true; paint(); },
+        });
+        if (busy !== me) return; // annulé entre-temps
+        busy = 0;
+        wait = false;
+        if (!who) return paint();
+        unwatch();
         if (window.Guide) Guide.sync();
-        await play('Bienvenue', p, 'On prépare ton stream !');
+        await play('Bienvenue', who, 'On prépare ton stream !');
         done();
       });
+      paint();
     });
   }
 
@@ -128,10 +126,14 @@ window.Welcome = (() => {
     if (shown) return;
     shown = true;
     await ready();
+    if (!name()) { // compte déjà lié : son pseudo suffit
+      await Twitch.load();
+      if (Twitch.linked()) await Twitch.adopt(Twitch.state.login, { quiet: true });
+    }
     const who = name();
     const mine = Space.custom(); // nom choisi dans « Mon espace » : il passe avant le pseudo
     if (who) await play('Ravi de te revoir', mine || who, 'Prêt à stream ?');
-    else if (store.get()) await play(mine ? 'Ravi de te revoir' : 'Ravi de te revoir !', mine, 'Prêt à stream ?');
+    else if (store.get() || !Twitch.state?.available) await play(mine ? 'Ravi de te revoir' : 'Ravi de te revoir !', mine, 'Prêt à stream ?');
     else await ask();
   }
   return { start };

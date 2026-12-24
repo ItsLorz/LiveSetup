@@ -10,7 +10,7 @@ templates/overlays/
 │   ├── *.html             9 éléments : starting_soon, brb, ending, just_chatting, webcam_frame, info_bar, chat, alerts, backdrop
 │   ├── base.css           mise en page 16:9 + portrait 9:16 (zoom .5625, zones TikTok)
 │   ├── overlay-api.js     contrat window.LiveSetupOverlay (chargé avant tout le reste)
-│   ├── goal.html goal.js  barre d'objectif (looks `deluxe`)
+│   ├── goal.html goal.js  barre d'objectif (tous les looks)
 │   ├── livesetup.js       horloge, compte à rebours, rotation des réseaux
 │   ├── twitch.js chat.js alerts.js   seuls scripts autorisés à joindre Internet (IRC Twitch anonyme)
 │   └── theme.js           point d'entrée de thème vide (module ES)
@@ -66,7 +66,7 @@ Ajouts de la v2 (le tableau ci-dessous reste valable) : `config` (pseudo, couleu
 | `setTheme({ accent, accent2, bg, text, pseudo })` | met à jour les variables CSS (`#RRGGBB` uniquement) et le pseudo, émet `theme` (décor recoloré à chaud) |
 | `setCountdown(sec)` | relance le compte à rebours (0 à 7200 s) |
 | `triggerAlert({ kind, kicker, name, detail, msg, test })` | affiche une alerte dans la file (`kind` : sub, gift, raid, bits ; textes tronqués) ; `test: true` (boutons de LiveSetup) : jamais retenue comme dernière alerte |
-| `setGoal({ followers })` / `setGoal({ title, now, max })` | total de followers (gardé par la page, partagé entre les scènes) ou valeurs libres de la barre d'objectif |
+| `setGoal({ followers })` / `setGoal({ tiktok })` / `setGoal({ title, now, max })` | total de followers Twitch, total TikTok (pages 9:16 seulement), gardés et partagés entre les scènes ; ou valeurs directes de la barre d'objectif |
 | `on(ev, fn)` / `off(ev, fn)` | abonnement : `state`, `theme`, `countdown`, `alert`, `goal` |
 
 Branchements, tous locaux et limités aux méthodes ci-dessus :
@@ -92,7 +92,7 @@ Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:446
 - **Idée** : calme, chaleureux, moderne. Nuit bleutée, poussière qui dérive, grand cadre arrondi à filet lumineux, et une grande courbe pleine qui respire dans un coin (en bas à droite ; en bas à gauche pour la fin).
 - **4 ambiances** (`ThemeInfo.palettes`) : Electric Cyan, Sunset Amber, Neon Berry, Mint Pulse. La couleur principale reste libre.
 - **Titres sur deux lignes** : « / » dans le texte marque la coupure (`Le live / commence bientôt.`). Les autres looks l'affichent comme une espace. Changer de look remplace seulement les textes jamais personnalisés (`ThemeInfo.texts`).
-- **Barre d'objectif** (`goal.js`) : dans la page pour Starting Soon, Pause et Fin ; source « Barre d'objectif » ailleurs (`layout::add_goal`). Followers : vrai total envoyé par le programme de fond quand Twitch est connecté. Abonnés : nombre de départ + abonnements vus par la page des alertes. Libre : valeurs saisies.
+- **Barre d'objectif** (`goal.js`) : dans la page pour Starting Soon, Pause et Fin ; source « Barre d'objectif » ailleurs (`layout::add_goal`). Présente dans tous les looks. Pages 16:9, followers : dernier total connu écrit dans la page, puis vrai total envoyé par le programme de fond quand Twitch est lié (rejoué par `setGoal` à chaque page qui s'ouvre). Pages 16:9, subs : nombre de départ + subs vus par la page des alertes. Pages 9:16 : followers TikTok saisis dans LiveSetup (`Branding::for_format`), modifiables en direct ; le total Twitch n'y est jamais affiché.
 - **Alertes** (`alert-fx.js`) : le texte se construit et se défait par blocs, sur un seul canevas actif pendant l'apparition et la disparition. Effets au choix : Bloom, Color Split, CRT / Scanlines, VHS Slice, Ghost Rift.
 - **Webcam** : contour fin, coins arrondis, courbe en bas à droite. La caméra est découpée par le masque commun (voir plus bas).
 

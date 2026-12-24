@@ -81,6 +81,7 @@ impl UserConfig {
         if let Some(id) = crate::overlay::canonical_theme(&b.theme) {
             b.theme = id.to_string();
         }
+        b.goal.upgrade();
         let fr = crate::overlay::THEMES[0].texts;
         for (title, en, fr) in [
             (&mut b.starting_title, "Stream is / starting.", fr[0]),

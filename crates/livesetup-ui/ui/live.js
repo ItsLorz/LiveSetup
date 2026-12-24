@@ -48,6 +48,13 @@
         <p class="lv-delay-txt" id="lv-delay-txt" aria-live="polite"></p>
         <button class="btn primary" id="lv-delay-go" hidden></button>
       </div>
+      <div class="lv-tt" id="lv-tt" hidden>
+        <h4>Followers TikTok</h4>
+        <div class="lv-count"><button type="button" class="btn small" data-tt="-1" aria-label="Un de moins">−</button>
+          <input type="number" id="lv-tt-n" min="0" max="9999999" step="1" aria-label="Nombre de followers TikTok">
+          <button type="button" class="btn small" data-tt="1" aria-label="Un de plus">+</button></div>
+        <p class="mini">Affiché tout de suite sur ton live TikTok. Sur Twitch, le nombre suit tout seul.</p>
+      </div>
       <h4>Raccourcis clavier</h4>
       <div class="lv-hk" id="lv-hk"></div>
     </div>`;
@@ -151,6 +158,18 @@
     if (S.dest === 'both' && (d.configured || d.active)) txt.innerHTML += ' <small class="lv-leak">⚠ TikTok part sans ce délai : règle le même dans le panneau « Vertical » d\'OBS (⚙), sinon on peut t\'y espionner.</small>';
     go.hidden = !d.pending || d.restarting;
     go.textContent = d.configured ? `Redémarrer le flux avec ${d.configured} s de délai` : 'Redémarrer le flux sans délai';
+  }
+
+  // TikTok ne donne pas son nombre de followers : il se corrige ici, même en plein live.
+  function bindTiktok() {
+    const goal = () => S.cfg.branding.goal, n = $('#lv-tt-n', body);
+    $('#lv-tt', body).hidden = S.dest === 'twitch' || !goal().enabled;
+    n.value = goal().tiktok_current;
+    n.onchange = async () => { await setTiktok(n.value); n.value = goal().tiktok_current; };
+    $('#lv-tt', body).onclick = (e) => {
+      const b = e.target.closest('[data-tt]');
+      if (b) { n.value = Math.max(0, (+n.value || 0) + +b.dataset.tt); n.onchange(); }
+    };
   }
 
   function paintKbd() {
@@ -351,6 +370,7 @@
       $('#lv-off b', b).textContent = 'Connexion à OBS…';
       $('#lv-off small', b).textContent = '';
       wire();
+      bindTiktok();
       window.addEventListener('blur', stopCapture);
       poll();
       timer = setInterval(poll, 1000);

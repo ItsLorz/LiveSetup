@@ -4,7 +4,7 @@
 Pour les essais de live, utilise une clé de test ou un compte secondaire.
 
 ## 0. Accueil
-- [ ] Premier lancement : le pseudo Twitch est demandé, puis repris à l'étape 2 (pseudo et réseau Twitch).
+- [ ] Premier lancement : « Se connecter avec Twitch » (code, annulation, sans Internet), puis pseudo, photo et chaîne repris à l'étape 2. « Je n'ai pas de compte Twitch » ouvre l'appli sans pseudo.
 - [ ] Lancement suivant : « Ravi de te revoir » avec le pseudo ; un clic ou une touche passe l'animation.
 - [ ] Étape 3 : l'image de la webcam bouge ; cache fermé → message « image noire ».
 

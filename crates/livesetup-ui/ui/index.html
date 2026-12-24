@@ -80,9 +80,9 @@
           <div class="themes" id="themes"></div>
           <button type="button" class="link gallery-open" id="open-gallery">Voir les looks en grand : 8 scènes, 16:9 et 9:16</button>
           <form class="panel form" id="brand-form" autocomplete="off">
-            <label class="field"><span>Ton pseudo</span>
+            <div class="field"><span><label for="b-pseudo">Ton pseudo</label> <button type="button" class="link" id="pseudo-twitch" hidden>reprendre celui de Twitch</button></span>
               <input id="b-pseudo" maxlength="40" placeholder="TonPseudo" spellcheck="false">
-            </label>
+            </div>
             <div class="field" id="palette-field" hidden><span>Ambiance</span>
               <div class="palettes" id="palettes" role="radiogroup" aria-label="Ambiance de couleurs"></div>
             </div>
@@ -98,21 +98,27 @@
             <div class="chat-status" id="chat-status"></div>
             <details class="more">
               <summary>Plus d'options</summary>
-              <div class="deluxe" id="deluxe" hidden>
+              <div class="deluxe" id="deluxe">
                 <div class="field"><span>Barre d'objectif</span>
                   <div class="txt-group">
                     <label class="tick"><input type="checkbox" id="g-enabled"> Afficher la barre d'objectif</label>
                     <div class="goal-form" id="goal-form">
+                      <em class="goal-on">Sur Twitch</em>
                       <select id="g-kind" aria-label="Type d'objectif">
                         <option value="followers">Followers</option>
-                        <option value="subs">Abonnés</option>
-                        <option value="custom">Libre</option>
+                        <option value="subs">Subs</option>
                       </select>
                       <input id="g-label" maxlength="40" placeholder="Nom de l'objectif" aria-label="Nom de l'objectif">
-                      <label><small>Aujourd'hui</small><input type="number" id="g-current" min="0" max="9999999" step="1"></label>
+                      <label><small id="g-current-lbl">Aujourd'hui</small><input type="number" id="g-current" min="0" max="9999999" step="1"></label>
                       <label><small>Objectif</small><input type="number" id="g-target" min="1" max="9999999" step="1"></label>
+                      <p class="mini" id="g-hint"></p>
                     </div>
-                    <p class="mini" id="g-hint"></p>
+                    <div class="goal-form" id="goal-tiktok">
+                      <em class="goal-on">Sur TikTok</em>
+                      <label><small>Followers aujourd'hui</small><input type="number" id="g-tiktok_current" min="0" max="9999999" step="1"></label>
+                      <label><small>Objectif</small><input type="number" id="g-tiktok_target" min="1" max="9999999" step="1"></label>
+                      <p class="mini">TikTok ne laisse pas LiveSetup lire ce nombre. Recopie-le ici ; pendant le live, change-le dans le Mode Live.</p>
+                    </div>
                   </div>
                 </div>
                 <div class="field" id="fx-field"><span>Effets des alertes <button type="button" class="link" id="fx-test">voir</button></span>
@@ -172,7 +178,7 @@
           </div>
           <div class="pv-foot">
             <div class="pv-actions" id="pv-actions" role="group" aria-label="Tester l'aperçu">
-              <button type="button" data-act="alert" title="Alerte de démonstration (abonnement, sub offert, raid, bits)">Tester une alerte</button>
+              <button type="button" data-act="alert" title="Alerte de démonstration (sub, sub offert, raid, bits)">Tester une alerte</button>
               <button type="button" data-act="transition" id="act-transition" hidden title="Joue la transition vers la scène suivante, comme dans OBS">Tester la transition</button>
               <button type="button" data-act="scene" title="Rejoue la sortie puis l'entrée, comme au changement de scène dans OBS">Changer de scène</button>
               <button type="button" data-act="countdown" title="Relance le compte à rebours sur 10 secondes">Fin du compte à rebours</button>
@@ -390,7 +396,7 @@
 <div class="modal" id="reset" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" hidden><div class="modal-card panel" id="reset-card"></div></div>
 
 <div class="modal gallery-modal" id="gallery-modal" hidden><iframe title="Galerie des looks"></iframe></div>
-<!-- Accueil : pseudo au premier lancement, puis animation de retour (welcome.js) -->
+<!-- Accueil : connexion Twitch au premier lancement, puis animation de retour (welcome.js) -->
 <div class="hello" id="hello" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="cam-shape.js"></script>
@@ -401,6 +407,7 @@
 <script src="ink-slash.js"></script>
 <script src="holo-wave.js"></script>
 <script src="app.js"></script>
+<script src="twitch.js"></script>
 <script src="space.js"></script>
 <script src="easy.js"></script>
 <script src="extras.js"></script>

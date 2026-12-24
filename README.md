@@ -4,7 +4,7 @@
 
 # LiveSetup
 
-**Ton OBS prêt à streamer en 4 étapes. Overlays animés inclus, gratuit, sans compte.**
+**Ton OBS prêt à streamer en 4 étapes. Overlays animés inclus, gratuit, sans inscription.**
 
 [![Télécharger pour Windows](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-pour%20Windows-8B6CFF?style=for-the-badge)](https://github.com/ItsLorz/LiveSetup/releases/latest)
 [![Rejoindre le Discord](https://img.shields.io/badge/Discord-Rejoindre-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/p2cSqDW8uQ)
@@ -78,10 +78,12 @@ Compare le résultat avec la ligne `LiveSetup-Setup.exe` du fichier `SHA256SUMS.
 
 - **Scènes prêtes** : *Starting Soon*, *Jeu*, *Just Chatting*, *Pause* et *Fin du live*, avec une qualité réglée pour ta carte graphique et ta connexion.
 - **Micro nettoyé** : bruit de fond, souffle et volume.
-- **Chat et alertes Twitch** (abonnements, raids, bits) sur toutes les scènes, sans compte à connecter. Les **alertes de follow** se branchent à l'étape 4, car Twitch demande ton accord. Les liens StreamElements et Streamlabs marchent aussi.
+- **Chat et alertes Twitch** (follows, subs, raids, bits) sur toutes les scènes. Les alertes de follow demandent ton accord sur Twitch, à la connexion. Les liens StreamElements et Streamlabs marchent aussi.
+- **Connexion Twitch** : au premier lancement, ton pseudo, ta photo, ton chat et ton nombre de followers se règlent tout seuls. Pas de compte Twitch ? Tu peux continuer sans.
+- **Barre d'objectif** : ton vrai nombre de followers Twitch, en direct, ou tes subs. Un live TikTok a son propre nombre, à saisir à la main.
 - **Mode Live** : live, micro, pause, scènes, santé du stream et délai anti stream-hack dans un seul panneau. Une touche par scène (F1 à F5 par défaut), à changer pour n'importe quelle autre : pavé numérique, F13 à F24, souris, touches macro.
 - **Guide de lancement** : pas à pas, avec « Tester ma config » avant ton premier live.
-- **Mon espace** : nom, photo, mode Jour ou Nuit, et réinitialisation d'OBS ou de LiveSetup.
+- **Mon espace** : nom, photo, compte Twitch, mode Jour ou Nuit, et réinitialisation d'OBS ou de LiveSetup.
 - **Retour en arrière** : ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic.
 
 <p align="center"><img src="docs/screenshots/5-mode-live.png" alt="Mode Live : live, micro, pause, scènes et délai" width="620"></p>
@@ -100,13 +102,13 @@ Compare le résultat avec la ligne `LiveSetup-Setup.exe` du fichier `SHA256SUMS.
 
 ## Sécurité et vie privée
 
-Tout reste sur ton PC : pas de compte, pas de publicité, pas de statistiques envoyées.
+Tout reste sur ton PC : pas de compte LiveSetup, pas de publicité, pas de statistiques envoyées.
 
 - **Tes clés de stream** sont chiffrées avec ton compte Windows, envoyées uniquement à OBS ou au service de stream, et jamais exportées.
 - **Ton OBS** : LiveSetup ne modifie jamais `global.ini`, ni un profil ou une scène qu'il n'a pas créés, sauf si tu demandes une restauration ou une réinitialisation.
 - **Jamais en plein live** : LiveSetup ne ferme pas OBS pendant un stream ou un enregistrement.
-- **Connexion Twitch** (facultative, pour les follows) : en lecture seule, ton mot de passe n'est jamais vu par LiveSetup, et l'autorisation est chiffrée sur ton PC.
-- **Internet** ne sert qu'à lire le chat et, si tu l'as autorisé, les follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
+- **Connexion Twitch** (facultative) : en lecture seule, pour ton pseudo, ta photo et tes followers, ton mot de passe n'est jamais vu par LiveSetup, et l'autorisation est chiffrée sur ton PC.
+- **Internet** ne sert qu'à lire le chat et, si tu l'as autorisé, ton profil et tes follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
 
 Détails et risques restants : [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md). Signaler une faille : [SECURITY.md](SECURITY.md).
 

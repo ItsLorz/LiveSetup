@@ -108,7 +108,7 @@
       <div class="g-line"><span><b>Pseudo et couleurs</b><small>L'aperçu montre exactement ce qu'OBS affichera.</small></span>${btn('look', 'Ouvrir mon look')}</div>
       ${S.dest !== 'twitch' ? `<div class="g-line"><span class="g-phone" aria-hidden="true"><i class="t"></i><i class="r"></i><i class="b"></i></span>
         <span><b>Zones de sécurité TikTok</b><small>TikTok pose ses boutons en haut, à droite et en bas. Rien d'important ne doit se trouver dessous.</small></span><span class="g-acts">${btn('safe', 'Les voir')}${inObs('safe')}</span></div>` : ''}
-      <div class="g-line"><span><b>Alerte de test</b><small>Un faux abonnement s'affiche, personne d'autre ne le voit.</small></span><span class="g-acts">${btn('alert', 'Dans l\'aperçu')}${inObs('alert')}</span></div>
+      <div class="g-line"><span><b>Alerte de test</b><small>Un faux sub s'affiche, personne d'autre ne le voit.</small></span><span class="g-acts">${btn('alert', 'Dans l\'aperçu')}${inObs('alert')}</span></div>
       ${b.countdown_minutes > 0 ? `<div class="g-line"><span><b>Compte à rebours</b><small>${b.countdown_minutes} min avant le live. L'aperçu le relance sur 10 secondes.</small></span><span class="g-acts">${btn('countdown', 'Dans l\'aperçu')}${inObs('countdown')}</span></div>` : ''}
       ${live ? '<p class="mini">« Dans OBS » : hors live de préférence, car tes viewers verraient le test. Le compte à rebours s\'affiche sur la scène « Starting Soon ».</p>' : ''}`;
   }

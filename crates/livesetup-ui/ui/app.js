@@ -258,10 +258,11 @@ const BRAND_TEXT = ['pseudo', 'starting_title', 'starting_subtitle', 'brb_title'
 const LOOK_TEXTS = BRAND_TEXT.slice(1, 7); // même ordre que ThemeInfo.texts
 const BRAND_COLORS = ['accent', 'accent2', 'background'];
 
-// Réglages propres au look : barre d'objectif (looks « deluxe »), effets d'alerte, transition et ambiances.
+// Barre d'objectif, puis réglages propres au look : effets d'alerte, transition et ambiances.
 const look = () => S.themes.find((x) => x.id === S.cfg.branding.theme) || S.themes[0];
 const ALERT_FX = [['bloom', 'Bloom'], ['split', 'Color Split'], ['crt', 'CRT / Scanlines'], ['vhs', 'VHS Slice'], ['ghost', 'Ghost Rift']];
-const GOAL_LABELS = { followers: 'Objectif followers', subs: 'Objectif abonnés', custom: 'Objectif du live' };
+const GOAL_LABELS = { followers: 'Objectif followers', subs: 'Objectif subs' };
+const GOAL_FIELDS = ['kind', 'label', 'current', 'target', 'tiktok_current', 'tiktok_target'];
 $('#fx-chips').innerHTML = ALERT_FX.map(([id, name]) => `<label class="afx"><input type="checkbox" value="${id}"><span>${name}</span></label>`).join('');
 function renderPalettes() {
   const list = look().palettes, b = S.cfg.branding;
@@ -271,18 +272,27 @@ function renderPalettes() {
     return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-i="${i}"><i style="background:linear-gradient(135deg, ${p.colors[0]} 0 58%, ${p.colors[1]} 58%)"></i>${esc(p.name)}</button>`;
   }).join('');
 }
+function renderPseudoLink() {
+  const t = Twitch.state, p = (S.cfg.branding.pseudo || '').trim().toLowerCase();
+  $('#pseudo-twitch').hidden = !t || !t.available || (Twitch.linked() && p === t.login.toLowerCase());
+}
+$('#pseudo-twitch').addEventListener('click', () => Twitch.takeName());
 function renderDeluxe() {
+  renderPseudoLink();
   const tr = !!look().transition, g = S.cfg.branding.goal;
-  $('#deluxe').hidden = !look().deluxe;
   $('#tr-field').hidden = $('#act-transition').hidden = !tr;
   $('#fx-field').hidden = !look().alert_fx;
   $('#tr-name').textContent = look().transition_name;
   $('#pv-actions [data-act="scene"]').hidden = tr;
-  $('#goal-form').hidden = !g.enabled;
-  $('#g-hint').hidden = !g.enabled;
-  $('#g-hint').textContent = g.kind === 'followers' ? 'Une fois Twitch connecté (étape 4), le vrai total s\'affiche et suit chaque nouveau follow.'
-    : g.kind === 'subs' ? 'Chaque abonnement reçu pendant tes lives s\'ajoute au nombre de départ.'
-    : 'Tu mets les chiffres à jour ici.';
+  // Twitch et TikTok n'ont pas les mêmes followers : un réglage pour chaque plateforme choisie.
+  $('#goal-form').hidden = !g.enabled || S.dest === 'tiktok';
+  $('#goal-tiktok').hidden = !g.enabled || S.dest === 'twitch';
+  const linked = g.kind === 'followers' && Twitch.linked();
+  $('#g-current').disabled = linked;
+  $('#g-current-lbl').textContent = linked ? 'En direct de Twitch' : g.kind === 'subs' ? 'Subs au départ' : 'Aujourd\'hui';
+  $('#g-hint').innerHTML = g.kind === 'subs' ? 'Chaque sub reçu pendant tes lives s\'ajoute au nombre de départ.'
+    : linked ? `Vrai total de <b>twitch.tv/${esc(Twitch.state.login)}</b>, mis à jour à chaque follow.`
+    : 'Lie ton compte Twitch pour afficher ton vrai nombre de followers en direct. <button type="button" class="link" id="g-link">Lier mon compte</button>';
 }
 function fillBrandForm() {
   const b = S.cfg.branding;
@@ -290,7 +300,7 @@ function fillBrandForm() {
   BRAND_COLORS.forEach((f) => { $('#b-' + f).value = b[f].toLowerCase(); });
   $('#b-countdown').value = Math.min(b.countdown_minutes, 30);
   $('#g-enabled').checked = b.goal.enabled;
-  ['kind', 'label', 'current', 'target'].forEach((k) => { $('#g-' + k).value = b.goal[k]; });
+  GOAL_FIELDS.forEach((k) => { $('#g-' + k).value = b.goal[k]; });
   $$('#fx-chips input').forEach((i) => { i.checked = b.alert_fx.includes(i.value); });
   $('#b-transition').checked = b.transition;
   renderCountdown();
@@ -310,7 +320,7 @@ function readBrand() {
   b.countdown_minutes = +$('#b-countdown').value;
   b.pseudo = b.pseudo.trim();
   const int = (id, min) => Math.min(9999999, Math.max(min, Math.round(+$(id).value) || 0));
-  b.goal = { enabled: $('#g-enabled').checked, kind: $('#g-kind').value, label: $('#g-label').value.trim() || GOAL_LABELS[$('#g-kind').value], current: int('#g-current', 0), target: int('#g-target', 1) };
+  b.goal = { enabled: $('#g-enabled').checked, kind: $('#g-kind').value, label: $('#g-label').value.trim() || GOAL_LABELS[$('#g-kind').value], current: int('#g-current', 0), target: int('#g-target', 1), tiktok_current: int('#g-tiktok_current', 0), tiktok_target: int('#g-tiktok_target', 1) };
   b.alert_fx = $$('#fx-chips input').filter((i) => i.checked).map((i) => i.value);
   b.transition = $('#b-transition').checked;
 }
@@ -427,7 +437,7 @@ function renderPreview() {
   if (S.step !== 2) return; // rendu différé arrivé après un changement d'étape
   const th = S.cfg.branding.theme, v = ++S.pvVer, c = $('#pv-canvas'), vert = vertical();
   const [cw, ch] = vert ? [1080, 1920] : [1920, 1080];
-  const src = (f, demo) => `${OV}/${th}/${f}.html?v=${v}${demo ? '&demo' : ''}`;
+  const src = (f, demo) => `${OV}/${th}/${f}.html?v=${v}${demo ? '&demo' : ''}${vert ? '&fmt=v' : ''}`;
   const at = (el, r, demo) => { const p = place(r, cw, ch); return frame(src(el, demo), p.w, p.h, p.style); };
   c.dataset.base = cw;
   $('#stage').classList.toggle('portrait', vert);
@@ -614,8 +624,8 @@ function pvCall(method, args, only) {
 // Alertes de démonstration : les 5 types, à tour de rôle.
 const DEMO_ALERTS = [
   { kind: 'follow', kicker: 'Nouveau follow', name: 'Lunaa', detail: 'Merci pour le follow !', test: true },
-  { kind: 'sub', kicker: 'Nouvel abonné', name: 'Kaelyn', detail: 'Abonnement Tier 1', test: true },
-  { kind: 'gift', kicker: 'Abonnements offerts', name: 'NoxFR', detail: '5 abonnements offerts à la commu !', test: true },
+  { kind: 'sub', kicker: 'Nouveau sub', name: 'Kaelyn', detail: 'Sub Tier 1', test: true },
+  { kind: 'gift', kicker: 'Subs offerts', name: 'NoxFR', detail: '5 subs offerts à la commu !', test: true },
   { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !', test: true },
   { kind: 'bits', kicker: 'Bits', name: 'pixel_tom', detail: '500 bits envoyés', test: true },
 ];
@@ -662,6 +672,27 @@ function pushPreview(now = false, thumbs = false, reload = true) {
   }, now ? 0 : 350);
 }
 
+// Total de followers relu chez Twitch : formulaire, aperçu et prochaine préparation d'OBS suivent.
+async function setFollowers(n) {
+  const g = S.cfg?.branding.goal;
+  if (!g || g.kind !== 'followers' || n == null || g.current === n) return;
+  g.current = n;
+  $('#g-current').value = n;
+  await saveCfg();
+  if (S.step === 2) pushPreview();
+}
+// Followers TikTok : enregistrés, puis envoyés aux pages 9:16 déjà ouvertes dans OBS.
+async function setTiktok(n) {
+  n = Math.min(9999999, Math.max(0, Math.round(+n) || 0));
+  S.cfg.branding.goal.tiktok_current = n;
+  $('#g-tiktok_current').value = n;
+  if (!(await saveCfg())) return false;
+  if (S.status?.obs_running) await invoke('obs_overlay', { method: 'setGoal', args: [{ tiktok: n }] }).catch(() => {});
+  return true;
+}
+$('#g-tiktok_current').addEventListener('change', (e) => setTiktok(e.target.value));
+$('#g-hint').addEventListener('click', (e) => { if (e.target.closest('#g-link')) { Space.open(); Twitch.connect(); } });
+
 $('#brand-form').addEventListener('submit', (e) => e.preventDefault());
 $('#brand-form').addEventListener('input', (e) => {
   const t = e.target;
@@ -671,6 +702,8 @@ $('#brand-form').addEventListener('input', (e) => {
   }
   if (t.id === 'b-countdown') renderCountdown();
   if (t.id === 'g-kind' && Object.values(GOAL_LABELS).includes($('#g-label').value.trim())) $('#g-label').value = GOAL_LABELS[t.value];
+  // Des followers ne sont pas des subs : le nombre affiché ne passe pas de l'un à l'autre.
+  if (t.id === 'g-kind') $('#g-current').value = (t.value === 'followers' && Twitch.linked() && Twitch.state.followers) || 0;
   if (t.id.startsWith('g-')) { readBrand(); renderDeluxe(); }
   // La transition ne change rien aux pages : inutile de les recharger.
   if (t.id === 'b-transition') return pushPreview(false, false, false);
@@ -686,6 +719,7 @@ $('#brand-form').addEventListener('input', (e) => {
   if (t.id === 'b-pseudo') {
     readBrand();
     renderChatStatus();
+    renderPseudoLink();
     const msg = { livesetup: { method: 'setTheme', args: [{ pseudo: S.cfg.branding.pseudo }] } };
     $$('#themes iframe, #pv-canvas iframe').forEach((f) => f.contentWindow && f.contentWindow.postMessage(msg, '*'));
     return pushPreview(false, false, false);
@@ -1036,6 +1070,7 @@ async function boot() {
   // Ancienne config (sans destination) : 9:16 ⇒ TikTok, sinon Twitch.
   S.dest = ['twitch', 'tiktok', 'both'].includes(cfg.destination) ? cfg.destination : (cfg.format === 'vertical' ? 'tiktok' : 'twitch');
   S.pvFmt = S.dest === 'tiktok' ? 'vertical' : 'horizontal';
+  renderDeluxe();
   renderPresets();
   renderInstalledBanner();
   if (window.Guide) Guide.sync();
@@ -1046,6 +1081,7 @@ async function boot() {
   // Ouvert sur un panneau précis (icône près de l'horloge) : on y va directement, sans accueil.
   if (!info.open) Welcome.start().catch((e) => { console.error(e); $('#hello').hidden = true; $('.app').inert = false; });
   if (info.notice) toast(info.notice, 'bad');
+  Twitch.sync(); // vrai nombre de followers, sans retarder l'ouverture
   // Détection matérielle en arrière-plan : l'étape 3 affiche un squelette d'ici là.
   detectHardware();
 }

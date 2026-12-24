@@ -113,6 +113,8 @@ pub fn export(cfg: &UserConfig, preset_id: &str) -> Result<String> {
         return Err(Error::Config(format!("style « {preset_id} » inconnu")));
     }
     let mut branding = cfg.branding.clone();
+    // Le nombre de followers est celui d'un compte, pas d'un look.
+    (branding.goal.current, branding.goal.tiktok_current) = (0, 0);
     branding.socials = branding.socials.iter().filter_map(clean_social).collect();
     let errs = branding.validate();
     if !errs.is_empty() {
@@ -163,6 +165,8 @@ pub fn import(text: &str, current: &UserConfig, keep_identity: bool) -> Result<I
     if let Some(theme) = crate::overlay::canonical_theme(&branding.theme) {
         branding.theme = theme.to_string();
     }
+    branding.goal.upgrade();
+    (branding.goal.current, branding.goal.tiktok_current) = (current.branding.goal.current, current.branding.goal.tiktok_current);
     if keep_identity {
         branding.pseudo = current.branding.pseudo.clone();
         branding.socials = current.branding.socials.clone();

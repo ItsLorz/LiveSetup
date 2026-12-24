@@ -86,9 +86,13 @@ const INK_PAGE_CHAT: (f64, f64) = (1440.0 / 1920.0, 300.0 / 1080.0);
 const GOAL_SIZE_H: (f64, f64) = (400.0 / 1920.0, 80.0 / 1080.0);
 const GOAL_TALK_H: (f64, f64) = (1444.0 / 1920.0, 949.0 / 1080.0);
 const GOAL_TALK_INK: (f64, f64) = (904.0 / 1920.0, 948.0 / 1080.0);
+/// HOLO VIP : sous l'écran partagé, aligné sur son bord droit, au-dessus du titre « Just Chatting ».
+const GOAL_TALK_HOLO: (f64, f64) = (728.0 / 1920.0, 674.0 / 1080.0);
 const GOAL_GAP: f64 = 10.0 / 1080.0;
 /// 9:16 : dans le bas de la caméra, ou au-dessus du bandeau si la caméra est en plein cadre.
 const GOAL_CAM_V: [f64; 4] = [0.05, 0.3315, 480.0 / 1080.0, 96.0 / 1920.0];
+/// HOLO VIP : au-dessus de la barre du cadre webcam (pseudo, micro), qui occupe le bas de la caméra.
+const GOAL_CAM_V_HOLO: [f64; 4] = [0.05, 576.0 / 1920.0, 480.0 / 1080.0, 96.0 / 1920.0];
 const GOAL_FULL_V: [f64; 4] = [0.05, 0.664, 480.0 / 1080.0, 96.0 / 1920.0];
 
 // ── Anti-occlusion FPS (16:9) ─────────────────────────────────────────────
@@ -289,7 +293,7 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
     p
 }
 
-/// Ajoute la barre d'objectif (looks `deluxe`) aux scènes de jeu, de discussion et Just Chatting ; les
+/// Ajoute la barre d'objectif aux scènes de jeu, de discussion et Just Chatting ; les
 /// écrans plein cadre l'ont dans leur page. Au-dessus de la caméra en incrustation (dessous si elle
 /// est en haut de l'image), sinon dans le coin libre au-dessus du bandeau.
 pub fn add_goal(p: &mut Preset, format: Format, theme: &str) {
@@ -303,12 +307,16 @@ pub fn add_goal(p: &mut Preset, format: Format, theme: &str) {
         }
         let pip = sc.items.iter().find(|it| kind(it).0 == "webcam").and_then(|it| it.rect);
         let rect = match format {
-            Format::Vertical if is_talk(sc) || pip.is_some() => GOAL_CAM_V,
+            Format::Vertical if is_talk(sc) || pip.is_some() => if theme == "holo-topo" { GOAL_CAM_V_HOLO } else { GOAL_CAM_V },
             Format::Vertical => GOAL_FULL_V,
             Format::Horizontal => {
                 let (w, h) = GOAL_SIZE_H;
                 let (x, y) = match pip {
-                    _ if is_talk(sc) => if theme == "black-white" { GOAL_TALK_INK } else { GOAL_TALK_H },
+                    _ if is_talk(sc) => match theme {
+                        "black-white" => GOAL_TALK_INK,
+                        "holo-topo" => GOAL_TALK_HOLO,
+                        _ => GOAL_TALK_H,
+                    },
                     // Placement FPS : sous le bandeau, hors du killfeed.
                     Some(r) if r == CAM_HUD => (r[0] + r[2] - w, BAR_HUD[1] + BAR_HUD[3] + GOAL_GAP),
                     Some([cx, cy, cw, ch]) => {
@@ -553,12 +561,12 @@ mod tests {
         }
     }
 
-    /// Looks `deluxe` : objectif visible hors écrans plein cadre, sans gêner le reste, et cotes de
+    /// Objectif visible hors écrans plein cadre, sans gêner le reste, et cotes de
     /// l'écran partagé identiques à celles du décor (theme.css).
     #[test]
     fn goal_bar_has_a_clear_place_everywhere() {
         for base in preset::load_all(None).0 {
-            for (f, th) in [Format::Horizontal, Format::Vertical].into_iter().flat_map(|f| crate::overlay::THEMES.iter().filter(|t| t.deluxe).map(move |t| (f, t.id))) {
+            for (f, th) in [Format::Horizontal, Format::Vertical].into_iter().flat_map(|f| crate::overlay::THEMES.iter().map(move |t| (f, t.id))) {
                 let mut p = adapt(&base, f, th);
                 add_goal(&mut p, f, th);
                 let mut sizes = vec![];
@@ -566,7 +574,7 @@ mod tests {
                     let goal = sc.items.iter().find(|i| i.source == GOAL_SOURCE).and_then(|i| i.rect);
                     let full = sc.items.iter().any(|i| is_page(&p.sources, i));
                     let chat = sc.items.iter().find(|i| i.source == CHAT_SOURCE).and_then(|i| i.rect).unwrap();
-                    assert!(!full || f == Format::Vertical || chat[0] >= 1156.0 / 1920.0, "chat sur le texte de « {} »", sc.name);
+                    assert!(!full || f == Format::Vertical || th == "holo-topo" || chat[0] >= 1156.0 / 1920.0, "chat sur le texte de « {} »", sc.name);
                     assert_eq!(goal.is_none(), full, "{} / {}", p.meta.id, sc.name);
                     assert_eq!(sc.items.last().unwrap().source, ALERTS_SOURCE);
                     let Some(g) = goal else { continue };

@@ -96,6 +96,7 @@
     S.pvFmt = d === 'tiktok' ? 'vertical' : 'horizontal';
     renderDests();
     renderFeas();
+    renderDeluxe(); // objectif Twitch, TikTok, ou les deux
     await saveCfg();
     await refresh();
   }

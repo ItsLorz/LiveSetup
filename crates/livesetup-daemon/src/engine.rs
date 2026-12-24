@@ -40,7 +40,7 @@ pub enum Event {
     Keys(Vec<(Action, &'static str)>),
     /// Nouveau follow Twitch (thread `follows`) : pseudo affiché.
     Follow(String),
-    /// Nombre total de followers (barre d'objectif des overlays).
+    /// Nombre total de followers Twitch (barre d'objectif des overlays).
     Followers(u64),
     /// Ligne de journal d'un autre thread.
     Note(String),
@@ -140,6 +140,8 @@ pub struct Engine<F: Fn(Ui)> {
     next_rehook: Instant,
     /// Micro global (mic1) : Some(true) = ouvert. Diffusé aux overlays (setState { mic }).
     mic: Option<bool>,
+    /// Dernier total de followers Twitch reçu, renvoyé à chaque connexion à OBS.
+    followers: Option<u64>,
     next_mic: Instant,
 }
 
@@ -175,6 +177,7 @@ impl<F: Fn(Ui)> Engine<F> {
             watch: Watch::default(),
             next_rehook: now + REHOOK_EVERY,
             mic: None,
+            followers: None,
             next_mic: now,
         };
         e.paused = livesetup_core::live::scenes_manual(&e.app);
@@ -433,6 +436,10 @@ impl<F: Fn(Ui)> Engine<F> {
                 self.health.reset();
                 self.next_health = now;
                 self.next_mic = now;
+                // OBS rouvert : le total déjà connu, sans attendre le prochain follow.
+                if let Some(n) = self.followers {
+                    self.overlay("setGoal", serde_json::json!([{ "followers": n }]));
+                }
             }
             Err(WsError::Auth) => {
                 self.auth_block = Some((print, now + AUTH_RETRY));
@@ -737,7 +744,10 @@ impl<F: Fn(Ui)> Engine<F> {
                     let _ = livesetup_core::util::write_atomic(&self.app.state_dir.join("hotkeys.json"), serde_json::Value::Object(st).to_string().as_bytes());
                 }
                 Ok(Event::Follow(name)) => self.overlay("triggerAlert", livesetup_core::twitch::alert(&name)),
-                Ok(Event::Followers(n)) => self.overlay("setGoal", serde_json::json!([{ "followers": n }])),
+                Ok(Event::Followers(n)) => {
+                    self.followers = Some(n);
+                    self.overlay("setGoal", serde_json::json!([{ "followers": n }]));
+                }
                 Ok(Event::Note(line)) => (self.log)(&line),
                 Err(RecvTimeoutError::Timeout) => {}
             }

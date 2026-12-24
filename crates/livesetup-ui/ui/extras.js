@@ -49,56 +49,32 @@
     }
     if (AC.mode === null) AC.mode = AC.st.custom_alerts || AC.st.custom_chat ? 'custom' : 'auto';
     paint();
-    loadFollows();
+    Twitch.load();
   }
 
   // ── Alertes de follow : Twitch ne les donne qu'avec l'autorisation du streamer ──
-  let asking = 0; // demande en cours (0 : aucune)
-  let asks = 0;
-  async function loadFollows() {
-    try { AC.fw = await invoke('twitch_state'); } catch (e) { AC.fw = null; }
-    if (!asking) paintFollows();
-  }
-  function paintFollows(code) {
-    const el = $('#ac-follow'), f = AC.fw;
+  // Même compte que dans « Mon espace » (twitch.js) : le lier ici ou là-bas revient au même.
+  function paintFollows() {
+    const el = $('#ac-follow'), f = Twitch.state, code = Twitch.code;
     if (!el) return;
     if (!f) { el.innerHTML = ''; return; }
     const line = (kind, html, buttons) => { el.innerHTML = `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span></div><div class="row start">${buttons}</div>`; };
     if (code) return line('info', `Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(code)}</b>, puis clique sur « Autoriser ».`, '<button type="button" class="btn small" data-x="tw-reopen">Rouvrir la page Twitch</button><button type="button" class="btn small ghost" data-x="tw-cancel">Annuler</button>');
     if (!f.available) return line('info', '<b>Alertes de follow</b> : Twitch ne les envoie pas sans autorisation. Pour les avoir, passe par StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Brancher StreamElements ou Streamlabs</button>');
-    if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord. LiveSetup verra seulement la liste de tes followers, jamais ton mot de passe.', '<button type="button" class="btn small primary" data-x="tw-connect">Connecter Twitch</button>');
-    if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small primary" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Déconnecter</button>');
+    if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord. LiveSetup verra seulement la liste de tes followers, jamais ton mot de passe.', '<button type="button" class="btn small primary" data-x="tw-connect">Lier mon compte Twitch</button>');
+    if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small primary" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Délier</button>');
     const other = AC.st && AC.st.channel && AC.st.channel !== f.login.toLowerCase();
     const how = f.watching ? 'actives en ce moment.' : f.daemon_running ? 'prêtes, elles démarrent avec OBS.' : 'prêtes, elles démarrent après « Préparer et lancer mon OBS ».';
-    line(other ? 'warn' : 'ok', `<b>Alertes de follow</b> de <b>twitch.tv/${esc(f.login)}</b> : ${how}${other ? ' Attention, ton chat est réglé sur une autre chaîne.' : ''}`, '<button type="button" class="link" data-x="tw-off">Déconnecter Twitch</button>');
+    line(other ? 'warn' : 'ok', `<b>Alertes de follow</b> de <b>twitch.tv/${esc(f.login)}</b> : ${how}${other ? ' Attention, ton chat est réglé sur une autre chaîne.' : ''}`, '<button type="button" class="link" data-x="tw-off">Délier Twitch</button>');
   }
-  async function connectTwitch() {
-    const me = asking = ++asks;
-    const fail = (err) => { if (me === asking) { asking = 0; invoke('twitch_cancel'); paintFollows(); toast(String(err), 'bad'); } };
-    let c;
-    try { c = await invoke('twitch_start'); } catch (e) { return fail(e); }
-    if (me !== asking) return;
-    paintFollows(c.code);
-    const end = Date.now() + c.expires_in * 1000;
-    let miss = 0;
-    while (me === asking) {
-      await new Promise((r) => setTimeout(r, c.interval * 1000));
-      if (me !== asking) return;
-      if (Date.now() > end) return fail('Le code Twitch a expiré : clique à nouveau sur « Connecter Twitch ».');
-      let login = null;
-      try { login = await invoke('twitch_poll'); miss = 0; } catch (e) {
-        // Coupure d'Internet passagère : la demande reste valable.
-        if (/^réseau/.test(String(e)) && ++miss < 5) continue;
-        return fail(e);
-      }
-      if (me !== asking) return;
-      if (!login) { paintFollows(c.code); continue; } // la carte a pu être redessinée entre-temps
-      asking = 0;
-      window.useChannel(login);
-      if (await saveCfg()) toast(`Twitch connecté : chat, alertes et follows de twitch.tv/${login}.`, 'good');
-      return renderAlertsCard();
-    }
-  }
+  // Compte lié pendant que la carte est ouverte : la chaîne a pu changer.
+  let shownFor = null;
+  Twitch.watch(() => {
+    const now = Twitch.linked() ? Twitch.state.login : '';
+    if (shownFor !== null && now && now !== shownFor && $('#ac-follow')) { shownFor = now; renderAlertsCard(); return; }
+    shownFor = now;
+    paintFollows();
+  });
 
   // Le vrai chat, lu par la même page que dans OBS : si un message s'affiche ici, il s'affichera là-bas.
   function liveChat() {
@@ -125,7 +101,7 @@
       }
       if (st.channel) {
         body.innerHTML = `
-          <div class="ac-line ok">${CHECK_ICONS.ok}<span>Chat et alertes de <b>twitch.tv/${esc(st.channel)}</b> (abonnements, raids, bits), en direct.</span></div>
+          <div class="ac-line ok">${CHECK_ICONS.ok}<span>Chat et alertes de <b>twitch.tv/${esc(st.channel)}</b> (subs, raids, bits), en direct.</span></div>
           <div class="row start">
             <button type="button" class="btn small primary" data-x="live-chat">Tester mon chat</button>
             <button type="button" class="btn small primary" data-x="test">Tester une alerte</button>
@@ -263,14 +239,11 @@
     const x = b.dataset.x, box = b.closest('.ac-url');
     switch (x) {
       case 'live-chat': return liveChat();
-      case 'tw-connect': b.disabled = true; return connectTwitch();
-      case 'tw-reopen': return invoke('twitch_reopen').catch((err) => toast(String(err), 'bad'));
-      case 'tw-cancel': asking = 0; invoke('twitch_cancel'); return paintFollows();
+      case 'tw-connect': b.disabled = true; return Twitch.connect();
+      case 'tw-reopen': return Twitch.reopen();
+      case 'tw-cancel': return Twitch.stop();
       case 'tw-links': AC.mode = 'custom'; paint(); { const g = $('.ac-guide'); if (g) g.open = true; } return;
-      case 'tw-off':
-        if (!(await confirmBox('Déconnecter Twitch ?', 'Les alertes de follow s\'arrêtent. Le chat et les autres alertes continuent.', 'Déconnecter'))) return;
-        try { await invoke('twitch_disconnect'); toast('Twitch déconnecté.', 'good'); } catch (err) { toast(String(err), 'bad'); }
-        return loadFollows();
+      case 'tw-off': return Twitch.unlink();
       case 'use-channel': return saveChannel($('#ac-channel').value);
       case 'change-channel':
         AC.st.channel = null;

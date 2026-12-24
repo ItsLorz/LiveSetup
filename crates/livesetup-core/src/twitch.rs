@@ -1,5 +1,5 @@
-//! Connexion Twitch **facultative**, pour les alertes de follow : Twitch n'annonce pas les follows sur
-//! le chat (IRC), il faut l'autorisation du streamer. Tout le reste (chat, subs, raids, bits) marche
+//! Compte Twitch lié, **facultatif** : alertes de follow et vrai nombre de followers. Twitch n'annonce pas
+//! les follows sur le chat (IRC), il faut l'autorisation du streamer. Tout le reste (chat, subs, raids, bits) marche
 //! sans compte.
 //!
 //! - Autorisation par code (« Device Code Grant Flow », client public) : LiveSetup ne voit jamais le
@@ -7,12 +7,13 @@
 //!   <https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow>
 //! - Une seule permission, en lecture : `moderator:read:followers`.
 //! - Les jetons sont chiffrés (DPAPI, [`crate::secrets`]) : ni config.toml, ni preset, ni journal, ni page.
-//! - Le daemon relit la liste des derniers follows ([`Watch`]) et envoie l'alerte aux overlays. Lui
-//!   seul renouvelle les jetons (un jeton de renouvellement ne sert qu'une fois).
+//! - Le daemon relit la liste des derniers follows ([`Watch`]) et envoie l'alerte aux overlays. Quand il
+//!   ne surveille pas (OBS fermé), l'interface relit elle-même le total ([`refresh_total`]). Un jeton de
+//!   renouvellement ne sert qu'une fois : un verrou ([`lock`]) empêche les deux de le faire ensemble.
 //!
 //! VERIFY(Twitch) : enchaînement écrit d'après la documentation et testé sur un faux serveur.
 
-use crate::error::{Error, Result};
+use crate::error::{Error, IoCtx, Result};
 use crate::http::{self, encode, Response};
 use crate::paths::AppPaths;
 use crate::{secrets, util};
@@ -185,6 +186,19 @@ impl Api {
         }
     }
 
+    /// Nom affiché et adresse de la photo du compte lié. Aucune permission en plus.
+    pub fn me(&self, s: &Session) -> std::result::Result<(String, String), Fail> {
+        let r = http::request("GET", &format!("{}/users", self.helix), &[("Authorization", &format!("Bearer {}", s.access)), ("Client-Id", &self.client_id)], None)?;
+        match r.status {
+            200 => {
+                let v = parse(&r)?;
+                Ok((text(&v["data"][0], "display_name")?, text(&v["data"][0], "profile_image_url")?))
+            }
+            401 => Err(Fail::Denied),
+            _ => Err(refused(&r).into()),
+        }
+    }
+
     pub fn revoke(&self, s: &Session) {
         let _ = http::request("POST", &format!("{}/revoke", self.id), &[], Some(&[("client_id", &self.client_id), ("token", &s.access)]));
     }
@@ -199,7 +213,51 @@ pub fn save(app: &AppPaths, s: &Session) -> Result<()> {
     secrets::store(&secrets::dir(app), SECRET, &serde_json::to_string(s).map_err(|e| Error::Other(e.to_string()))?)
 }
 pub fn forget(app: &AppPaths) -> Result<()> {
+    let _ = std::fs::remove_file(total_file(app));
     secrets::remove(&secrets::dir(app), SECRET)
+}
+
+/// Un seul programme à la fois lit et renouvelle la session. Libéré avec la valeur, ou avec le processus.
+fn lock(app: &AppPaths) -> Result<std::fs::File> {
+    let p = app.state_dir.join("twitch.lock");
+    let f = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(&p).ctx(&p)?;
+    f.lock().ctx(&p)?;
+    Ok(f)
+}
+
+/// Dernier total lu, avec le compte auquel il appartient. Pas un secret : il est affiché en live.
+fn total_file(app: &AppPaths) -> std::path::PathBuf {
+    app.state_dir.join("twitch-followers.json")
+}
+fn store_total(app: &AppPaths, user_id: &str, n: u64) {
+    let _ = util::write_atomic(&total_file(app), serde_json::json!({ "user_id": user_id, "followers": n }).to_string().as_bytes());
+}
+pub fn total(app: &AppPaths, s: &Session) -> Option<u64> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(total_file(app)).ok()?).ok()?;
+    (v["user_id"] == s.user_id.as_str()).then(|| v["followers"].as_u64()).flatten()
+}
+
+/// Relit le total maintenant (interface, quand le daemon ne surveille pas). `None` : compte non lié.
+pub fn refresh_total(app: &AppPaths, api: &Api) -> Result<Option<u64>> {
+    let mut w = Watch::default();
+    check(app, api, &mut w, false)?;
+    Ok(w.total)
+}
+
+/// Adresse acceptée pour la photo du compte : le serveur d'images de Twitch, rien d'autre.
+pub fn is_picture(url: &str) -> bool {
+    url.starts_with("https://static-cdn.jtvnw.net/")
+}
+
+/// Nom affiché et photo du compte lié, pour le profil LiveSetup.
+pub fn identity(app: &AppPaths, api: &Api) -> Result<(String, Vec<u8>)> {
+    let s = load(app, &api.client_id).filter(|s| !s.expired).ok_or_else(|| Error::Other("aucun compte Twitch lié".into()))?;
+    let (name, url) = api.me(&s).map_err(|f| match f {
+        Fail::Denied => Error::Other("Twitch demande de reconnecter le compte".into()),
+        Fail::Other(e) => e,
+    })?;
+    let bytes = http::download(&url, 4 * 1024 * 1024, &is_picture, &mut |_, _| {})?;
+    Ok((name, bytes))
 }
 
 /// Repère les nouveaux follows entre deux relevés. Le premier relevé sert de point de départ : les
@@ -233,6 +291,7 @@ impl Watch {
 /// Un relevé complet : follows, avec renouvellement du jeton au besoin. `force` : vérification horaire.
 /// `Ok(None)` : pas de connexion Twitch (jamais faite, retirée, ou périmée).
 pub fn check(app: &AppPaths, api: &Api, watch: &mut Watch, force: bool) -> Result<Option<Vec<Follower>>> {
+    let _one = lock(app)?;
     let Some(mut s) = load(app, &api.client_id).filter(|s| !s.expired) else {
         *watch = Watch::default();
         return Ok(None);
@@ -258,6 +317,9 @@ pub fn check(app: &AppPaths, api: &Api, watch: &mut Watch, force: bool) -> Resul
         }
         match api.followers(&s) {
             Ok((list, total)) => {
+                if let Some(n) = total.filter(|_| total != watch.total) {
+                    store_total(app, &s.user_id, n);
+                }
                 watch.total = total.or(watch.total);
                 return Ok(Some(watch.feed(&list)));
             }
@@ -357,7 +419,8 @@ mod tests {
 
         let mut w = Watch::default();
         assert!(check(&app, &api, &mut w, false).unwrap().unwrap().is_empty(), "les anciens follows ne sont pas annoncés");
-        assert_eq!(w.total, Some(9), "total pour la barre d'objectif");
+        assert_eq!((w.total, total(&app, &s)), (Some(9), Some(9)), "total pour la barre d'objectif, gardé pour l'interface");
+        assert_eq!(total(&app, &Session { user_id: "43".into(), ..(*s).clone() }), None, "jamais le total d'un autre compte");
         let new = check(&app, &api, &mut w, false).unwrap().unwrap();
         assert_eq!(new.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Nouveau"]);
         let new = check(&app, &api, &mut w, false).unwrap().unwrap();
@@ -396,6 +459,29 @@ mod tests {
         assert!(check(&app, &api, &mut w, true).unwrap().is_none(), "périmée : plus aucun appel");
         forget(&app).unwrap();
         assert!(load(&app, &api.client_id).is_none());
+    }
+
+    /// L'interface relit le total elle-même, jeton périmé compris, sans déconnecter le compte.
+    #[test]
+    fn interface_refreshes_the_total_and_reads_the_profile() {
+        let app = tmp();
+        let s = Session { client_id: "clientdetest0123456789".into(), access: "a".into(), refresh: "r".into(), user_id: "42".into(), login: "moi".into(), expired: false };
+        let (api, script, _) = fake(vec![
+            ("GET /channels/followers", 401, "{}".into()),
+            ("POST /token", 200, TOKEN.into()),
+            ("GET /channels/followers", 200, list(&[])),
+            ("GET /users", 200, r#"{"data":[{"display_name":"Moi","profile_image_url":"https://exemple.fr/photo.png"}]}"#.into()),
+        ]);
+        assert_eq!(refresh_total(&app, &api).unwrap(), None, "compte non lié : aucun appel");
+        save(&app, &s).unwrap();
+        assert_eq!(refresh_total(&app, &api).unwrap(), Some(9));
+        let s = load(&app, &api.client_id).unwrap();
+        assert_eq!((total(&app, &s), s.refresh.as_str()), (Some(9), "renouv1"));
+        assert!(identity(&app, &api).is_err(), "photo hors de Twitch refusée");
+        assert!(script.lock().unwrap().is_empty());
+        assert!(is_picture("https://static-cdn.jtvnw.net/jtv_user_pictures/x.png") && !is_picture("https://static-cdn.jtvnw.net.pirate.tld/x.png"));
+        forget(&app).unwrap();
+        assert_eq!(total(&app, &s), None);
     }
 
     /// Vrai Twitch, sans compte (lancé à la main : `cargo test -- --ignored real_twitch`).

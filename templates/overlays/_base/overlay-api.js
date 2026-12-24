@@ -12,7 +12,8 @@
        configure(cfg)                     // même forme que config (thème, pseudo, compte à rebours)
        setCountdown(sec)                  // relance le compte à rebours (Starting Soon) → 'countdown'
        triggerAlert(payload)              // { kind: sub|gift|raid|bits, kicker, name, detail, msg, test } → 'alert'
-       setGoal(g)                         // barre d'objectif : { followers } (total Twitch) ou { title, now, max } → 'goal'
+       setGoal(g)                         // barre d'objectif : { followers } (total Twitch), { tiktok } (total TikTok)
+                                          //   ou { title, now, max } → 'goal'
        setSafeZones(enabled)              // repères de cadrage (titre/action 16:9, interface TikTok 9:16)
        on(event, fn) / off(event, fn)
        loop(fn(dt, t)) → stop()           // boucle rAF partagée : dt borné à 50 ms, arrêtée page
@@ -166,6 +167,7 @@
       }
       emit('goal', {
         title: typeof g.title === 'string' ? g.title.slice(0, 40) : '',
+        tiktok: g.tiktok == null ? null : n(g.tiktok),
         now: g.now == null ? null : n(g.now), max: g.max == null ? null : n(g.max),
       });
     },

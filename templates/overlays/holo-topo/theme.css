@@ -111,6 +111,29 @@
 .ht .progress { margin-top: 1.8rem; height: .5rem; background: var(--hair); }
 .ht .progress > i { background: linear-gradient(90deg, var(--holo)); }
 
+/* ── Barre d'objectif : en page (--g en rem) ou seule dans sa source (goal.html) ─
+   Filet blanc à gauche, coin coupé, nombre en grand ; la jauge se remplit de lumière iridescente. */
+.goal {
+  --g: 1rem; position: relative; width: calc(44 * var(--g)); height: calc(8.8 * var(--g)); padding: calc(1.2 * var(--g)) calc(2 * var(--g)) 0 calc(2.2 * var(--g));
+  display: grid; grid-template: calc(3.4 * var(--g)) auto / 1fr auto; align-content: start; align-items: center; row-gap: calc(1 * var(--g));
+  color: var(--w); background: linear-gradient(90deg, var(--w) calc(.6 * var(--g)), rgba(var(--bg-rgb), .9) 0);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.8 * var(--g)), calc(100% - 1.8 * var(--g)) 100%, 0 100%);
+}
+.goal-t { font: 800 calc(1.75 * var(--g))/1.3 var(--ui); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goal-t::before { content: "// "; color: var(--accent-2); }
+.goal-n { margin-left: calc(1.4 * var(--g)); font: 700 calc(1.75 * var(--g))/1 var(--ui); color: var(--g1); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.goal-now { font: 900 calc(3 * var(--g))/1 var(--display); letter-spacing: -.02em; color: var(--w); }
+.goal-n b { font-weight: 700; }
+.goal-b { grid-column: 1 / -1; position: relative; height: calc(1.3 * var(--g)); overflow: hidden; background: var(--hair); clip-path: polygon(0 0, 100% 0, 100% 30%, calc(100% - .9 * var(--g)) 100%, 0 100%); }
+.goal-b i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--holo)); clip-path: inset(0 calc(100% - 100% * var(--p, 0)) 0 0); transition: clip-path 1.4s var(--ease-out); }
+.goal.full .goal-now { color: var(--accent-2); }
+.goal.bump .goal-now { animation: ht-bump .7s var(--ease-out); }
+@keyframes ht-bump { 0% { transform: none; } 30% { transform: translateY(-14%); color: var(--accent-2); } 100% { transform: none; } }
+.goal-now { display: inline-block; }
+.ht-copy .goal { flex: none; margin-top: 3.4rem; animation: ht-in 1s var(--ease-out) .7s both; }
+.ht-copy:has(.goal) .title { max-height: 31rem; }
+.goalb .goal { --g: min(calc(100vw / 44), calc(100vh / 8.8)); position: absolute; left: 0; top: 0; }
+
 /* Pause : miroir */
 .scr-brb .holo { left: -3rem; top: 4rem; }
 .scr-brb .ht-copy { left: auto; right: var(--m-x); width: 88rem; }
@@ -132,6 +155,8 @@
   .scr-brb .holo { left: -14rem; top: 107rem; width: 104rem; height: 104rem; }
   .ht-copy, .scr-brb .ht-copy { left: var(--m-x); right: auto; top: 40rem; bottom: 82rem; width: 93rem; justify-content: center; }
   .ht .title { --cap: 17; max-height: 40rem; }
+  .ht-copy:has(.goal) .title { max-height: 27rem; }
+  .ht-copy .goal { --g: 1.2rem; margin-top: 2.6rem; }
   .ht .subtitle { margin-top: 2.6rem; max-width: 76rem; font-size: 2.6rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ht-count { margin-top: 2.6rem; gap: 2.4rem; }
   .ht .timer { font-size: 12.6rem; padding: 1rem 2.8rem 1.8rem 2.2rem; }

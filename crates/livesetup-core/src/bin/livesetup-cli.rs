@@ -276,12 +276,12 @@ fn run(a: &Args) -> Result<()> {
             let theme = base.overlay.as_ref().map(|o| overlay::pick_theme(&cfg.branding.theme, &o.theme)).unwrap_or("");
             let format = livesetup_core::layout::Format::parse(&cfg.format);
             let mut p = livesetup_core::layout::adapt(&base, format, theme);
-            if cfg.branding.shows_goal(theme) {
+            if cfg.branding.goal.enabled {
                 livesetup_core::layout::add_goal(&mut p, format, theme);
             }
             let o = p.overlay.as_ref().ok_or_else(|| Error::Other("ce preset n'a pas d'overlays".into()))?;
             let theme = overlay::pick_theme(&cfg.branding.theme, &o.theme);
-            let files = overlay::render_set(theme, &o.elements, &cfg.branding, assets.as_deref())?;
+            let files = overlay::render_set(theme, &o.elements, &cfg.branding.for_format(format), assets.as_deref())?;
             let out = a.out.clone().unwrap_or_else(|| app.overlays_dir().join(format!("{id}-apercu")));
             let map = overlay::write_set(&out, &files)?;
             for (el, f) in map {

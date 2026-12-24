@@ -48,7 +48,7 @@
   // Prévient le look (effets d'entrée et de sortie, ex. relax-deluxe/alert-fx.js).
   function phase(name) { card.dispatchEvent(new CustomEvent('ls-alert', { detail: name })); }
 
-  // Objectif « abonnés » : compteur lu par goal.js. Clé propre au dossier et à l'objectif : la page
+  // Objectif « subs » : compteur lu par goal.js. Clé propre au dossier et à l'objectif : la page
   // d'alertes du format vertical compte de son côté, jamais deux fois le même abonnement.
   var goalKey = document.body.getAttribute('data-goal-key');
   if (goalKey) goalKey += location.pathname.replace(/[^/]*$/, '');
@@ -109,11 +109,11 @@
     switch (t['msg-id']) {
       case 'sub':
         countSubs(1);
-        push({ kind: 'sub', kicker: 'Nouvel abonné', name: who(t), detail: plan ? 'Abonnement ' + plan : 'Merci pour le soutien !', msg: m.trailing });
+        push({ kind: 'sub', kicker: 'Nouveau sub', name: who(t), detail: plan ? 'Sub ' + plan : 'Merci pour le soutien !', msg: m.trailing });
         break;
       case 'resub':
         var months = parseInt(t['msg-param-cumulative-months'], 10) || 0;
-        push({ kind: 'sub', kicker: 'Réabonnement', name: who(t), detail: months ? months + ' mois d\u2019abonnement' : 'Merci pour la fidélité !', msg: m.trailing });
+        push({ kind: 'sub', kicker: 'Resub', name: who(t), detail: months ? months + ' mois de sub' : 'Merci pour la fidélité !', msg: m.trailing });
         break;
       case 'submysterygift':
         var n = parseInt(t['msg-param-mass-gift-count'], 10) || 1;
@@ -122,19 +122,19 @@
         var g = giftSuppress[login];
         countSubs(n);
         giftSuppress[login] = { n: (g && Date.now() < g.until ? g.n : 0) + n, until: Date.now() + 60000 };
-        push({ kind: 'gift', kicker: 'Abonnements offerts', name: who(t), detail: n + ' abonnement' + (n > 1 ? 's' : '') + ' offert' + (n > 1 ? 's' : '') + ' à la commu !' });
+        push({ kind: 'gift', kicker: n > 1 ? 'Subs offerts' : 'Sub offert', name: who(t), detail: n + ' sub' + (n > 1 ? 's' : '') + ' offert' + (n > 1 ? 's' : '') + ' à la commu !' });
         break;
       case 'subgift':
         var lot = giftSuppress[login];
         if (lot && lot.n > 0 && Date.now() < lot.until) { lot.n--; break; } // déjà annoncé en lot
         delete giftSuppress[login];
         countSubs(1);
-        push({ kind: 'gift', kicker: 'Abonnement offert', name: who(t), detail: 'à ' + (t['msg-param-recipient-display-name'] || 'un viewer') });
+        push({ kind: 'gift', kicker: 'Sub offert', name: who(t), detail: 'à ' + (t['msg-param-recipient-display-name'] || 'un viewer') });
         break;
       case 'giftpaidupgrade':
       case 'anongiftpaidupgrade':
       case 'primepaidupgrade':
-        push({ kind: 'sub', kicker: 'Abonnement prolongé', name: who(t), detail: 'Merci pour le soutien !' });
+        push({ kind: 'sub', kicker: 'Sub prolongé', name: who(t), detail: 'Merci pour le soutien !' });
         break;
       case 'raid':
         var v = parseInt(t['msg-param-viewerCount'], 10) || 0;
@@ -148,9 +148,9 @@
 
   if (TW.demo()) {
     var demo = [
-      { kind: 'sub', kicker: 'Nouvel abonné', name: 'Kaelyn', detail: 'Abonnement Tier 1' },
+      { kind: 'sub', kicker: 'Nouveau sub', name: 'Kaelyn', detail: 'Sub Tier 1' },
       { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !' },
-      { kind: 'gift', kicker: 'Abonnements offerts', name: 'NoxFR', detail: '5 abonnements offerts à la commu !' },
+      { kind: 'gift', kicker: 'Subs offerts', name: 'NoxFR', detail: '5 subs offerts à la commu !' },
       { kind: 'bits', kicker: 'Bits', name: 'pixel_tom', detail: '500 bits envoyés', msg: 'Allez on lâche rien !' },
     ];
     var i = 0;

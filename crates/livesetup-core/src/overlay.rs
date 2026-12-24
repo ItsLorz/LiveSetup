@@ -20,13 +20,12 @@ use std::path::{Path, PathBuf};
 /// scènes verticales par [`crate::layout::adapt`]. `just_chatting` : décor de la scène Just
 /// Chatting, sous la capture d'écran et la caméra.
 /// Barre d'objectif seule (scènes de jeu et Just Chatting) : ajoutée par [`crate::layout::add_goal`]
-/// pour les looks `deluxe`, jamais écrite dans un style.
+/// quel que soit le look, jamais écrite dans un style.
 pub const GOAL: &str = "goal";
 
-/// Pages d'overlay d'un look : [`ELEMENTS`], plus la barre d'objectif s'il en a une.
-pub fn elements_of(theme: &str) -> Vec<String> {
-    let goal = is_deluxe(theme).then_some(GOAL);
-    ELEMENTS.iter().copied().chain(goal).map(String::from).collect()
+/// Toutes les pages d'overlay : [`ELEMENTS`], plus la barre d'objectif.
+pub fn all_elements() -> Vec<String> {
+    ELEMENTS.iter().copied().chain([GOAL]).map(String::from).collect()
 }
 
 pub const ELEMENTS: &[&str] = &["webcam_frame", "starting_soon", "brb", "ending", "info_bar", "chat", "alerts", "backdrop", "just_chatting"];
@@ -52,7 +51,7 @@ const BASE: &[(&str, &str)] = &[
     ("chat.js", include_str!("../../../templates/overlays/_base/chat.js")),
     ("alerts.js", include_str!("../../../templates/overlays/_base/alerts.js")),
     ("overlay-api.js", include_str!("../../../templates/overlays/_base/overlay-api.js")),
-    // Barre d'objectif des looks `deluxe` : la page n'est rendue que si elle est demandée.
+    // Barre d'objectif : la page n'est rendue que si elle est demandée.
     ("goal.html", include_str!("../../../templates/overlays/_base/goal.html")),
     ("goal.js", include_str!("../../../templates/overlays/_base/goal.js")),
     ("theme.js", include_str!("../../../templates/overlays/_base/theme.js")),
@@ -79,7 +78,7 @@ pub struct ThemeInfo {
     pub palettes: &'static [Palette],
     /// Textes suggérés : titre puis texte sous le titre des écrans Starting Soon, Pause et Fin.
     pub texts: [&'static str; 6],
-    /// Barre d'objectif et titres coupés par « / » (réglages « Plus d'options »).
+    /// Titres coupés en lignes par « / ».
     pub deluxe: bool,
     /// Alertes en blocs avec effets au choix ([`ALERT_FX`]).
     pub alert_fx: bool,
@@ -220,7 +219,7 @@ pub fn canonical_theme(id: &str) -> Option<&'static str> {
     THEMES.iter().find(|t| t.id == id).map(|t| t.id)
 }
 
-/// Le look a-t-il la barre d'objectif ?
+/// Le look coupe-t-il ses titres par « / » ?
 pub fn is_deluxe(id: &str) -> bool {
     THEMES.iter().any(|t| t.id == id && t.deluxe)
 }
@@ -250,24 +249,45 @@ pub struct Social {
 /// double fantôme. Combinables, dessinés par `alert-fx.js`.
 pub const ALERT_FX: &[&str] = &["bloom", "split", "crt", "vhs", "ghost"];
 
-pub const GOAL_KINDS: &[&str] = &["followers", "subs", "custom"];
+/// Objectifs proposés dans l'interface.
+pub const GOAL_CHOICES: &[&str] = &["followers", "subs"];
+/// Objectif des pages 9:16 ([`Branding::for_format`]) : jamais choisi à la main ni enregistré.
+const GOAL_TIKTOK: &str = "tiktok";
 
-/// Barre d'objectif des looks `deluxe`.
+/// Barre d'objectif. Un seul réglage pour les deux plateformes, mais jamais le même nombre : les pages
+/// 16:9 suivent Twitch, les pages 9:16 suivent TikTok (`tiktok_*`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields, default)]
 pub struct Goal {
     pub enabled: bool,
-    /// `followers` (total suivi une fois Twitch connecté), `subs` (abonnements comptés par les
-    /// alertes, en plus de `current`) ou `custom` (valeurs fixes).
+    /// `followers` (vrai total Twitch une fois le compte lié) ou `subs` (comptés par les alertes, en
+    /// plus de `current`).
     pub kind: String,
     pub label: String,
+    /// Followers : dernier total lu chez Twitch, affiché en attendant le suivi en direct.
     pub current: u32,
     pub target: u32,
+    /// Followers TikTok, saisis à la main : TikTok ne les donne pas sans application validée par lui.
+    pub tiktok_current: u32,
+    pub tiktok_target: u32,
+}
+
+impl Goal {
+    /// Réglages d'une version précédente : l'objectif « Libre » n'existe plus, « abonnés » s'écrit « subs ».
+    pub fn upgrade(&mut self) {
+        if !GOAL_CHOICES.contains(&self.kind.as_str()) {
+            self.kind = "followers".into();
+            self.label = Goal::default().label;
+        }
+        if self.label.trim() == "Objectif abonnés" {
+            self.label = "Objectif subs".into();
+        }
+    }
 }
 
 impl Default for Goal {
     fn default() -> Self {
-        Goal { enabled: true, kind: "followers".into(), label: "Objectif followers".into(), current: 0, target: 100 }
+        Goal { enabled: true, kind: "followers".into(), label: "Objectif followers".into(), current: 0, target: 100, tiktok_current: 0, tiktok_target: 100 }
     }
 }
 
@@ -292,7 +312,7 @@ pub struct Branding {
     pub theme: String,
     /// Compte à rebours de l'écran « Starting Soon » en minutes (0 = masqué).
     pub countdown_minutes: u32,
-    /// Barre d'objectif (looks `deluxe`).
+    /// Barre d'objectif.
     pub goal: Goal,
     /// Effets des alertes, parmi [`ALERT_FX`] (looks `alert_fx`).
     pub alert_fx: Vec<String>,
@@ -378,13 +398,13 @@ impl Branding {
             e.push("compte à rebours : 120 minutes maximum".into());
         }
         let g = &self.goal;
-        if !GOAL_KINDS.contains(&g.kind.as_str()) {
+        if !GOAL_CHOICES.contains(&g.kind.as_str()) && g.kind != GOAL_TIKTOK {
             e.push(format!("objectif « {} » inconnu", g.kind));
         }
         if g.label.chars().count() > 40 {
             e.push("nom de l'objectif trop long (40 max)".into());
         }
-        if !(1..=10_000_000).contains(&g.target) || g.current > 10_000_000 {
+        if [g.target, g.tiktok_target].iter().any(|t| !(1..=10_000_000).contains(t)) || g.current.max(g.tiktok_current) > 10_000_000 {
             e.push("objectif : un nombre entre 1 et 10 000 000".into());
         }
         if let Some(f) = self.alert_fx.iter().find(|f| !ALERT_FX.contains(&f.as_str())) {
@@ -395,9 +415,18 @@ impl Branding {
 }
 
 impl Branding {
-    /// La barre d'objectif est-elle affichée avec ce look ?
-    pub fn shows_goal(&self, theme: &str) -> bool {
-        self.goal.enabled && is_deluxe(theme)
+    /// Marque telle qu'elle doit être rendue pour ce format. 9:16 = TikTok : l'objectif y suit les
+    /// followers TikTok, jamais ceux de Twitch.
+    pub fn for_format(&self, format: crate::layout::Format) -> Branding {
+        let mut b = self.clone();
+        if format == crate::layout::Format::Vertical {
+            let g = &mut b.goal;
+            if g.kind != "followers" {
+                g.label = Goal::default().label; // « Objectif subs » n'a pas de sens sur TikTok
+            }
+            (g.kind, g.current, g.target) = (GOAL_TIKTOK.into(), g.tiktok_current, g.tiktok_target);
+        }
+        b
     }
 
     /// Chaîne Twitch lue par le chat et les alertes : réseau « twitch » des réseaux renseignés,
@@ -495,26 +524,27 @@ fn socials_html(b: &Branding) -> String {
         .collect()
 }
 
-/// Compteur d'abonnements propre à cet objectif (clé du stockage local d'OBS, complétée par le dossier
+/// Compteur propre à cet objectif, subs ou TikTok (clé du stockage local d'OBS, complétée par le dossier
 /// de la page) : changer l'objectif repart de la nouvelle valeur saisie.
-fn goal_key(b: &Branding, theme: &str) -> String {
-    if b.shows_goal(theme) && b.goal.kind == "subs" {
-        format!("livesetup.subs.{}.{}:", b.goal.current, b.goal.target)
+fn goal_key(b: &Branding) -> String {
+    let g = &b.goal;
+    if g.enabled && g.kind != "followers" {
+        format!("livesetup.{}.{}.{}:", g.kind, g.current, g.target)
     } else {
         String::new()
     }
 }
 
 /// Barre d'objectif (lue et mise à jour par `goal.js`), vide si elle est désactivée.
-fn goal_html(b: &Branding, theme: &str) -> String {
-    if !b.shows_goal(theme) {
+fn goal_html(b: &Branding) -> String {
+    if !b.goal.enabled {
         return String::new();
     }
     let g = &b.goal;
     let label = escape_html(if g.label.trim().is_empty() { "Objectif" } else { g.label.trim() });
     format!(
         r#"<div class="goal" data-goal="{}" data-kind="{}" data-title="{label}" data-now="{now}" data-max="{max}"><span class="goal-t">{label}</span><span class="goal-n"><span class="goal-now">{now}</span> / <b class="goal-max">{max}</b></span><div class="goal-b"><i></i></div></div>"#,
-        escape_html(&goal_key(b, theme)),
+        escape_html(&goal_key(b)),
         escape_html(&g.kind),
         now = g.current,
         max = g.target
@@ -647,11 +677,11 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
             ("theme", theme_label(theme).to_string()),
             ("twitch", b.twitch_channel().unwrap_or_default()),
             ("alert_fx", b.alert_fx.join(" ")),
-            ("goal_key", goal_key(b, theme)),
+            ("goal_key", if b.goal.kind == "subs" { goal_key(b) } else { String::new() }),
         ]
         .into_iter()
         .collect();
-        let raw: BTreeMap<&str, String> = [("socials", socials.clone()), ("goal", goal_html(b, theme))].into_iter().collect();
+        let raw: BTreeMap<&str, String> = [("socials", socials.clone()), ("goal", goal_html(b))].into_iter().collect();
         let page = render(tpl, &vars, &raw).map_err(|e| Error::Other(format!("{theme}/{name} : {e}")))?;
         out.push((name.clone(), if name.ends_with(".html") { with_csp(page) } else { page }));
     }
@@ -853,14 +883,14 @@ mod tests {
         assert!(get("ending.html").contains("class=\"signature\""));
     }
 
-    /// Barre d'objectif, effets d'alerte : présents avec un look `deluxe`, absents ailleurs.
+    /// Barre d'objectif dans tous les looks ; effets d'alerte avec Relax Deluxe seulement.
     #[test]
     fn goal_and_alert_effects_follow_the_look() {
         let mut b = Branding::default();
-        b.goal = Goal { enabled: true, kind: "subs".into(), label: "Objectif <subs>".into(), current: 12, target: 50 };
+        b.goal = Goal { enabled: true, kind: "subs".into(), label: "Objectif <subs>".into(), current: 12, target: 50, ..Goal::default() };
         b.alert_fx = vec!["crt".into(), "vhs".into()];
-        let page = |b: &Branding, t: &str, n: &str| render_set(t, &elements_of(t), b, None).unwrap().into_iter().find(|(f, _)| f == n).map(|(_, c)| c);
-        for t in THEMES.iter().filter(|t| t.deluxe) {
+        let page = |b: &Branding, t: &str, n: &str| render_set(t, &all_elements(), b, None).unwrap().into_iter().find(|(f, _)| f == n).map(|(_, c)| c);
+        for t in THEMES {
             for n in ["goal.html", "starting_soon.html", "brb.html", "ending.html"] {
                 let p = page(&b, t.id, n).unwrap();
                 assert!(p.contains(r#"data-now="12" data-max="50""#) && p.contains("Objectif &lt;subs&gt;"), "{} {n}", t.id);
@@ -869,7 +899,22 @@ mod tests {
         }
         let al = page(&b, "relax-deluxe", "alerts.html").unwrap();
         assert!(al.contains(r#"data-fx="crt vhs""#) && al.contains(r#"data-goal-key="livesetup.subs.12.50:""#));
-        assert!(page(&b, "holo-topo", "goal.html").is_none() && !page(&b, "holo-topo", "brb.html").unwrap().contains("data-goal"));
+        // 9:16 : les followers TikTok, jamais le nombre ni l'objectif de Twitch.
+        (b.goal.tiktok_current, b.goal.tiktok_target) = (340, 500);
+        let v = b.for_format(crate::layout::Format::Vertical);
+        assert_eq!(b.for_format(crate::layout::Format::Horizontal), b);
+        for t in THEMES {
+            let p = page(&v, t.id, "goal.html").unwrap();
+            assert!(p.contains(r#"data-kind="tiktok""#) && p.contains(r#"data-now="340" data-max="500""#) && p.contains("Objectif followers") && !p.contains("subs"), "{}", t.id);
+            assert!(page(&v, t.id, "alerts.html").unwrap().contains(r#"data-goal-key="""#), "{} : un sub Twitch ne compte pas sur TikTok", t.id);
+        }
+        // Réglages d'avant : « Libre » disparaît, « abonnés » s'écrit « subs ».
+        let mut old = Goal { kind: "custom".into(), label: "Objectif du live".into(), current: 3, ..Goal::default() };
+        old.upgrade();
+        assert_eq!((old.kind.as_str(), old.label.as_str()), ("followers", "Objectif followers"));
+        let mut old = Goal { kind: "subs".into(), label: "Objectif abonnés".into(), ..Goal::default() };
+        old.upgrade();
+        assert_eq!((old.kind.as_str(), old.label.as_str()), ("subs", "Objectif subs"));
         b.goal.enabled = false;
         assert!(!page(&b, "relax-deluxe", "brb.html").unwrap().contains("data-goal="));
         assert!(page(&b, "relax-deluxe", "alerts.html").unwrap().contains(r#"data-goal-key="""#));

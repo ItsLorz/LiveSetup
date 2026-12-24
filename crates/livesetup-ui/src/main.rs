@@ -498,7 +498,7 @@ async fn preview_layout(preset_id: String, format: String, theme: String, goal: 
         let theme = overlay::canonical_theme(&theme).unwrap_or(overlay::THEMES[0].id);
         let format = Format::parse(&format);
         let mut p = livesetup_core::layout::adapt(&p, format, theme);
-        if goal && overlay::is_deluxe(theme) {
+        if goal {
             livesetup_core::layout::add_goal(&mut p, format, theme);
         }
         Ok(livesetup_core::layout::preview(&p))
@@ -532,7 +532,7 @@ fn transition_store(request: tauri::ipc::Request<'_>) -> R<()> {
     transition::store(&AppPaths::detect().map_err(e)?, key, bytes).map_err(e)
 }
 
-fn overlay_response(app: &tauri::AppHandle, path: &str) -> Response<Cow<'static, [u8]>> {
+fn overlay_response(app: &tauri::AppHandle, path: &str, vertical: bool) -> Response<Cow<'static, [u8]>> {
     let reply = |status: StatusCode, ctype: &str, body: Vec<u8>| {
         Response::builder()
             .status(status)
@@ -567,7 +567,7 @@ fn overlay_response(app: &tauri::AppHandle, path: &str) -> Response<Cow<'static,
     if !b.validate().is_empty() {
         b = Branding { theme: theme.to_string(), ..Default::default() };
     }
-    match overlay::render_set(theme, &overlay::elements_of(overlay::canonical_theme(theme).unwrap_or(theme)), &b, paths::assets_dir().as_deref()) {
+    match overlay::render_set(theme, &overlay::all_elements(), &b.for_format(if vertical { Format::Vertical } else { Format::Horizontal }), paths::assets_dir().as_deref()) {
         Ok(files) => match files.into_iter().find(|(n, _)| n == file) {
             Some((n, content)) => {
                 let ctype = if n.ends_with(".css") {
@@ -608,7 +608,9 @@ fn main() {
         .setup(|app| Ok(space::open_window(app)?))
         .manage(PreviewBranding(Mutex::new(Branding::default())))
         .register_uri_scheme_protocol("overlay", |ctx, req| {
-            overlay_response(ctx.app_handle(), req.uri().path())
+            // « fmt=v » : aperçu 9:16, donc les followers TikTok dans la barre d'objectif.
+            let vertical = req.uri().query().is_some_and(|q| q.split('&').any(|kv| kv == "fmt=v"));
+            overlay_response(ctx.app_handle(), req.uri().path(), vertical)
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
@@ -653,6 +655,8 @@ fn main() {
             update::update_check,
             update::update_install,
             twitch::twitch_state,
+            twitch::twitch_sync,
+            twitch::twitch_identity,
             twitch::twitch_start,
             twitch::twitch_poll,
             twitch::twitch_reopen,

@@ -1,5 +1,5 @@
 /* LiveSetup — transitions animées des looks : registre et lecture dans l'aperçu.
-   Chaque transition (ribbon.js, ink-slash.js, holo-wave.js, brush-slash.js) déclare un seul dessin, draw(ctx, w, h, t, couleurs),
+   Chaque transition (ribbon.js, ink-slash.js, holo-wave.js, brush-slash.js, paw-bloom.js) déclare un seul dessin, draw(ctx, w, h, t, couleurs),
    qui sert à deux endroits :
    - l'aperçu de l'étape 2 (Stinger.play, en direct) ;
    - le fichier WebM transparent joué par le Stinger d'OBS (transition-worker.js, image par image).

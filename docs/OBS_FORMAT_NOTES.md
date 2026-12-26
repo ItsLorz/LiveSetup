@@ -53,7 +53,7 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 | `bounds_type` 2 = SCALE_INNER, 3 = SCALE_OUTER, 1 = STRETCH ; `bounds_crop` | ✅ 3 + `bounds_crop` (rendu mesuré) ; 🔶 les autres |
 | Groupe : `groups[]`, id `group`, `custom_size` + `cx` / `cy`, élément lié par `source_uuid` ; OBS ramène la taille à celle du contenu | ✅ |
 | `current_transition` omis (nom localisé « Fondu ») ; `quick_transitions` omis | 🔶 OBS recrée ses transitions par défaut |
-| Relax Deluxe, Black and White (HOLO VIP et Team NGP : même mécanisme) : `transitions[{name, id: "obs_stinger_transition", settings{path, tp_type: 0, transition_point (ms), preload}}]` + `current_transition` = ce nom ; WebM VP9 avec `AlphaMode` | ✅ OBS 33.0.3 (lu par `GetCurrentSceneTransition`, enregistrement relu) |
+| Relax Deluxe, Black and White (HOLO VIP, Team NGP et Girly : même mécanisme) : `transitions[{name, id: "obs_stinger_transition", settings{path, tp_type: 0, transition_point (ms), preload}}]` + `current_transition` = ce nom ; WebM VP9 avec `AlphaMode` | ✅ OBS 33.0.3 (lu par `GetCurrentSceneTransition`, enregistrement relu) |
 | Filtres imbriqués dans `filters[]` de la source, mêmes champs qu'une source | 🔶 |
 
 ## Identifiants de types

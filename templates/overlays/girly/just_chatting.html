@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- LiveSetup — décor de la scène de discussion, sous l'écran partagé, la caméra et le chat (positions : layout.rs, INK_TALK_*) · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Discussion — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr gr jc" data-element="just_chatting">
+  <div class="bg" aria-hidden="true">
+    <div class="glw"><i></i><i></i></div>
+    <div class="pois"></div>
+    <div class="art a1" data-art="paw"></div>
+    <div class="art a2" data-art="ear"></div>
+    <div class="art a3" data-art="paw"></div>
+    <div class="art a4" data-art="ear"></div>
+    <div class="art a5" data-art="puffy"></div>
+    <div class="art a6" data-art="puffy"></div>
+    <div class="fl" data-floats></div>
+  </div>
+  <div class="jc-screen" aria-hidden="true"><div class="fr" data-frame data-pad="6"></div></div>
+  <section class="jc-sign">
+    <div class="jc-cat" data-cat="cocoa" aria-hidden="true"></div>
+    <div class="jc-t"><p class="subtitle">On papote</p><h1 class="title" data-keep>Discussion</h1></div>
+    <div class="socials">{{{socials}}}</div>
+  </section>
+  <aside class="ev" data-events hidden></aside>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="girly-art.js"></script>
+  <script src="cat-cocoa.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

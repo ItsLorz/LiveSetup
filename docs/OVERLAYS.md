@@ -18,13 +18,16 @@ templates/overlays/
 ├── holo-topo/             HOLO VIP : theme.css, theme.js, holo-topo.js (relief), holo-form.js (anneau WebGL2), pages dédiées
 ├── black-white/          Black and White : theme.css, theme.js, ink.js (pinceau), alert-brush.js (alertes), font.css (police), pages dédiées
 ├── team-ngp/             Team NGP : theme.css, theme.js, ink.js (pinceau), ngp-art.js (logo, dégradé), mascot.js (mascotte), neon.js (cadre webcam, plaque du pseudo), pages dédiées
+├── girly/                Girly : theme.css, theme.js, girly-art.js (formes en relief), cat-*.js (un chaton par fichier), font.css (police), pages dédiées ; `chatons/` = détourages HD d'origine, non chargés
 crates/livesetup-ui/ui/stinger.js             registre des transitions et lecture dans l'aperçu
 crates/livesetup-ui/ui/ribbon.js              « Neon Ribbon » (Relax Deluxe)
 crates/livesetup-ui/ui/holo-wave.js           « Holo Wave » (HOLO VIP)
 crates/livesetup-ui/ui/ink-slash.js           « Ink Slash » (Black and White), avec ink.js, copie de celui du look
 crates/livesetup-ui/ui/brush-slash.js         « NGP Brush Slash » (Team NGP), avec ink.js et ngp-art.js, copies de ceux du look
+crates/livesetup-ui/ui/paw-bloom.js           « Paw Stamp & Bloom » (Girly), avec girly-art.js, copie de celui du look
 crates/livesetup-ui/ui/transition-worker.js   encode la transition en WebM transparent pour le Stinger d'OBS
 scripts/make-wide-font.mjs                    dessine la police large de Black and White (font.css)
+scripts/make-bubble-font.mjs                  dessine la police ronde de Girly (font.css) ; true-type.mjs écrit les deux fichiers
 ```
 
 **Génération** (`crates/livesetup-core/src/overlay.rs`) : `_base` + fichiers du thème (le thème peut remplacer un fichier de base). Les `.html` / `.css` sont templatés (`{{var}}` échappé, `{{{var}}}` brut) ; les `.js` sont copiés tels quels. Sortie : un dossier plat, écrit de façon atomique. Tout est embarqué dans l'exécutable ; `LIVESETUP_ASSETS=<repo>` lit les fichiers du disque pour itérer sans recompiler.
@@ -67,7 +70,7 @@ Ajouts de la v2 (le tableau ci-dessous reste valable) : `config` (pseudo, couleu
 | `setState({ scene, live, … })` | fusionne l'état, pose `body[data-scene]`, émet `state` (un look peut jouer sa sortie au changement de scène) |
 | `setTheme({ accent, accent2, bg, text, pseudo })` | met à jour les variables CSS (`#RRGGBB` uniquement) et le pseudo, émet `theme` (décor recoloré à chaud) |
 | `setCountdown(sec)` | relance le compte à rebours (0 à 7200 s) |
-| `triggerAlert({ kind, kicker, name, detail, msg, test })` | affiche une alerte dans la file (`kind` : sub, gift, raid, bits ; textes tronqués) ; `test: true` (boutons de LiveSetup) : jamais retenue comme dernière alerte |
+| `triggerAlert({ kind, kicker, name, detail, msg, test })` | affiche une alerte dans la file (`kind` : follow, sub, gift, tip (don), raid, bits ; textes tronqués) ; `test: true` (boutons de LiveSetup) : jamais retenue comme dernière alerte |
 | `setGoal({ followers })` / `setGoal({ tiktok })` / `setGoal({ title, now, max })` | total de followers Twitch, total TikTok (pages 9:16 seulement), gardés et partagés entre les scènes ; ou valeurs directes de la barre d'objectif |
 | `on(ev, fn)` / `off(ev, fn)` | abonnement : `state`, `theme`, `countdown`, `alert`, `goal` |
 
@@ -100,7 +103,7 @@ Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:446
 
 ### Transitions animées
 
-`transition::KINDS` : « Neon Ribbon » (Relax Deluxe), « Holo Wave » (HOLO VIP), « Ink Slash » (Black and White) et « NGP Brush Slash » (Team NGP). Un seul dessin par transition, `draw(ctx, w, h, t, couleurs)`, sert à l'aperçu et à OBS ; `load()`, facultatif, décode ses images avant la première.
+`transition::KINDS` : « Neon Ribbon » (Relax Deluxe), « Holo Wave » (HOLO VIP), « Ink Slash » (Black and White), « NGP Brush Slash » (Team NGP) et « Paw Stamp & Bloom » (Girly). Un seul dessin par transition, `draw(ctx, w, h, t, couleurs)`, sert à l'aperçu et à OBS ; `load()`, facultatif, décode ses images avant la première.
 
 1. **Fabrication** : au clic sur « Préparer et lancer mon OBS », si le fichier n'existe pas encore pour ces couleurs et ce format, l'interface dessine chaque image (84 ou 72) et les encode en WebM VP9 transparent (WebCodecs dans un Worker, deux pistes : couleur et transparence). Quelques secondes, aucun outil externe, aucun réseau.
 2. **Cache** : `%LOCALAPPDATA%\LiveSetup\transitions\<clé>.webm`. La clé dépend des couleurs, du format et du dessin ; les 8 derniers sont gardés.
@@ -113,6 +116,7 @@ Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:446
    | Ink Slash | 1200 ms | 550 ms | 456 à 672 ms |
    | Holo Wave | 1500 ms | 720 ms | 600 à 870 ms |
    | NGP Brush Slash | 1400 ms | 660 ms | 504 à 840 ms |
+   | Paw Stamp & Bloom | 1400 ms | 660 ms | 518 à 840 ms |
 5. **Repli** : pas de fichier (outil en ligne de commande, échec d'encodage) → OBS garde son fondu. L'option se coupe dans « Plus d'options ».
 
 ## 4. Thème « HOLO VIP »
@@ -139,7 +143,7 @@ La marge est nécessaire : OBS recadre au pixel entier de la caméra, l'image ag
 
 ## 5. Thème « Black and White »
 
-- **Anti-occlusion** (`ThemeInfo.hud_safe`, `layout::adapt(preset, format, thème)`) : thème Black and White ou Team NGP + preset taggé `fps` (`layout::is_fps` ; un preset partagé l'active avec `tags = ["fps"]`) + 16:9. Dans les scènes avec capture de jeu et webcam en incrustation, webcam, cadre et bandeau quittent les zones d'interface communes aux FPS (`layout::HUD_ZONES`) ; chat et alertes prennent leur emplacement HUD dans toutes les scènes (une source = une taille) :
+- **Anti-occlusion** (`ThemeInfo.hud_safe`, `layout::adapt(preset, format, thème)`) : thème Black and White, Team NGP ou Girly + preset taggé `fps` (`layout::is_fps` ; un preset partagé l'active avec `tags = ["fps"]`) + 16:9. Dans les scènes avec capture de jeu et webcam en incrustation, webcam, cadre et bandeau quittent les zones d'interface communes aux FPS (`layout::HUD_ZONES`) ; chat et alertes prennent leur emplacement HUD dans toutes les scènes (une source = une taille) :
 
   | Zone évitée | Fraction de l'écran (x, y, l, h) | | Élément | Emplacement |
   |---|---|---|---|---|
@@ -169,6 +173,18 @@ La marge est nécessaire : OBS recadre au pixel entier de la caméra, l'image ag
 - **Alertes** : textes reformulés en français dans `theme.js`, pseudo réduit s'il est long, mascotte sur les raids. Les 5 dernières (pseudo et type) sont gardées dans le stockage local de la page pour la liste « Derniers événements », jamais les alertes de test.
 - **Cadre webcam et plaque du pseudo** (`neon.js`) : cotes relevées sur les modèles de la team, dessin unique en Canvas 2D, puis `opacity` et `transform` seulement (halos, flammes, lumière qui parcourt les filets). Mêmes équerres autour de l'écran partagé et du chat. Couleur vive : `NgpArt.hot`, rouge du logo avec la palette NGP, couleur 2 sinon. L'image de la webcam s'arrête sous le bord noir, 4 coins coupés (`camframe.rs`). Plaque sous la webcam, bande étroite ailleurs ; les textes rétrécissent au lieu d'être coupés.
 - **Transition** : lames de néon, trois vagues de peinture, impact du logo, puis écran tranché en deux.
+
+### Thème « Girly »
+
+- **Idée** : girly et chatons, 100 % français. Rose `#F06292`, lavande `#C084FC`, prune `#231922` pour les fonds de widgets. Tous les pastels sont calculés depuis les couleurs 1 et 2 (`GirlyArt.tints`).
+- **Chatons** : onze images WebP écrites dans `cat-*.js` (aucun fichier à charger), une par page ou par alerte ; chaque page ne charge que les siennes. Les éléments qui volent autour (cœurs, étoiles, diamants) sont des images séparées. Le carton est en couches : le chaton passe entre le fond et la face avant. Originaux détourés en double définition dans `girly/chatons/`.
+- **Relief** (`girly-art.js`) : pattes, oreilles, cœurs et étoiles dessinés une fois en Canvas 2D. Seuls `transform` et `opacity` sont animés.
+- **Pause** : le titre choisit le chaton. « Je reviens », « Retour » ou « BRB » : carton ; sinon, chaton endormi. La case « Pause : chaton dans son carton » écrit ce titre.
+- **Mise en page** : cotes `INK_*` partagées avec Black and White et Team NGP. Lancement et Fin : chat présent mais masqué, le chaton occupe sa place. Alertes plus grandes (`ALERTS_GIRLY`), entre le score et le viseur.
+- **Cadre webcam** : oreilles au-dessus du liseré ; l'image s'arrête sous celui-ci (`Shape.head`, coins ronds). `GirlyArt.CAM` porte les mêmes nombres que `camframe.rs`, contrôlés par un test. Chaton « En direct » facultatif : `branding.cam_mascot`.
+- **Rien de coupé** : chatons, rebonds et effets tiennent dans la page, et les bords des alertes s'estompent (`.al`, masque). Un effet ajouté doit rester dans cette zone.
+- **Alertes** : textes reformulés en français dans `theme.js`. Les dernières sont gardées dans le stockage local de la page pour « Derniers événements », jamais les alertes de test.
+- **Transition** : tampon de patte à ressort, fleur pastel qui couvre l'écran, fermeture sur la patte.
 
 ## 6. Checklist de validation
 

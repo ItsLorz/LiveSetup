@@ -203,6 +203,8 @@ main { position: relative; overflow: hidden; }
 .theme-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 4px 2px; }
 .theme-info b { font: 650 15px var(--display); }
 .theme-info small { display: block; color: var(--muted); font-size: 12px; }
+.theme-info small .credit { font: inherit; font-weight: 600; color: var(--a2); cursor: pointer; }
+.theme-info small .credit:hover, .theme-info small .credit:focus-visible { text-decoration: underline; }
 .swatches { display: flex; }
 .swatches i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--panel-solid); margin-left: -5px; }
 

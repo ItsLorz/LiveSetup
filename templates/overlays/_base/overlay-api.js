@@ -11,7 +11,7 @@
        setTheme(cfg)                      // { accent|primary, accent2|secondary, bg|background, text, pseudo }
        configure(cfg)                     // même forme que config (thème, pseudo, compte à rebours)
        setCountdown(sec)                  // relance le compte à rebours (Starting Soon) → 'countdown'
-       triggerAlert(payload)              // { kind: sub|gift|raid|bits, kicker, name, detail, msg, test } → 'alert'
+       triggerAlert(payload)              // { kind: follow|sub|gift|tip|raid|bits, kicker, name, detail, msg, test } → 'alert'
        setGoal(g)                         // barre d'objectif : { followers } (total Twitch), { tiktok } (total TikTok)
                                           //   ou { title, now, max } → 'goal'
        setSafeZones(enabled)              // repères de cadrage (titre/action 16:9, interface TikTok 9:16)
@@ -184,7 +184,7 @@
       if (!p || typeof p !== 'object') return;
       var s = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
       emit('alert', {
-        kind: ['follow', 'sub', 'gift', 'raid', 'bits'].indexOf(p.kind) >= 0 ? p.kind : 'sub',
+        kind: ['follow', 'sub', 'gift', 'tip', 'raid', 'bits'].indexOf(p.kind) >= 0 ? p.kind : 'sub',
         kicker: s(p.kicker || 'Alerte', 40), name: s(p.name || '?', 40), detail: s(p.detail, 80), msg: s(p.msg, 160),
         // Alerte de test (boutons de LiveSetup) : affichée, mais jamais retenue comme vraie alerte.
         test: p.test === true,

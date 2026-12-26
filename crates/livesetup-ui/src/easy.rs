@@ -545,6 +545,8 @@ fn help_url(which: &str) -> Option<&'static str> {
         "volume-mixer" => "ms-settings:apps-volume",
         // Bouton « Discord » du pied de page.
         "discord" => "https://discord.gg/p2cSqDW8uQ",
+        // Description du look Girly.
+        "agnesss28" => "https://www.twitch.tv/agnesss28",
         _ => return None,
     })
 }
@@ -562,6 +564,7 @@ mod tests {
     #[test]
     fn help_links_are_a_closed_list() {
         assert_eq!(help_url("discord"), Some("https://discord.gg/p2cSqDW8uQ"));
+        assert_eq!(help_url("agnesss28"), Some("https://www.twitch.tv/agnesss28"));
         for bad in ["", "https://pirate.example", "file:///C:/Windows/System32/calc.exe", "Discord"] {
             assert!(help_url(bad).is_none(), "{bad}");
         }

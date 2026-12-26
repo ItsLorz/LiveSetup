@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- LiveSetup — alertes : un chaton par type d'alerte, bandeau prune à oreilles, pseudo lumineux. Fond transparent · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alertes — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="alb" data-element="alerts" data-twitch="{{twitch}}" data-goal-key="{{goal_key}}">
+  <div class="al" data-alert hidden>
+    <div class="al-wrap">
+      <div class="al-ears" data-ears aria-hidden="true"></div>
+      <div class="al-card">
+        <div class="al-sh" aria-hidden="true"><i></i></div>
+        <div class="al-body">
+          <div class="al-top"><span class="al-icon" aria-hidden="true"></span><span class="al-kicker"></span></div>
+          <div class="al-name"></div>
+          <div class="al-detail"></div>
+          <div class="al-msg" hidden></div>
+        </div>
+        <i class="al-paw" aria-hidden="true"></i>
+      </div>
+    </div>
+    <div class="al-cat ac-follow" aria-hidden="true"><div data-cat="follow"></div></div>
+    <div class="al-cat ac-sub" aria-hidden="true"><div data-cat="sub"></div></div>
+    <div class="al-cat ac-tip" aria-hidden="true"><div data-cat="tip"></div></div>
+    <div class="al-cat ac-bits" aria-hidden="true"><div data-cat="bits"></div></div>
+    <div class="al-cat ac-raid" aria-hidden="true"><div data-cat="raid"></div></div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="twitch.js"></script>
+  <script src="alerts.js"></script>
+  <script src="girly-art.js"></script>
+  <script src="cat-follow.js"></script>
+  <script src="cat-sub.js"></script>
+  <script src="cat-tip.js"></script>
+  <script src="cat-bits.js"></script>
+  <script src="cat-raid.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

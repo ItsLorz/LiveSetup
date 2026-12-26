@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- LiveSetup — bandeau : bande étroite, ou plaque sous la webcam · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bandeau — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="ibb" data-element="info_bar">
+  <div class="ib">
+    <div class="ib-live"><span class="dot"></span><span>En direct</span></div>
+    <div class="ib-name">{{pseudo}}</div>
+    <div class="ib-rot" data-rotate>{{{socials}}}</div>
+    <div class="ib-clock" data-clock>--:--</div>
+  </div>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="girly-art.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran de fin : chaton à l'étoile, remerciement, prochain live, réseaux · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fin du live — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr gr scr-ending" data-element="ending">
+  <div class="bg" aria-hidden="true">
+    <div class="glw"><i></i><i></i></div>
+    <div class="pois"></div>
+    <div class="art a1" data-art="paw"></div>
+    <div class="art a2" data-art="ear"></div>
+    <div class="art a3" data-art="paw"></div>
+    <div class="art a4" data-art="ear"></div>
+    <div class="art a5" data-art="puffy"></div>
+    <div class="art a6" data-art="puffy"></div>
+    <div class="fl" data-floats></div>
+  </div>
+  <main class="col">
+    <div class="hero-cat" data-cat="star" aria-hidden="true"></div>
+    <h1 class="title">{{title}}</h1>
+    <p class="subtitle" data-next>{{subtitle}}</p>
+    <div class="row">
+      <div class="nx pill" data-nextlive hidden><span class="nx-l">Prochain live</span><b></b></div>
+      {{{goal}}}
+    </div>
+    <div class="socials">{{{socials}}}</div>
+  </main>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script src="girly-art.js"></script>
+  <script src="cat-star.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

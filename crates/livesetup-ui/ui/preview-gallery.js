@@ -1,7 +1,7 @@
 // LiveSetup — galerie d'aperçu des overlays (voir preview-gallery.html).
 'use strict';
 const OV = 'http://overlay.localhost';
-const LOOKS = [['relax-deluxe', 'Relax Deluxe'], ['holo-topo', 'HOLO VIP'], ['black-white', 'Black and White'], ['team-ngp', 'Team NGP']];
+const LOOKS = [['relax-deluxe', 'Relax Deluxe'], ['holo-topo', 'HOLO VIP'], ['black-white', 'Black and White'], ['team-ngp', 'Team NGP'], ['girly', 'Girly']];
 const SCENES = [['starting', 'Starting Soon'], ['game', 'Jeu'], ['talk', 'Just Chatting'], ['brb', 'Pause'], ['ending', 'Fin'], ['webcam', 'Webcam'], ['chat', 'Chat'], ['alerts', 'Alertes']];
 // Mêmes rectangles que l'injection (crates/livesetup-core/src/layout.rs) : [x, y, w, h] en fraction du canvas.
 const LAYOUT = {
@@ -15,7 +15,7 @@ const TALK = {
   h: { screen: [40 / 1920, 40 / 1080, 1088 / 1920, 612 / 1080], cam: [1160 / 1920, 40 / 1080, 720 / 1920, 405 / 1080], chat: [1160 / 1920, 480 / 1080, 0.22, 0.52] },
   v: { screen: [40 / 1080, 787 / 1920, 1000 / 1080, 562 / 1920], cam: [40 / 1080, 185 / 1920, 1000 / 1080, 562 / 1920], chat: [0.03, 0.765, 0.62, 0.165] },
 };
-// Black and White et Team NGP : écran à gauche, caméra et chat encadré à droite (layout.rs, INK_TALK_*).
+// Black and White, Team NGP et Girly : écran à gauche, caméra et chat encadré à droite (layout.rs, INK_TALK_*).
 const INK_TALK = { screen: [56 / 1920, 60 / 1080, 1248 / 1920, 702 / 1080], cam: [1368 / 1920, 60 / 1080, 512 / 1920, 288 / 1080], chat: [1432 / 1920, 534 / 1080, 0.2, 0.40] };
 // Relax Deluxe : écran, caméra et chat dans le grand cadre ; barre d'objectif (layout.rs, RELAX_*, GOAL_*).
 const RELAX_TALK = { screen: [524 / 1920, 52 / 1080, 1200 / 1920, 675 / 1080], cam: [524 / 1920, 750 / 1080, 496 / 1920, 279 / 1080], chat: [62 / 1920, 200 / 1080, 0.22, 0.52] };
@@ -25,6 +25,7 @@ const ALERTS = {
   follow: { kind: 'follow', kicker: 'Nouveau follow', name: 'Lunaa', detail: 'suit la chaîne', test: true },
   sub: { kind: 'sub', kicker: 'Nouveau sub', name: 'Kaelyn', detail: 'Sub Tier 1', test: true },
   gift: { kind: 'gift', kicker: 'Subs offerts', name: 'NoxFR', detail: '5 subs offerts à la commu !', test: true },
+  tip: { kind: 'tip', kicker: 'Nouveau don', name: 'Marco', detail: '5 € pour les croquettes !', test: true },
   raid: { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !', test: true },
   bits: { kind: 'bits', kicker: 'Bits', name: 'pixel_tom', detail: '500 bits envoyés', msg: 'Allez on lâche rien !', test: true },
 };
@@ -100,8 +101,9 @@ function render() {
   // Caméra factice : dans la fenêtre du cadre, découpée comme dans OBS (cam-shape.js).
   const cam = (r) => { const p = px(r), c = camWindow(S.look, p.w, p.h); return `<div class="cam" style="left:${p.x + c.x}px;top:${p.y + c.y}px;width:${c.w}px;height:${c.h}px;clip-path:${c.clip}"></div>`; };
   const full = [0, 0, 1, 1];
-  const ink = S.look === 'black-white' || S.look === 'team-ngp', hud = !vert && ink, relax = S.look === 'relax-deluxe', goalV = S.look === 'holo-topo' ? GOAL.vholo : GOAL.v;
-  const L = LAYOUT[vert ? 'v' : hud ? 'hud' : 'h'];
+  const ink = S.look === 'black-white' || S.look === 'team-ngp' || S.look === 'girly', hud = !vert && ink, relax = S.look === 'relax-deluxe', goalV = S.look === 'holo-topo' ? GOAL.vholo : GOAL.v;
+  const L = { ...LAYOUT[vert ? 'v' : hud ? 'hud' : 'h'] };
+  if (hud && S.look === 'girly') L.alerts = [0.27, 0.10, 0.425, 0.28]; // layout.rs, ALERTS_GIRLY
   let html = '', note = '';
   switch (S.scene) {
     case 'starting': html = frame('starting_soon', full); note = 'Source plein cadre · compte à rebours piloté par setCountdown'; break;

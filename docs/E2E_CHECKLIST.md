@@ -10,7 +10,7 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 
 ## 1. Parcours en 4 étapes
 - [ ] Étape 1 : chaque cible se sélectionne ; la note TikTok apparaît pour TikTok et Twitch + TikTok.
-- [ ] Étape 2 : Relax Deluxe, HOLO VIP, Black and White et Team NGP s'affichent, sans vignette noire. Relax Deluxe, Black and White et Team NGP : les 4 ambiances et « Tester la transition » fonctionnent.
+- [ ] Étape 2 : Relax Deluxe, HOLO VIP, Black and White, Team NGP et Girly s'affichent, sans vignette noire. Relax Deluxe, Black and White, Team NGP et Girly : les 4 ambiances et « Tester la transition » fonctionnent.
 - [ ] Étape 3 : voix normale → « on t'entend bien » ; chuchotement → « à peine » ; micro coupé → « on ne t'entend pas ».
 - [ ] Étape 4 : clé collée → « Clé enregistrée », jamais réaffichée.
 - [ ] « Préparer et lancer mon OBS » : OBS se ferme, se rouvre sur le profil LiveSetup, la clé y est.

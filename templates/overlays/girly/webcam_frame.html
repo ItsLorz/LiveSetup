@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!-- LiveSetup — cadre webcam : liseré pastel, oreilles et pattes. L'image est découpée à la même forme (camframe.rs) · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cadre webcam — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="camb" data-element="webcam_frame" data-mascot="{{mascot}}">
+  <div class="cam" data-cam aria-hidden="true"></div>
+  <div class="cm" aria-hidden="true"><div data-cat="live"></div><span><i></i>En direct</span></div>
+  <div class="mic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.3 2 22 20.7 20.7 22l-4-4a7 7 0 0 1-3.7 1.9V22h-2v-2.1A7 7 0 0 1 5 13h2a5 5 0 0 0 8.2 3.5l-1.5-1.5A3 3 0 0 1 9 13v-2.7L2 3.3zM15 5v6.2L9.2 5.4A3 3 0 0 1 15 5zm4 8c0 .8-.1 1.6-.4 2.3L17 13.7V13z"/></svg></div>
+  <script src="overlay-api.js"></script>
+  <script src="girly-art.js"></script>
+  <script src="cat-live.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

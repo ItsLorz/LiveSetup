@@ -6,7 +6,7 @@
    Les deux vidéos sont encodées par WebCodecs, puis assemblées ici : aucun outil externe, aucun
    téléchargement. Message reçu : { id, w, h, colors } → { bytes } ou { error }. */
 'use strict';
-importScripts('stinger.js', 'ink.js', 'ribbon.js', 'ink-slash.js', 'holo-wave.js', 'ngp-art.js', 'brush-slash.js');
+importScripts('stinger.js', 'ink.js', 'ribbon.js', 'ink-slash.js', 'holo-wave.js', 'ngp-art.js', 'brush-slash.js', 'girly-art.js', 'paw-bloom.js');
 
 // ── WebM (EBML) ───────────────────────────────────────────────────────────
 const bytes = (n) => { const o = []; do { o.unshift(n & 255); n = Math.floor(n / 256); } while (n > 0); return o; };

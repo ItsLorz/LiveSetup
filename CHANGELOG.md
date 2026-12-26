@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.0 — 2026-12-26
+
+- **Nouveau look « Girly »** : l'overlay officiel de [agnesss28](https://www.twitch.tv/agnesss28), un univers tout en pastel, en 16:9 et en 9:16, entièrement en français. Onze chatons animés : un par écran et par type d'alerte. Pattes en relief, oreilles de chat sur les cadres, titres « bulle ». Tes couleurs s'appliquent partout, et 4 ambiances sont prêtes (Bonbon, Lavande, Pêche, Menthe).
+- **Transition « Paw Stamp & Bloom »** : une grosse patte tamponne l'écran, s'ouvre en fleur pastel pendant que la scène change, puis se referme. À voir avec « Tester la transition ».
+- **Cadre webcam aux oreilles de chat** : l'image de la webcam est découpée à la forme du cadre. Le chaton gamer « En direct » se pose dans un coin, et se retire dans « Plus d'options ».
+- **Deux pauses au choix** (look Girly) : chaton endormi pour « Petite pause », ou chaton caché dans son carton pour « Je reviens ».
+- **Alerte « Nouveau don »** : tous les looks savent l'afficher. Twitch ne signale pas les dons (Streamlabs, StreamElements, PayPal…) : en live, elle se déclenche depuis un outil externe.
+- **En jeu de tir**, ce look garde minimap, killfeed et munitions visibles.
+
 ## v1.4.0 — 2026-12-24
 
 - **Ton chat Twitch dans OBS** : « Préparer et lancer mon OBS » ajoute une fenêtre « Chat Twitch » à droite d'OBS, pour lire et répondre sans changer d'écran. Tes viewers ne la voient pas. Tu peux la déplacer ou la fermer, et la désactiver à l'étape 3. Tes autres fenêtres ne bougent pas.

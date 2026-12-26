@@ -1,5 +1,6 @@
 /* LiveSetup — alertes Twitch en overlay, sans compte ni service tiers : abonnements,
    réabonnements, abonnements offerts, raids et bits, lus sur l'IRC Twitch (twitch.js).
+   Un don (« tip ») n'existe pas côté Twitch : il n'arrive que par triggerAlert (test, outil externe).
    Les follows ne transitent pas par l'IRC : le programme de fond de LiveSetup les envoie ici
    (triggerAlert) une fois Twitch connecté ; sinon, widget StreamElements / Streamlabs.
    File d'attente : une alerte à la fois (7 s), petit carillon WebAudio (volume réglable dans OBS).
@@ -16,6 +17,7 @@
     follow: '<svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.4-8.5-11.6A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 8.5 3.2C20.5 15.6 12 21 12 21z"/></svg>',
     sub: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>',
     gift: '<svg viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 4a3 3 0 0 0-5.8 3H4a1 1 0 0 0-1 1v3h18V8a1 1 0 0 0-1-1zM9 7a1 1 0 1 1 1-1v1zm5 0V6a1 1 0 1 1 1 1zM4 13v7a1 1 0 0 0 1 1h6v-8zm9 8h6a1 1 0 0 0 1-1v-7h-7z"/></svg>',
+    tip: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm3.6 14.2-1 1.5a5.6 5.6 0 0 1-7.4-3.9H5.8v-1.6h1.1v-.9H5.8V9.7h1.5a5.5 5.5 0 0 1 7.2-3.4l-.8 1.7a3.5 3.5 0 0 0-4.3 1.7h3.7v1.6H8.9v.9h4v1.6H9.4a3.6 3.6 0 0 0 6.2 2.4z"/></svg>',
     raid: '<svg viewBox="0 0 24 24"><path d="M3 21l3.5-9.5L3 3l18 9zM8.2 12.8L6.6 17.2 16.4 12 6.6 6.8l1.6 4.4H13v1.6z"/></svg>',
     bits: '<svg viewBox="0 0 24 24"><path d="M12 2l8 6.5-3 12.5H7L4 8.5zm0 3.2L6.4 9.7 8.6 19h6.8l2.2-9.3z"/></svg>',
   };
@@ -30,7 +32,7 @@
       var ctx = chime.ctx || (chime.ctx = new AC());
       // Le navigateur d'OBS peut suspendre le son d'une page jamais cliquée : on le réveille.
       if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
-      var notes = kind === 'follow' ? [587.3, 880] : kind === 'raid' ? [392, 523.3, 659.3, 784] : kind === 'bits' ? [659.3, 880, 1174.7] : [523.3, 659.3, 784, 1046.5];
+      var notes = kind === 'follow' ? [587.3, 880] : kind === 'raid' ? [392, 523.3, 659.3, 784] : kind === 'bits' || kind === 'tip' ? [659.3, 880, 1174.7] : [523.3, 659.3, 784, 1046.5];
       notes.forEach(function (f, i) {
         var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.11;
         o.type = 'triangle';

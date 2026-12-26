@@ -40,6 +40,8 @@ pub enum Corner {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shape {
     pub inset: Dim,
+    /// Retrait supplémentaire en haut : oreilles au-dessus du cadre.
+    pub head: Dim,
     /// Retrait supplémentaire en bas : barre pleine sous l'image (pseudo, LIVE).
     pub foot: Dim,
     pub kind: Corner,
@@ -54,14 +56,15 @@ const fn dim(k: f64, min: f64, max: f64, offset: f64) -> Dim {
 pub fn shape_of(theme: &str) -> Shape {
     match theme {
         // Contour plein de 2 à 4 px, coins arrondis : l'image s'arrête 1 px sous le contour.
-        "relax-deluxe" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), foot: Dim::ZERO, kind: Corner::Round, corners: [dim(0.07, 14.0, 34.0, -1.0); 4] },
+        "relax-deluxe" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), head: Dim::ZERO, foot: Dim::ZERO, kind: Corner::Round, corners: [dim(0.07, 14.0, 34.0, -1.0); 4] },
         // Trait plein de 2 à 4 px, quatre coins coupés à 45° : l'image s'arrête au milieu du trait
         // (même cote dans `black-white/theme.js`, drawHud).
-        "black-white" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), foot: Dim::ZERO, kind: Corner::Cut, corners: [dim(0.07, 12.0, 30.0, 0.0); 4] },
+        "black-white" => Shape { inset: dim(0.0, 1.0, 1.0, 0.0), head: Dim::ZERO, foot: Dim::ZERO, kind: Corner::Cut, corners: [dim(0.07, 12.0, 30.0, 0.0); 4] },
         // Bord noir au pinceau puis filet de dégradé, coins haut gauche et bas droit coupés : l'image
         // s'arrête sous le bord noir (mêmes cotes dans `team-ngp/neon.js`, frame).
         "team-ngp" => Shape {
             inset: dim(0.03, 2.0, 64.0, 0.0),
+            head: Dim::ZERO,
             foot: Dim::ZERO,
             kind: Corner::Cut,
             corners: [dim(0.095, 6.0, 200.0, 0.0); 4],
@@ -69,11 +72,21 @@ pub fn shape_of(theme: &str) -> Shape {
         // Filet blanc fin, coin haut droit coupé à 45° ; l'image s'arrête au-dessus de la barre biseautée.
         "holo-topo" => Shape {
             inset: dim(0.01, 3.0, 5.0, 0.0),
+            head: Dim::ZERO,
             foot: dim(0.145, 32.0, 66.0, 0.0),
             kind: Corner::Cut,
             corners: [Dim::ZERO, dim(0.09, 16.0, 46.0, 0.0), Dim::ZERO, Dim::ZERO],
         },
-        _ => Shape { inset: Dim::ZERO, foot: Dim::ZERO, kind: Corner::Round, corners: [Dim::ZERO; 4] },
+        // Liseré pastel à coins ronds, oreilles au-dessus : l'image s'arrête sous le liseré (mêmes
+        // nombres dans `girly/girly-art.js`, CAM).
+        "girly" => Shape {
+            inset: dim(0.034, 4.0, 24.0, 0.0),
+            head: dim(0.115, 14.0, 70.0, 0.0),
+            foot: Dim::ZERO,
+            kind: Corner::Round,
+            corners: [dim(0.115, 12.0, 72.0, 0.0); 4],
+        },
+        _ => Shape { inset: Dim::ZERO, head: Dim::ZERO, foot: Dim::ZERO, kind: Corner::Round, corners: [Dim::ZERO; 4] },
     }
 }
 
@@ -91,10 +104,11 @@ pub struct Window {
 pub fn window(theme: &str, w: u32, h: u32) -> Window {
     let s = shape_of(theme);
     let i = s.inset.px(w, h).min(w.saturating_sub(2) / 2).min(h.saturating_sub(2) / 2);
-    let foot = s.foot.px(w, h).min((h - 2 * i) / 2);
-    let (iw, ih) = (w - 2 * i, h - 2 * i - foot);
+    let head = s.head.px(w, h).min((h - 2 * i) / 4);
+    let foot = s.foot.px(w, h).min((h - 2 * i) / 2 - head);
+    let (iw, ih) = (w - 2 * i, h - 2 * i - head - foot);
     let max = iw.min(ih) / 2;
-    Window { x: i, y: i, w: iw, h: ih, kind: s.kind, corners: s.corners.map(|c| c.px(w, h).min(max)) }
+    Window { x: i, y: i + head, w: iw, h: ih, kind: s.kind, corners: s.corners.map(|c| c.px(w, h).min(max)) }
 }
 
 impl Window {
@@ -241,9 +255,14 @@ mod tests {
         for th in crate::overlay::THEMES {
             let s = shape_of(th.id);
             let d = |d: Dim| serde_json::json!([d.k, d.min, d.max, d.offset]);
-            let want = serde_json::json!({ "inset": d(s.inset), "foot": d(s.foot), "cut": s.kind == Corner::Cut, "corners": s.corners.map(d) });
+            let want = serde_json::json!({ "inset": d(s.inset), "head": d(s.head), "foot": d(s.foot), "cut": s.kind == Corner::Cut, "corners": s.corners.map(d) });
             assert_eq!(v[th.id], want, "{} : cam-shape.js différent de camframe.rs", th.id);
         }
         assert_eq!(v.as_object().unwrap().len(), crate::overlay::THEMES.len());
+        // Le cadre de Girly est dessiné avec ces mêmes nombres.
+        let (s, art) = (shape_of("girly"), include_str!("../../../templates/overlays/girly/girly-art.js"));
+        let d = |d: Dim| format!("[{}, {}, {}]", d.k, d.min, d.max);
+        let want = format!("CAM = {{ inset: {}, head: {}, corner: {} }}", d(s.inset), d(s.head), d(s.corners[0]));
+        assert!(art.contains(&want), "girly-art.js ≠ {want}");
     }
 }

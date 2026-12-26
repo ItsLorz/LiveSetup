@@ -33,7 +33,7 @@ B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquabl
 -->
 <img src="docs/screenshots/accueil.webp" alt="LiveSetup : le choix du look avec son aperçu en direct, et le Streamdeck" width="900">
 
-[**Les 4 étapes**](#en-4-étapes) · [**Les looks**](#4-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
+[**Les 4 étapes**](#en-4-étapes) · [**Les looks**](#5-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
 
 *Développé par **Lorzkr***
 
@@ -74,34 +74,38 @@ Ajoute ta clé une seule fois. Ta connexion est testée, la qualité se règle t
 </tr>
 </table>
 
-## 4 looks animés
+## 5 looks animés
 
 Chaque look habille toutes tes scènes, tes alertes et tes transitions, en 16:9 pour Twitch et en 9:16 pour TikTok. Couleurs et textes se changent.
 
 <table>
 <tr>
-<th width="25%">Relax Deluxe</th>
-<th width="25%">HOLO VIP</th>
-<th width="25%">Black and White</th>
-<th width="25%">Team NGP</th>
+<th width="20%">Relax Deluxe</th>
+<th width="20%">HOLO VIP</th>
+<th width="20%">Black and White</th>
+<th width="20%">Team NGP</th>
+<th width="20%">Girly</th>
 </tr>
 <tr>
 <td><img src="docs/screenshots/look-relax-avant.webp" alt="Relax Deluxe : écran avant le live" width="100%"></td>
 <td><img src="docs/screenshots/look-holo-avant.webp" alt="HOLO VIP : écran avant le live" width="100%"></td>
 <td><img src="docs/screenshots/look-bw-avant.webp" alt="Black and White : écran avant le live" width="100%"></td>
 <td><img src="docs/screenshots/look-ngp-avant.webp" alt="Team NGP : écran avant le live" width="100%"></td>
+<td><img src="docs/screenshots/look-girly-avant.webp" alt="Girly : écran avant le live" width="100%"></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/look-relax-chat.webp" alt="Relax Deluxe : scène Just Chatting" width="100%"></td>
 <td><img src="docs/screenshots/look-holo-chat.webp" alt="HOLO VIP : scène Just Chatting" width="100%"></td>
 <td><img src="docs/screenshots/look-bw-chat.webp" alt="Black and White : scène Just Chatting" width="100%"></td>
 <td><img src="docs/screenshots/look-ngp-chat.webp" alt="Team NGP : scène de discussion" width="100%"></td>
+<td><img src="docs/screenshots/look-girly-chat.webp" alt="Girly : scène de discussion" width="100%"></td>
 </tr>
 <tr>
 <td align="center">Nuit bleutée et rubans néon</td>
 <td align="center">Chrome liquide et reflets holo</td>
 <td align="center">Encre brute, noir et blanc</td>
 <td align="center">Overlay officiel TEAM NGP</td>
+<td align="center">Overlay Officiel de <a href="https://www.twitch.tv/agnesss28">agnesss28</a></td>
 </tr>
 </table>
 

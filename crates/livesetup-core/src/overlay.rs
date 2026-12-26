@@ -166,6 +166,24 @@ pub const THEMES: &[ThemeInfo] = &[
         transition_name: "NGP Brush Slash",
         hud_safe: true,
     },
+    ThemeInfo {
+        id: "girly",
+        name: "Girly",
+        description: "Overlay Officiel de agnesss28",
+        palettes: &[
+            palette("Bonbon", "#F06292", "#C084FC", "#231922"),
+            palette("Lavande", "#A855F7", "#F472B6", "#1E1928"),
+            palette("Pêche", "#FF8A65", "#F472B6", "#261A1A"),
+            palette("Menthe", "#34C79A", "#F9A8D4", "#17221F"),
+        ],
+        // Pause : un titre « Je reviens » remplace le chaton endormi par le chaton dans son carton.
+        texts: ["Lancement / du live", "Bientôt en direct", "Petite / pause", "Je reviens vite", "Fin / du live", "Merci d'être passé"],
+        deluxe: true,
+        alert_fx: false,
+        transition: "paw",
+        transition_name: "Paw Stamp & Bloom",
+        hud_safe: true,
+    },
 ];
 
 /// Fichiers propres à chaque thème (embarqués). `theme.css` est obligatoire ; `theme.js`
@@ -234,6 +252,34 @@ fn embedded_theme_files(id: &str) -> Option<&'static [(&'static str, &'static st
             ("alerts.html", include_str!("../../../templates/overlays/team-ngp/alerts.html")),
             ("goal.html", include_str!("../../../templates/overlays/team-ngp/goal.html")),
             ("backdrop.html", include_str!("../../../templates/overlays/team-ngp/backdrop.html")),
+        ]),
+        "girly" => Some(&[
+            ("theme.css", include_str!("../../../templates/overlays/girly/theme.css")),
+            ("theme.js", include_str!("../../../templates/overlays/girly/theme.js")),
+            // Police ronde dessinée pour LiveSetup (scripts/make-bubble-font.mjs), formes en relief, chatons intégrés au code.
+            ("font.css", include_str!("../../../templates/overlays/girly/font.css")),
+            ("girly-art.js", include_str!("../../../templates/overlays/girly/girly-art.js")),
+            ("cat-main.js", include_str!("../../../templates/overlays/girly/cat-main.js")),
+            ("cat-live.js", include_str!("../../../templates/overlays/girly/cat-live.js")),
+            ("cat-sleep.js", include_str!("../../../templates/overlays/girly/cat-sleep.js")),
+            ("cat-cocoa.js", include_str!("../../../templates/overlays/girly/cat-cocoa.js")),
+            ("cat-box.js", include_str!("../../../templates/overlays/girly/cat-box.js")),
+            ("cat-star.js", include_str!("../../../templates/overlays/girly/cat-star.js")),
+            ("cat-follow.js", include_str!("../../../templates/overlays/girly/cat-follow.js")),
+            ("cat-sub.js", include_str!("../../../templates/overlays/girly/cat-sub.js")),
+            ("cat-tip.js", include_str!("../../../templates/overlays/girly/cat-tip.js")),
+            ("cat-bits.js", include_str!("../../../templates/overlays/girly/cat-bits.js")),
+            ("cat-raid.js", include_str!("../../../templates/overlays/girly/cat-raid.js")),
+            ("starting_soon.html", include_str!("../../../templates/overlays/girly/starting_soon.html")),
+            ("brb.html", include_str!("../../../templates/overlays/girly/brb.html")),
+            ("ending.html", include_str!("../../../templates/overlays/girly/ending.html")),
+            ("just_chatting.html", include_str!("../../../templates/overlays/girly/just_chatting.html")),
+            ("webcam_frame.html", include_str!("../../../templates/overlays/girly/webcam_frame.html")),
+            ("info_bar.html", include_str!("../../../templates/overlays/girly/info_bar.html")),
+            ("chat.html", include_str!("../../../templates/overlays/girly/chat.html")),
+            ("alerts.html", include_str!("../../../templates/overlays/girly/alerts.html")),
+            ("goal.html", include_str!("../../../templates/overlays/girly/goal.html")),
+            ("backdrop.html", include_str!("../../../templates/overlays/girly/backdrop.html")),
         ]),
         _ => None,
     }
@@ -345,7 +391,7 @@ pub struct Branding {
     pub starting_subtitle: String,
     pub brb_subtitle: String,
     pub ending_subtitle: String,
-    /// Thème des overlays (`relax-deluxe`, `holo-topo`, `black-white`, `team-ngp` ; anciens noms : [`RENAMED`]).
+    /// Thème des overlays (`relax-deluxe`, `holo-topo`, `black-white`, `team-ngp`, `girly` ; anciens noms : [`RENAMED`]).
     pub theme: String,
     /// Compte à rebours de l'écran « Starting Soon » en minutes (0 = masqué).
     pub countdown_minutes: u32,
@@ -355,6 +401,8 @@ pub struct Branding {
     pub alert_fx: Vec<String>,
     /// Transition animée entre les scènes ([`crate::transition`]).
     pub transition: bool,
+    /// Look Girly : chaton gamer « En direct » dans un coin du cadre webcam.
+    pub cam_mascot: bool,
 }
 
 impl Default for Branding {
@@ -381,6 +429,7 @@ impl Default for Branding {
             goal: Goal::default(),
             alert_fx: vec!["bloom".into(), "split".into()],
             transition: true,
+            cam_mascot: true,
         }
     }
 }
@@ -714,6 +763,7 @@ pub fn render_set(theme: &str, elements: &[String], b: &Branding, assets: Option
             ("theme", theme_label(theme).to_string()),
             ("twitch", b.twitch_channel().unwrap_or_default()),
             ("alert_fx", b.alert_fx.join(" ")),
+            ("mascot", if b.cam_mascot { "1" } else { "" }.to_string()),
             ("goal_key", if b.goal.kind == "subs" { goal_key(b) } else { String::new() }),
         ]
         .into_iter()
@@ -772,8 +822,8 @@ mod tests {
             let files = render_set(t.id, &all(), &b, None).unwrap();
             // base.css + theme.css + 7 scripts communs + 9 éléments HTML (+ alertes de Relax Deluxe,
             // relief et anneau de HOLO VIP, police, encre et alertes de Black and White,
-            // ou encre, logo, mascotte et néons de Team NGP)
-            let expected = 18 + match t.id { "relax-deluxe" => 1, "holo-topo" => 2, "team-ngp" => 4, _ => 3 };
+            // encre, logo, mascotte et néons de Team NGP, ou police, formes et onze chatons de Girly)
+            let expected = 18 + match t.id { "relax-deluxe" => 1, "holo-topo" => 2, "team-ngp" => 4, "girly" => 13, _ => 3 };
             assert_eq!(files.len(), expected, "{}", t.id);
             for (n, c) in &files {
                 assert!(!c.contains("{{"), "{}/{n} contient un placeholder", t.id);
@@ -922,6 +972,23 @@ mod tests {
     }
 
     /// Barre d'objectif dans tous les looks ; effets d'alerte avec Relax Deluxe seulement.
+    /// Girly : tout en français, et le chaton du cadre webcam suit son réglage.
+    #[test]
+    fn girly_is_french_and_its_webcam_kitten_is_optional() {
+        let mut b = Branding::default();
+        let page = |b: &Branding, n: &str| render_set("girly", &all_elements(), b, None).unwrap().into_iter().find(|(f, _)| f == n).unwrap().1;
+        for (n, text) in [("chat.html", "Chat en direct"), ("just_chatting.html", "On papote"), ("info_bar.html", "En direct"), ("theme.js", "Derniers événements"), ("theme.js", "Nouveau don"), ("theme.js", "Raid en approche")] {
+            assert!(page(&b, n).contains(text), "{n} : « {text} » absent");
+        }
+        for n in ["starting_soon.html", "brb.html", "ending.html", "just_chatting.html", "chat.html", "alerts.html"] {
+            let p = page(&b, n).to_lowercase();
+            assert!(!["starting soon", "be right back", "just chatting", "thanks", "live chat"].iter().any(|w| p.contains(w)), "{n} : texte anglais");
+        }
+        assert!(page(&b, "webcam_frame.html").contains(r#"data-mascot="1""#));
+        b.cam_mascot = false;
+        assert!(page(&b, "webcam_frame.html").contains(r#"data-mascot="""#));
+    }
+
     #[test]
     fn goal_and_alert_effects_follow_the_look() {
         let mut b = Branding::default();

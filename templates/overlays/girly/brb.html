@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- LiveSetup — écran de pause : chaton endormi (ou dans son carton si le titre dit « Je reviens »), chrono, objectif, derniers événements · look {{theme}}. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pause — {{pseudo}}</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="font.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="scr gr scr-brb" data-element="brb">
+  <div class="bg" aria-hidden="true">
+    <div class="glw"><i></i><i></i></div>
+    <div class="pois"></div>
+    <div class="art a1" data-art="paw"></div>
+    <div class="art a2" data-art="ear"></div>
+    <div class="art a3" data-art="paw"></div>
+    <div class="art a4" data-art="ear"></div>
+    <div class="art a5" data-art="puffy"></div>
+    <div class="art a6" data-art="puffy"></div>
+    <div class="fl" data-floats></div>
+  </div>
+  <main class="col">
+    <div class="hero-cat" data-cat="pause" aria-hidden="true"></div>
+    <h1 class="title">{{title}}</h1>
+    <p class="subtitle">{{subtitle}}</p>
+    <div class="row">
+      <div class="cd pill" data-countup>
+        <span class="cd-l">En pause depuis</span><span class="cd-n"><span class="t-min">00</span><span class="t-sep">:</span><span class="t-sec">00</span></span>
+      </div>
+      {{{goal}}}
+    </div>
+    <div class="socials">{{{socials}}}</div>
+  </main>
+  <aside class="ev" data-events hidden></aside>
+  <script src="overlay-api.js"></script>
+  <script src="livesetup.js"></script>
+  <script src="goal.js"></script>
+  <script src="girly-art.js"></script>
+  <script src="cat-sleep.js"></script>
+  <script src="cat-box.js"></script>
+  <script type="module" src="theme.js"></script>
+</body>
+</html>

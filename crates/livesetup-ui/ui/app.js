@@ -35,8 +35,11 @@ const CHECK_SVG ='<svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 
 // Une ligne par style et par look intégrés ; la description complète reste au survol.
 const SHORT = {
   'fps-competitif': 'Réactif et ultra-fluide', 'just-chatting': 'Ta webcam en grand', 'lets-play': 'Ton jeu et ta webcam', 'live-irl': 'Dehors, avec ton téléphone',
-  'relax-deluxe': 'Nuit bleutée et rubans néon', 'holo-topo': 'Chrome liquide et reflets holo', 'black-white': 'Encre brute, noir et blanc', 'team-ngp': 'Overlay officiel TEAM NGP',
+  'relax-deluxe': 'Nuit bleutée et rubans néon', 'holo-topo': 'Chrome liquide et reflets holo', 'black-white': 'Encre brute, noir et blanc', 'team-ngp': 'Overlay officiel TEAM NGP', 'girly': 'Overlay Officiel de agnesss28',
 };
+// Mot cliquable d'une description : ouvre la chaîne dans le navigateur (liste fermée, easy.rs).
+const CREDITS = { girly: 'agnesss28' };
+const credit = (id, text) => (CREDITS[id] ? esc(text).replace(CREDITS[id], (n) => `<span class="credit" role="link" tabindex="0" data-credit="${n}" title="twitch.tv/${n}">${n}</span>`) : esc(text));
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.16, 1, .3, 1)';
 
@@ -299,12 +302,16 @@ function renderPseudoLink() {
   $('#pseudo-twitch').hidden = !t || !t.available || (Twitch.linked() && p === t.login.toLowerCase());
 }
 $('#pseudo-twitch').addEventListener('click', () => Twitch.takeName());
+// Girly : le titre de la pause choisit le chaton (même règle dans girly/theme.js).
+const CAT_BACK = /revien|retour|brb/i;
 function renderDeluxe() {
   renderPseudoLink();
   const tr = !!look().transition, g = S.cfg.branding.goal;
   $('#tr-field').hidden = $('#act-transition').hidden = !tr;
   $('#fx-field').hidden = !look().alert_fx;
-  $('#next-hint').hidden = look().id !== 'team-ngp';
+  $('#next-hint').hidden = !['team-ngp', 'girly'].includes(look().id);
+  $('#cats-field').hidden = look().id !== 'girly';
+  $('#b-cat_box').checked = CAT_BACK.test(S.cfg.branding.brb_title);
   $('#tr-name').textContent = look().transition_name;
   $('#pv-actions [data-act="scene"]').hidden = tr;
   // Twitch et TikTok n'ont pas les mêmes followers : un réglage pour chaque plateforme choisie.
@@ -326,6 +333,7 @@ function fillBrandForm() {
   GOAL_FIELDS.forEach((k) => { $('#g-' + k).value = b.goal[k]; });
   $$('#fx-chips input').forEach((i) => { i.checked = b.alert_fx.includes(i.value); });
   $('#b-transition').checked = b.transition;
+  $('#b-cam_mascot').checked = b.cam_mascot;
   renderCountdown();
   renderSocials();
   renderPalettes();
@@ -346,6 +354,7 @@ function readBrand() {
   b.goal = { enabled: $('#g-enabled').checked, kind: $('#g-kind').value, label: $('#g-label').value.trim() || GOAL_LABELS[$('#g-kind').value], current: int('#g-current', 0), target: int('#g-target', 1), tiktok_current: int('#g-tiktok_current', 0), tiktok_target: int('#g-tiktok_target', 1) };
   b.alert_fx = $$('#fx-chips input').filter((i) => i.checked).map((i) => i.value);
   b.transition = $('#b-transition').checked;
+  b.cam_mascot = $('#b-cam_mascot').checked;
 }
 function renderSocials() {
   const list = S.cfg.branding.socials;
@@ -375,7 +384,7 @@ function renderThemes() {
   $('#themes').innerHTML = S.themes.map((t) => `
     <button class="theme ${t.id === S.cfg.branding.theme ? 'sel' : ''}" data-id="${t.id}" aria-pressed="${t.id === S.cfg.branding.theme}" title="${esc(t.description)}">
       <div class="thumb">${frame(`${OV}/${t.id}/palette/starting_soon.html?thumb&v=${S.thumbVer}`, 1920, 1080)}</div>
-      <div class="theme-info"><span><b>${esc(t.name)}</b><small>${esc(SHORT[t.id] ?? t.description)}</small></span>
+      <div class="theme-info"><span><b>${esc(t.name)}</b><small>${credit(t.id, SHORT[t.id] ?? t.description)}</small></span>
         <span class="swatches">${t.palettes[0].colors.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>
     </button>`).join('');
   $$('.thumb').forEach((el) => {
@@ -393,7 +402,17 @@ $('#themes').addEventListener('pointerover', (e) => {
   thumbPause(b, false);
 });
 $('#themes').addEventListener('pointerleave', () => { if (thumbHover) thumbPause(thumbHover, true); thumbHover = null; });
+// Le lien ne choisit pas le look ; au clavier, Entrée l'ouvre aussi.
+function openCredit(e) {
+  const l = e.target.closest('[data-credit]');
+  if (!l || (e.type === 'keydown' && e.key !== 'Enter')) return false;
+  e.preventDefault();
+  invoke('easy_open_help', { which: l.dataset.credit }).catch((err) => toast(String(err), 'bad'));
+  return true;
+}
+$('#themes').addEventListener('keydown', openCredit);
 $('#themes').addEventListener('click', (e) => {
+  if (openCredit(e)) return;
   const b = e.target.closest('.theme');
   if (!b || b.dataset.id === S.cfg.branding.theme) return;
   readBrand();
@@ -644,11 +663,12 @@ function pvCall(method, args, only) {
     f.contentWindow && f.contentWindow.postMessage({ livesetup: { method, args } }, '*');
   });
 }
-// Alertes de démonstration : les 5 types, à tour de rôle.
+// Alertes de démonstration : les 6 types, à tour de rôle.
 const DEMO_ALERTS = [
   { kind: 'follow', kicker: 'Nouveau follow', name: 'Lunaa', detail: 'Merci pour le follow !', test: true },
   { kind: 'sub', kicker: 'Nouveau sub', name: 'Kaelyn', detail: 'Sub Tier 1', test: true },
   { kind: 'gift', kicker: 'Subs offerts', name: 'NoxFR', detail: '5 subs offerts à la commu !', test: true },
+  { kind: 'tip', kicker: 'Nouveau don', name: 'Marco', detail: '5 € pour les croquettes !', test: true },
   { kind: 'raid', kicker: 'Raid en approche', name: 'StreamerAmi', detail: '128 raiders débarquent !', test: true },
   { kind: 'bits', kicker: 'Bits', name: 'pixel_tom', detail: '500 bits envoyés', test: true },
 ];
@@ -724,6 +744,11 @@ $('#brand-form').addEventListener('input', (e) => {
     if (t.dataset.k === 'network') renderSocials();
   }
   if (t.id === 'b-countdown') renderCountdown();
+  if (t.id === 'b-cat_box') {
+    [$('#b-brb_title').value, $('#b-brb_subtitle').value] = t.checked ? ['Je / reviens', 'Petite pause'] : look().texts.slice(2, 4);
+    if (S.pvEl !== 'brb') { readBrand(); pvStop(); showTab('brb'); }
+  }
+  if (t.id === 'b-brb_title') $('#b-cat_box').checked = CAT_BACK.test(t.value);
   if (t.id === 'g-kind' && Object.values(GOAL_LABELS).includes($('#g-label').value.trim())) $('#g-label').value = GOAL_LABELS[t.value];
   // Des followers ne sont pas des subs : le nombre affiché ne passe pas de l'un à l'autre.
   if (t.id === 'g-kind') $('#g-current').value = (t.value === 'followers' && Twitch.linked() && Twitch.state.followers) || 0;

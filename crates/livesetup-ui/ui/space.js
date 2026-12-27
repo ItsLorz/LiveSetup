@@ -353,7 +353,7 @@ window.Space = (() => {
 
   async function load() {
     try { P = await invoke('profile_get'); } catch (e) { console.error(e); }
-    paint();
+    if (S.cfg) paint();
   }
 
   $('#btn-space').addEventListener('click', open);

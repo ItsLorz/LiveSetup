@@ -34,6 +34,7 @@ use tauri::Emitter;
 pub const TWITCH_KEY: &str = "easy-twitch-key";
 pub const TIKTOK_KEY: &str = "easy-tiktok-key";
 pub const TIKTOK_SERVER: &str = "easy-tiktok-server";
+pub const TIKTOK_PRODUCER: &str = "https://livecenter.tiktok.com/producer";
 const TWITCH_INGEST: &str = "rtmp://live.twitch.tv/app";
 const LAST_LAUNCH: &str = "easy-last-launch.json";
 
@@ -63,9 +64,16 @@ fn ws(o: &ObsPaths) -> R<ObsClient> {
 /// Détection matérielle mise en cache 60 s (l'étape 1 la redemande à chaque clic).
 static DET: Mutex<Option<(Instant, Detection)>> = Mutex::new(None);
 pub(crate) fn detection() -> Detection {
+    detection_within(Duration::from_secs(60))
+}
+/// Relue maintenant, sauf si une lecture vient de se terminer (démarrage de l'application).
+pub(crate) fn fresh_detection() -> Detection {
+    detection_within(Duration::from_secs(2))
+}
+fn detection_within(age: Duration) -> Detection {
     let mut g = DET.lock().unwrap_or_else(|p| p.into_inner());
     if let Some((t, d)) = g.as_ref() {
-        if t.elapsed() < Duration::from_secs(60) {
+        if t.elapsed() < age {
             return d.clone();
         }
     }
@@ -540,7 +548,7 @@ fn help_url(which: &str) -> Option<&'static str> {
         "ffmpeg" => "https://ffmpeg.org/download.html",
         "obs" => "https://obsproject.com/download",
         // URL du serveur et clé de stream TikTok, renouvelées à chaque live.
-        "tiktok-key" => "https://livecenter.tiktok.com/producer",
+        "tiktok-key" => TIKTOK_PRODUCER,
         "tiktok-studio" => livesetup_core::tiktok_studio::DOWNLOAD_URL,
         // Où trouver mon lien d'alertes / de chat (carte « Tes Alertes & Chatbox »).
         "se-overlays" => "https://streamelements.com/dashboard/overlays",

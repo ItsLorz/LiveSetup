@@ -1,4 +1,5 @@
-// Accueil : connexion Twitch au premier lancement (elle donne le pseudo), puis « Ravi de te revoir ».
+// Accueil : connexion Twitch au premier lancement (elle donne le pseudo), puis « Ravi de te revoir »
+// sur l'ouverture animée (opening.js).
 // Chargé avant app.js, qui l'appelle à la fin du démarrage ($, S, esc… viennent de app.js).
 'use strict';
 
@@ -27,51 +28,12 @@ window.Welcome = (() => {
     return new Promise((done) => setTimeout(() => { el.hidden = true; el.innerHTML = ''; done(); }, 620));
   }
 
-  // Le logo se construit : la tuile, le « L », l'anneau qui s'enroule autour, puis le triangle. L'image
-  // finale (logo.webp) vient par-dessus : ce qui reste à l'écran est toujours le vrai logo, au pixel près.
-  const PARTS = ['fond', 'l', 'anneau', 'lecture', 'logo'].map((n) => { const i = new Image(); i.src = `logo/${n}.webp`; return i; });
-  // Images prêtes avant la première image de l'animation ; au pire 400 ms, elle ne bloque jamais le démarrage.
-  const ready = () => Promise.race([Promise.allSettled(PARTS.map((i) => i.decode())), new Promise((r) => setTimeout(r, 400))]);
-  // Milieu de l'anneau, de la pointe cyan à la pointe violette (repère de l'image : 1144 × 1144).
-  const ORBIT = 'M238 573C170 640 118 700 126 762S200 862 300 860 480 830 598 795 820 705 898 635 992 510 988 435 930 330 850 318 640 330 520 388';
-  const part = (n) => `<img class="lg-${n}" src="logo/${n}.webp" alt="" draggable="false">`;
-  const LOGO = `<div class="hl-logo" aria-hidden="true"><i class="halo"></i><i class="ring"></i><i class="ring r2"></i>
-    <div class="lg">${part('fond')}${part('l')}
-      <svg viewBox="0 0 1144 1144"><defs><radialGradient id="lg-spark"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#D9F6FF" stop-opacity=".9"/><stop offset="1" stop-color="#6BD8FF" stop-opacity="0"/></radialGradient>
-        <mask id="lg-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1144" height="1144"><path class="lg-trace" pathLength="1" d="${ORBIT}"/></mask></defs>
-        <image href="logo/anneau.webp" width="1144" height="1144" mask="url(#lg-mask)"/><circle class="lg-spark" r="105" fill="url(#lg-spark)" style="offset-path:path('${ORBIT}')"/></svg>
-      ${part('lecture')}${part('logo')}<i class="lg-shine"></i></div></div>`;
-  const BARS = `<div class="hl-bars" aria-hidden="true">${'<i></i>'.repeat(21)}</div>`;
-
-  // Animation d'environ 3,4 s. Un clic ou une touche la passe.
-  async function play(top, who, ask) {
-    const letters = [...who].map((c, i) => `<i style="--i:${i}">${esc(c)}</i>`).join('');
-    const size = who.length > 22 ? 'xs' : who.length > 13 ? 'sm' : '';
-    const el = open(`<div class="hl-box" role="status" aria-label="${esc([top, who, ask].filter(Boolean).join(' '))}">
-      ${LOGO}<p class="hl-top" aria-hidden="true">${esc(top)}</p>
-      ${who ? `<p class="hl-name ${size}" aria-hidden="true">${letters}</p>` : ''}
-      <p class="hl-ask" aria-hidden="true">${esc(ask)}</p>${BARS}</div>`);
-    await new Promise((done) => {
-      const end = (e) => {
-        if (e && e.repeat) return; // touche encore enfoncée depuis l'écran précédent
-        if (e && e.type === 'keydown') e.preventDefault(); // Entrée ne doit pas aussi cliquer dans l'app
-        clearTimeout(timer);
-        removeEventListener('keydown', end, true);
-        el.removeEventListener('pointerdown', end);
-        done();
-      };
-      const timer = setTimeout(end, 3400);
-      addEventListener('keydown', end, true);
-      el.addEventListener('pointerdown', end);
-    });
-    await close(el);
-  }
-
   // Premier lancement : le compte Twitch donne le pseudo, la photo, la chaîne et les followers.
   function ask() {
     const el = open(`<div class="hl-box hl-form" role="dialog" aria-modal="true" aria-labelledby="hl-title">
-      ${LOGO}<h1 id="hl-title">Bienvenue sur LiveSetup</h1><div class="hl-step" id="hl-step"></div></div>`);
+      <img class="hl-logo" src="logo/logo.webp" alt="" draggable="false"><h1 id="hl-title">Bienvenue sur LiveSetup</h1><div class="hl-step" id="hl-step"></div></div>`);
     const step = $('#hl-step');
+    Opening.leave({ logo: $('.hl-logo', el) });
     let err = '', busy = 0, tries = 0, wait = false; // busy : numéro de l'essai en cours
     return new Promise((done) => {
       const leave = async () => { unwatch(); await close(el); done(); };
@@ -114,7 +76,13 @@ window.Welcome = (() => {
         if (!who) return paint();
         unwatch();
         if (window.Guide) Guide.sync();
-        await play('Bienvenue', who, 'On prépare ton stream !');
+        Opening.replay();
+        Opening.greet('Bienvenue', who);
+        await sleep(200); // le ciel est en place : l'écran de connexion peut partir dessous
+        el.hidden = true;
+        el.innerHTML = '';
+        $('.app').inert = false;
+        await Opening.leave({ read: 700 });
         done();
       });
       paint();
@@ -125,16 +93,15 @@ window.Welcome = (() => {
   async function start() {
     if (shown) return;
     shown = true;
-    await ready();
     if (!name()) { // compte déjà lié : son pseudo suffit
       await Twitch.load();
       if (Twitch.linked()) await Twitch.adopt(Twitch.state.login, { quiet: true });
     }
     const who = name();
     const mine = Space.custom(); // nom choisi dans « Mon espace » : il passe avant le pseudo
-    if (who) await play('Ravi de te revoir', mine || who, 'Prêt à stream ?');
-    else if (store.get() || !Twitch.state?.available) await play(mine ? 'Ravi de te revoir' : 'Ravi de te revoir !', mine, 'Prêt à stream ?');
-    else await ask();
+    if (!who && !store.get() && Twitch.state?.available) return ask();
+    Opening.greet('Ravi de te revoir', mine || who);
+    await Opening.leave({ read: 420 });
   }
   return { start };
 })();

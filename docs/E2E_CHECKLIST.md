@@ -5,7 +5,9 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 
 ## 0. Accueil
 - [ ] Premier lancement : « Se connecter avec Twitch » (code, annulation, sans Internet), puis pseudo, photo et chaîne repris à l'étape 2. « Je n'ai pas de compte Twitch » ouvre l'appli sans pseudo.
-- [ ] Lancement suivant : « Ravi de te revoir » avec le pseudo ; un clic ou une touche passe l'animation.
+- [ ] Lancement suivant : « Ravi de te revoir » avec le pseudo ; un clic ou une touche passe l'animation ; le logo rejoint l'en-tête.
+- [ ] « Lancer mon live » : OBS fermé puis ouvert, micro coupé (bouton « Activer »), clé manquante, puis « Passer en direct » et « Afficher Jeu ».
+- [ ] TikTok par clé : « Récupérer ma clé sur TikTok », copier l'URL puis la clé ; LiveSetup revient devant et OBS reçoit la clé. Copier autre chose entre-temps est sans effet.
 - [ ] Étape 3 : l'image de la webcam bouge ; cache fermé → message « image noire ».
 
 ## 1. Parcours en 4 étapes

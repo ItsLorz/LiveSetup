@@ -188,8 +188,16 @@ Préparation :
    - Les scènes 9:16 sont écrites avec les 16:9, OBS s'ouvre, elles sont vérifiées (`easy_vertical_check`), puis les clés sont branchées.
    - 🔶 La clé TikTok passe dans le dock par `CallVendorRequest` aitum-vertical-canvas `update_stream_server` / `update_stream_key`.
    - Si ça échoue, l'écran final affiche « Copier l'URL du serveur » et « Copier la clé ».
-4. Sans clé TikTok : choisis « J'ai moins de 1 000 abonnés » à l'étape 1. LiveSetup démarre la caméra virtuelle et ouvre TikTok LIVE Studio. 🔶 TikTok bloque la caméra virtuelle des nouveaux comptes.
+4. Sans clé TikTok (choix par défaut tant qu'aucune clé n'est enregistrée) : l'étape 1 demande si le compte a 1 000 abonnés (exigé par TikTok). La préparation n'ouvre plus LIVE Studio : c'est « Lancer mon live » qui le fait.
+   - Avec une clé : « J'ai une clé de stream », puis « Récupérer ma clé sur TikTok » (`tiktok_key_wait`). Le presse-papiers n'est lu que pendant cette attente ; seules une adresse `rtmp(s)://` et une clé `stream-…` sont reconnues. 🔶 Forme de la clé à confirmer avec un vrai compte ; sinon, « Coller à la main ».
 5. Relance la configuration (étape 4) : tes propres scènes verticales et leur canvas doivent être conservés ; celles de LiveSetup sont remplacées.
+
+### Lancer mon live
+1. À l'accueil, ou sur l'écran final : « Lancer mon live » (`ui/golive.js`). OBS s'ouvre sur la configuration de LiveSetup et l'écran d'attente s'affiche (`golive_prepare`).
+2. Les clés sont envoyées, puis micro et caméra sont vérifiés. Rien n'est diffusé.
+3. « Passer en direct » lance le live. « EN DIRECT » ne s'affiche que si OBS confirme la diffusion dans les 10 secondes.
+4. TikTok par LIVE Studio : après Twitch, « Ajouter TikTok ». La fenêtre « Image pour TikTok » (`tiktok_image.rs`) s'ajoute par « Capture de fenêtre ». 🔶 Son ajout dans LIVE Studio reste à confirmer.
+   - L'ordre compte : la caméra du module vertical, allumée avant toute autre sortie, empêche le live de démarrer (`pause_camera` dans `tiktok.rs`).
 
 ### D. Retour arrière en 1 clic
 1. Après A, B ou C, clique sur « Revenir à mon ancien OBS », à l'étape 4 ou sur l'écran final.

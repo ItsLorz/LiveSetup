@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.7.0 — 2026-12-27
+
+- **« Lancer mon live »** : un seul bouton, dès l'accueil. LiveSetup ouvre OBS, affiche ton écran d'attente, branche Twitch et TikTok, vérifie ton micro et ta caméra. Il te reste à cliquer sur « Passer en direct » : rien n'est diffusé avant.
+- **TikTok sans clé, par défaut** : ton live passe par TikTok LIVE Studio, l'application officielle. Tu t'y connectes une fois, il n'y a plus de clé à copier. LiveSetup repère tout seul son installation.
+- **TikTok guidé, un geste par écran** : Twitch part d'abord, puis « Ajouter TikTok ». LiveSetup ouvre TikTok LIVE Studio et une fenêtre avec ton image verticale, à ajouter en 3 clics, une seule fois. Plus besoin de la caméra virtuelle d'OBS, que TikTok bloque sur les comptes récents.
+- **1 000 abonnés demandés par TikTok** : LiveSetup pose la question dès l'étape 1 et le dit clairement, au lieu de te laisser tout configurer pour rien.
+- **Le lancement s'ouvre tout seul** : une fois OBS prêt, tu arrives sur « Passer en direct ». Les autres boutons sont rangés dans « Plus d'options ».
+- **Corrigé : le live Twitch ne démarrait pas** avec « Twitch + TikTok » sans clé (« Le démarrage de la sortie a échoué »). La caméra TikTok, allumée avant le live, empêchait OBS de préparer sa vidéo.
+- **Corrigé : OBS restait ouvert en arrière-plan** après sa fermeture, parfois près de deux minutes. Rouvert trop vite, il n'affichait plus aucun overlay.
+- **Clé TikTok reconnue toute seule** : si tu préfères ta clé, clique sur les deux boutons « Copier » de la page TikTok. LiveSetup la reconnaît, la chiffre, l'envoie à OBS et revient devant ton navigateur. Rien à coller.
+- **« Choisir pour moi »** : depuis l'étape 1, va directement au lancement avec un look, un micro et une caméra déjà choisis.
+- **Écran final plus court** : il ne montre que ce qui reste vraiment à faire.
+- **Nouvelle ouverture** : le logo se construit dans la lumière, puis rejoint l'en-tête pendant que l'application se met en place. Elle démarre dès l'ouverture de la fenêtre, et un clic la passe.
+- **Application plus rapide** : ton matériel est lu pendant l'ouverture, les écrans s'affichent sans clignoter et les aperçus de l'étape 2 se chargent un par un.
+
 ## v1.6.0 — 2026-12-27
 
 - **TikTok vertical automatique** : avec « Twitch + TikTok », les scènes 9:16 (fond, jeu, webcam, chat, alertes) sont créées dans le module vertical d'OBS et reliées aux scènes 16:9. Plus aucune source à ajouter ni panneau à placer. Tes propres scènes verticales sont gardées.

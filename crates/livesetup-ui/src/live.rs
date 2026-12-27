@@ -153,11 +153,31 @@ fn ensure(slot: &mut Option<Conn>) -> Result<(), &'static str> {
     match ObsClient::connect(w.port, pw, Duration::from_secs(2)) {
         Ok(c) => {
             *slot = Some(Conn { c, health: Health::default(), last: None, bytes: None, kbps: None });
+            watch();
             Ok(())
         }
         Err(WsError::Auth) => Err("auth"),
         Err(_) => Err("unreachable"),
     }
+}
+
+/// Lâche la connexion dès qu'OBS se ferme, même si rien ne l'utilise : sinon OBS reste bloqué en arrière-plan
+/// (voir `ObsClient::alive`). Un seul fil, qui s'arrête avec la connexion.
+fn watch() {
+    static ON: AtomicBool = AtomicBool::new(false);
+    if ON.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(400));
+        let mut g = CONN.lock().unwrap_or_else(|p| p.into_inner());
+        if !g.as_mut().is_some_and(|c| c.c.alive()) {
+            *g = None;
+            // Sous le verrou : une connexion rouverte juste après relance bien un fil.
+            ON.store(false, Ordering::SeqCst);
+            return;
+        }
+    });
 }
 
 /// Exécute `f` sur la connexion ; la ferme si une requête échoue (OBS fermé entre-temps…).
@@ -338,8 +358,20 @@ pub async fn live_camera() -> R<bool> {
 #[tauri::command]
 pub async fn live_stream(start: bool) -> R<bool> {
     blocking(move || {
-        with_conn(|c| if start { c.c.start_stream() } else { c.c.stop_stream() })?;
         let cfg = UserConfig::load(&app()?.config_file()).unwrap_or_default();
+        with_conn(|c| {
+            if !start {
+                return c.c.stop_stream();
+            }
+            let camera = cfg.destination() == Destination::Both && crate::tiktok::pause_camera(&mut c.c)?;
+            c.c.start_stream()?;
+            if camera {
+                // OBS lit ses réglages dès l'appel ; ce délai laisse la sortie se créer avant la caméra.
+                std::thread::sleep(Duration::from_millis(1500));
+                crate::tiktok::start_vertical_camera(&mut c.c)?;
+            }
+            Ok(())
+        })?;
         if cfg.destination() != Destination::Both || cfg.tiktok_studio {
             return Ok(true);
         }

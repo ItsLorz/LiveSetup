@@ -6,8 +6,12 @@
 <title>LiveSetup</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
+<link rel="preload" as="image" href="logo/logo.webp">
 </head>
 <body class="booting">
+<!-- Ouverture animée (opening.js) : démarre avant le chargement du reste de la page -->
+<div class="op" id="opening" aria-hidden="true"></div>
+<script src="opening.js"></script>
 <div class="app">
 
   <!-- ── En-tête ─────────────────────────────────────────────────────────── -->
@@ -43,11 +47,11 @@
 
     <!-- 1. Style & destination ---------------------------------------------- -->
     <section class="view" data-view="1">
+      <div class="banner" id="installed-banner" hidden></div>
       <div class="head compact">
         <h1>Où veux-tu streamer&nbsp;?</h1>
         <p>Choisis, LiveSetup règle tout le reste.</p>
       </div>
-      <div class="banner" id="installed-banner" hidden></div>
       <div class="dests" id="dests" role="radiogroup" aria-label="Destination">
         <button type="button" class="dest" data-dest="twitch" role="radio">
           <span class="dest-viz"><i class="scr h"></i></span>
@@ -68,10 +72,6 @@
       </div>
       <div class="feas-note" id="feas-note" hidden></div>
       <div class="tt-way" id="tt-way" hidden>
-        <div class="tt-opts" role="radiogroup" aria-label="Ton compte TikTok">
-          <button type="button" role="radio" data-way="key"><b>J'ai une clé de stream TikTok</b><small>Mon compte a accès à TikTok LIVE Producer</small></button>
-          <button type="button" role="radio" data-way="studio"><b>J'ai moins de 1&nbsp;000 abonnés</b><small>Je passe par TikTok LIVE Studio</small></button>
-        </div>
         <div class="tt-note" id="tt-note" aria-live="polite"></div>
       </div>
       <h2 class="sub">Quel genre de stream&nbsp;?</h2>
@@ -320,10 +320,12 @@
         <div class="burst"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
         <h1 id="done-title">Ton OBS est prêt&nbsp;!</h1>
         <p id="done-sub"></p>
-        <div class="panel next">
+        <button class="btn primary big" data-golive><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Lancer mon live</button>
+        <div class="panel next" id="done-todo">
           <h3>Il ne te reste que ça</h3>
           <ol id="done-next"></ol>
         </div>
+        <details class="more done-more"><summary>Plus d'options</summary>
         <div class="obs-test" id="obs-test" hidden>
           <span>Tester dans OBS</span>
           <button class="btn ghost" data-obs="alert">Envoyer une alerte test</button>
@@ -333,11 +335,12 @@
         <div class="row">
           <button class="btn ghost" id="done-rollback">Revenir à mon ancien OBS</button>
           <button class="btn ghost" id="restart">Modifier ma configuration</button>
-          <button class="btn primary" id="done-live">Ouvrir le Streamdeck</button>
+          <button class="btn ghost" id="done-live">Ouvrir le Streamdeck</button>
         </div>
         <p class="hint" id="done-snap"></p>
         <button class="link discreet" data-guide="e">Vérifier ma config avant de lancer</button>
         <button class="link discreet" id="done-ms">Mode Avancé</button>
+        </details>
       </div>
     </section>
 
@@ -375,6 +378,7 @@
     </div>
     <div class="nav-btns" id="nav-btns">
       <button class="btn ghost" id="prev">Retour</button>
+      <button class="btn ghost" id="express" title="Look, micro et caméra réglés tout seuls : tu arrives directement au lancement">Choisir pour moi</button>
       <button class="btn primary" id="next">Continuer<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
       <button class="btn primary go" id="go" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Préparer et lancer mon OBS</button>
     </div>
@@ -436,6 +440,7 @@
 <script src="easy.js"></script>
 <script src="extras.js"></script>
 <script src="live.js"></script>
+<script src="golive.js"></script>
 <script src="multistream.js"></script>
 <script src="guide.js"></script>
 </body>

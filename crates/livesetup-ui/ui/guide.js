@@ -96,7 +96,7 @@
           <small>${gpu ? esc(gpu) + ' · ' : ''}${d === 'both' ? '2 vidéos à fabriquer' : '1 vidéo à fabriquer'}</small></div>
       </div>
       ${light ? `<div class="alert ${light[0]}">${CHECK_ICONS[light[0]]}<div><b>${light[1]}</b>${r.reasons.length ? `<ul class="g-why">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>` : ''}
-      ${d !== 'twitch' ? `<div class="alert info">${CHECK_ICONS.info}<div><b>${S.cfg.tiktok_studio ? 'TikTok passera par TikTok LIVE Studio, sans clé.' : 'TikTok ne donne pas une clé de stream à tout le monde.'}</b><span>${S.cfg.tiktok_studio ? 'LiveSetup y envoie ton image. TikTok décide quels comptes peuvent passer en live.' : 'Moins de 1 000 abonnés ? Choisis TikTok LIVE Studio à l\'étape 1.'}</span></div></div>` : ''}`;
+      ${d !== 'twitch' ? `<div class="alert info">${CHECK_ICONS.info}<div><b>${S.cfg.tiktok_studio ? 'TikTok passera par TikTok LIVE Studio, sans clé.' : 'TikTok ne donne pas une clé de stream à tout le monde.'}</b><span>${S.cfg.tiktok_studio ? 'LiveSetup y envoie ton image. TikTok décide quels comptes peuvent passer en live.' : 'Pas de clé, ou marre de la recopier ? Clique sur « Passer sans clé » à l\'étape 1.'}</span></div></div>` : ''}`;
   }
 
   function stepB() {
@@ -125,15 +125,15 @@
     const d = S.dest, col = (t, list) => `<div class="g-box"><b>${t}</b><ul class="g-ticks">${list.filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
     const you = [];
     if (d !== 'tiktok') you.push('Copier ta <b>clé Twitch</b> et la coller à l\'étape 4 (une seule fois)');
-    if (d !== 'twitch' && !S.cfg.tiktok_studio) you.push('Copier l\'<b>URL et la clé TikTok</b> avant <b>chaque</b> live : TikTok les change');
-    if (d !== 'twitch' && S.cfg.tiktok_studio) you.push('Dans <b>TikTok LIVE Studio</b> : ajouter la caméra « OBS Virtual Camera » (une fois), puis « Passer en LIVE »');
+    if (d !== 'twitch' && !S.cfg.tiktok_studio) you.push('Cliquer sur les 2 boutons « Copier » de TikTok avant <b>chaque</b> live : LiveSetup reconnaît la clé');
+    if (d !== 'twitch' && S.cfg.tiktok_studio) you.push('Dans <b>TikTok LIVE Studio</b> : ajouter l\'image d\'OBS (une fois), puis « Passer en LIVE »');
     const enc = S.det?.encoders?.[0];
     return `<div class="g-two">
         ${col('LiveSetup le fait seul', ['Sauvegarde de ton OBS actuel', 'Profil et scènes à part, sans toucher aux tiens', enc && enc !== 'x264' ? `Vidéo encodée par ta carte graphique (${esc(ENCODERS[enc] ?? enc)})` : 'Qualité réglée pour ton PC', 'Débit adapté à ta connexion', d === 'both' && 'Scènes verticales créées et reliées aux autres', d === 'tiktok' && S.cfg.tiktok_studio ? 'Envoi de ton image à TikTok LIVE Studio' : 'Envoi de ta clé à OBS', 'Retour arrière en 1 clic'])}
         ${col('Toi, en 10 secondes', you)}
       </div>
       <div class="alert warn">${CHECK_ICONS.warn}<div><b>Ta clé est un mot de passe.</b><span>Ne la montre jamais en live. Ici, elle est chiffrée sur ce PC et n'est plus jamais affichée.</span></div></div>
-      ${d !== 'twitch' && S.cfg.tiktok_studio ? fold('studio', 'Dans TikTok LIVE Studio : les 2 gestes', Easy.studioGuide()) : ''}
+      ${d !== 'twitch' && S.cfg.tiktok_studio ? fold('studio', 'Dans TikTok LIVE Studio : les 3 clics', Easy.studioGuide()) : ''}
       ${d === 'both' ? fold('dock', 'Voir l\'image TikTok dans OBS (facultatif)', '<p>OBS → menu <b>Docks</b> → coche <b>Vertical</b>, puis glisse le panneau à droite de l\'aperçu. Le live marche aussi sans lui.</p>') : ''}
       <div class="row start">${btn('launch', prepared() ? 'Ouvrir l\'étape 4' : 'Aller coller ma clé et lancer', 'primary')}</div>`;
   }
@@ -148,7 +148,7 @@
         <p>LiveSetup regarde OBS, ta clé, ton micro, tes scènes et ta connexion. Rien n'est modifié ni diffusé.</p>
         <div class="row start">${checking ? '<button type="button" class="btn small primary" disabled>Vérification…</button>' : btn('check', report ? 'Tester à nouveau' : 'Tester ma config', 'primary')}${verdict}</div>
         <div class="g-checks" aria-live="polite">${list}</div></div>
-      <div class="g-line"><span><b>Lancer</b><small>${S.dest === 'tiktok' && S.cfg.tiktok_studio ? 'Streamdeck → « Ouvrir TikTok LIVE Studio », puis là-bas « Passer en LIVE ».' : both ? `Streamdeck → « Démarrer le live »${S.cfg.tiktok_studio ? ' pour Twitch, puis « Passer en LIVE » dans TikTok LIVE Studio' : ' : Twitch et TikTok partent ensemble'}.` : 'Streamdeck → « Démarrer le live ». Regarde ensuite ton live sur ton téléphone pour vérifier l\'image et le son.'}</small></span>${btn('live', 'Ouvrir le Streamdeck')}</div>
+      <div class="g-line"><span><b>Lancer</b><small>${S.dest === 'tiktok' && S.cfg.tiktok_studio ? 'LiveSetup envoie ton image à TikTok LIVE Studio. Là-bas, clique sur « Passer en LIVE ».' : both ? `Clique sur « Passer en direct »${S.cfg.tiktok_studio ? ' pour Twitch, puis sur « Passer en LIVE » dans TikTok LIVE Studio' : ' : Twitch et TikTok partent ensemble'}.` : 'LiveSetup ouvre OBS et vérifie tout. Regarde ensuite ton live sur ton téléphone.'}</small></span><button type="button" class="btn small primary" data-golive>Lancer mon live</button></div>
       <h4>En cas de problème</h4>
       ${fold('drops', 'Le live saccade ou perd des images (dropped frames)', `<p>Le voyant du <b>Streamdeck</b> dit d'où ça vient :</p><ul><li><b>Connexion</b> : branche un câble réseau, coupe les téléchargements, puis refais le test. LiveSetup baisse la qualité si besoin (appliqué au prochain « Préparer et lancer »).</li><li><b>Carte graphique ou processeur</b> : limite les images par seconde de ton jeu, baisse ses réglages, ferme ce qui tourne à côté.</li></ul><div class="row start">${btn('live', 'Ouvrir le Streamdeck')}${btn('upload', 'Retester ma connexion', 'ghost')}</div>`)}
       ${fold('cut', 'Une plateforme se coupe', `<ul><li><b>Twitch</b> : ne touche à rien, OBS se reconnecte tout seul. Après une minute, arrête puis relance le live.</li>${S.dest !== 'twitch' ? (S.cfg.tiktok_studio ? '<li><b>TikTok</b> : relance-le dans TikTok LIVE Studio. Si l\'image est figée, rouvre-le depuis le Streamdeck.</li>' : `<li><b>TikTok</b> : ${both ? 'Streamdeck → « Relancer TikTok ». Twitch continue pendant ce temps' : 'relance le live'}. Si TikTok refuse, sa clé a expiré : prends-en une nouvelle dans TikTok LIVE Producer.</li>`) : ''}</ul>${S.dest !== 'twitch' && !S.cfg.tiktok_studio ? `<div class="row start">${btn('fix', 'Changer ma clé TikTok', '', 'connect_tiktok')}</div>` : ''}`)}

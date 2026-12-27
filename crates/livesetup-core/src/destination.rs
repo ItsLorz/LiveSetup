@@ -475,9 +475,54 @@ pub fn check_tiktok(server: &str, key: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Ce que l'utilisateur vient de copier dans TikTok LIVE Producer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TiktokCopy {
+    Server(String),
+    Key(String),
+    Both(String, String),
+}
+
+/// Reconnaît une copie faite sur la page de TikTok. Volontairement strict : pendant l'attente,
+/// l'utilisateur peut copier tout autre chose (un mot de passe, un message), qui doit être ignoré.
+/// VERIFY(TikTok) : clés vues sous la forme « stream-… », souvent suivies de « ?expire=…&sign=… ».
+pub fn recognize_tiktok(text: &str) -> Option<TiktokCopy> {
+    let t = text.trim();
+    if t.is_empty() || t.len() > 1024 || t.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let is_key = |k: &str| {
+        let shape = k.strip_prefix("stream-").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_alphanumeric())) || (k.contains("expire=") && k.contains("sign="));
+        shape && !k.contains("://") && k.is_ascii() && (8..=512).contains(&k.len())
+    };
+    if t.starts_with("rtmp://") || t.starts_with("rtmps://") {
+        // Adresse complète : la clé suit le dernier « / » du chemin (jamais ceux de ses paramètres).
+        let path = t.split('?').next().unwrap_or(t);
+        let cut = path.rfind('/').map_or(0, |i| i + 1);
+        let (server, key) = t.split_at(cut);
+        if is_key(key) && check_tiktok(server, key).is_ok() {
+            return Some(TiktokCopy::Both(server.into(), key.into()));
+        }
+        return (t.len() >= 12).then(|| TiktokCopy::Server(t.into()));
+    }
+    is_key(t).then(|| TiktokCopy::Key(t.into()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tiktok_copy_is_recognised_and_everything_else_ignored() {
+        let (s, k) = ("rtmps://push.example.invalid/game/", "stream-1234567890?expire=1799999999&sign=abc/def");
+        assert_eq!(recognize_tiktok(&format!(" {s}\n")), Some(TiktokCopy::Server(s.into())));
+        assert_eq!(recognize_tiktok(k), Some(TiktokCopy::Key(k.into())));
+        assert_eq!(recognize_tiktok(&format!("{s}{k}")), Some(TiktokCopy::Both(s.into(), k.into())));
+        assert_eq!(recognize_tiktok("rtmp://push.example.invalid/live"), Some(TiktokCopy::Server("rtmp://push.example.invalid/live".into())));
+        for other in ["", "MotDePasse!2026", "live_123456_abcdefghijklmnop", "stream- hier soir", "stream-", "https://www.tiktok.com/live", "moi@exemple.fr", "https://x.invalid/?expire=1&sign=2"] {
+            assert_eq!(recognize_tiktok(other), None, "{other}");
+        }
+    }
 
     fn good() -> Facts {
         Facts { hw_encoder: true, nvenc: true, vram_total_mb: Some(8192), vram_free_mb: Some(4000), upload_kbps: Some(40_000), horizontal_kbps: 6160, vertical_kbps: 6160, vertical_plugin: true, obs_version: Some((33, 0, 3)), ..Default::default() }

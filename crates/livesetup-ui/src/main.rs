@@ -14,11 +14,13 @@
 mod clipboard;
 mod easy;
 mod extras;
+mod golive;
 mod guide;
 mod live;
 mod multistream;
 mod space;
 mod tiktok;
+mod tiktok_image;
 mod tips;
 mod twitch;
 mod update;
@@ -127,7 +129,7 @@ fn app_info() -> R<AppInfo> {
 
 #[tauri::command]
 async fn detect_all() -> R<Detection> {
-    blocking(|| Ok(detect::run())).await
+    blocking(|| Ok(easy::fresh_detection())).await
 }
 
 #[derive(Serialize)]
@@ -587,6 +589,11 @@ fn overlay_response(app: &tauri::AppHandle, path: &str, vertical: bool) -> Respo
     }
 }
 
+/// Une seule fois dans le programme : chaque appel de la macro embarque toute l'interface.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
 fn main() {
     // Lanceur « OBS Vertical » : aucun WebView, quelques Mo pendant la session.
     let args: Vec<String> = std::env::args().collect();
@@ -597,12 +604,20 @@ fn main() {
     if args.get(1).is_some_and(|a| a == live::CAPTURE_ARG) {
         std::process::exit(livesetup_core::keywatch::capture_process());
     }
+    // Image d'OBS dans une fenêtre, pour TikTok LIVE Studio.
+    if args.get(1).is_some_and(|a| a == tiktok_image::ARG) {
+        std::process::exit(tiktok_image::run(context()));
+    }
     // Appels de l'installateur Windows : aucune fenêtre, un code de sortie.
     if let Some(code) = space::installer_call(&args[1..]) {
         std::process::exit(code);
     }
     space::purge_at_startup();
     repair_at_startup();
+    // Pendant que la fenêtre s'ouvre : lecture du matériel, et premier relevé de la mémoire de la carte
+    // graphique (≈ 300 ms la première fois, instantané ensuite). Les écrans n'ont plus à les attendre.
+    std::thread::spawn(detect::gpu::vram_usage);
+    std::thread::spawn(easy::fresh_detection);
     if let Ok(app) = AppPaths::detect() {
         livesetup_core::update::clean(&app);
     }
@@ -655,7 +670,9 @@ fn main() {
             tiktok::easy_vertical_check,
             tiktok::studio_state,
             tiktok::studio_launch,
-            tiktok::studio_window,
+            golive::golive_prepare,
+            golive::tiktok_key_wait,
+            golive::tiktok_key_cancel,
             tips::tips_state,
             tips::tips_connect,
             tips::tips_cancel,
@@ -720,7 +737,7 @@ fn main() {
             space::reset_run,
             space::reset_restart
         ])
-        .run(tauri::generate_context!());
+        .run(context());
     if let Err(err) = run {
         // Sans console, un `panic` serait invisible : l'utilisateur verrait seulement « rien ».
         multistream::message(

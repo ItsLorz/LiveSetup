@@ -127,6 +127,40 @@ pub(crate) fn camera_on(c: &mut ObsClient, dest: Destination) -> Result<bool, Ws
     }
 }
 
+/// Avant un live, éteint la caméra 9:16. OBS ne relie sa vidéo à l'encodeur du live qu'au démarrage de sa
+/// **première** sortie ; cette caméra compte comme une sortie mais ne fait pas la liaison, et condamnerait
+/// le live (« encoder has no media set », ✅ reproduit sur OBS 33.0.3 + module 1.6.9). Renvoie `true` s'il
+/// faut la rallumer ensuite, sans se presser : ✅ constaté, OBS peut se figer si une caméra virtuelle
+/// s'allume dans les 200 ms qui suivent l'arrêt d'une autre.
+pub(crate) fn pause_camera(c: &mut ObsClient) -> Result<bool, WsError> {
+    if c.is_streaming()? || !camera_on(c, Destination::Both)? {
+        return Ok(false);
+    }
+    vertical::call(c, "stop_virtual_camera", json!({}))?;
+    for _ in 0..20 {
+        if !camera_on(c, Destination::Both)? {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    Ok(true)
+}
+
+/// Allume la caméra 9:16 et attend qu'elle le soit : le module répond « oui » même quand il attend une
+/// réponse à son message dans OBS (✅ constaté). Une seule demande : chacune rouvrirait ce message.
+pub(crate) fn start_vertical_camera(c: &mut ObsClient) -> Result<bool, WsError> {
+    if vertical::call(c, "start_virtual_camera", json!({}))?.is_none() {
+        return Ok(false);
+    }
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(200));
+        if camera_on(c, Destination::Both)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn start_camera(c: &mut ObsClient, dest: Destination) -> R<()> {
     if camera_on(c, dest).map_err(lost)? {
         return Ok(());
@@ -135,9 +169,10 @@ fn start_camera(c: &mut ObsClient, dest: Destination) -> R<()> {
         if c.request("GetVirtualCamStatus", json!({})).map_err(lost)?["outputActive"] == true {
             return Err("La caméra virtuelle d'OBS envoie déjà l'image 16:9 : clique sur « Arrêter la caméra virtuelle » dans OBS, puis réessaie.".into());
         }
-        if vertical::call(c, "start_virtual_camera", json!({})).map_err(lost)?.is_none() {
-            return Err("OBS n'a pas chargé le module vertical : ferme puis rouvre OBS, et réessaie.".into());
+        if !start_vertical_camera(c).map_err(lost)? {
+            return Err("Regarde dans OBS : si un message en anglais s'affiche, réponds « Oui », puis réessaie ici. Sinon, ferme puis rouvre OBS.".into());
         }
+        return Ok(());
     } else {
         match c.request("StartVirtualCam", json!({})) {
             Ok(_) | Err(WsError::Request { .. }) => {} // refus : l'état relu ci-dessous tranche
@@ -172,7 +207,7 @@ pub async fn studio_state() -> R<StudioState> {
 }
 
 /// OBS ouvert sur notre configuration, prêt à répondre.
-fn obs_ready(app: &AppPaths) -> R<ObsClient> {
+pub(crate) fn obs_ready(app: &AppPaths) -> R<ObsClient> {
     let ac = load_auto_context(app).map_err(e)?.ok_or("Clique d'abord sur « Préparer et lancer mon OBS » (étape 4).")?;
     let closed = process::obs_pids().is_empty();
     if closed {
@@ -189,9 +224,11 @@ fn obs_ready(app: &AppPaths) -> R<ObsClient> {
 }
 
 /// Caméra virtuelle d'abord, TikTok LIVE Studio ensuite : il ne propose que les caméras déjà actives.
+/// `window` : TikTok bloque encore cette caméra pour le compte, l'image passe par une fenêtre
+/// ([`crate::tiktok_image`]).
 #[tauri::command]
-pub async fn studio_launch() -> R<()> {
-    blocking(|| {
+pub async fn studio_launch(window: bool) -> R<()> {
+    blocking(move || {
         let app = app()?;
         let dest = UserConfig::load(&app.config_file()).map_err(e)?.destination();
         let studio = tiktok_studio::detect().ok_or("TikTok LIVE Studio n'est pas installé sur ce PC.")?;
@@ -199,25 +236,13 @@ pub async fn studio_launch() -> R<()> {
             return Err("La caméra virtuelle d'OBS n'est pas installée : réinstalle OBS (obsproject.com) en laissant toutes les cases cochées.".into());
         }
         start_camera(&mut obs_ready(&app)?, dest)?;
+        if window {
+            crate::tiktok_image::open()?;
+        }
         if !tiktok_studio::running() {
             external::open_app(&studio.launcher).map_err(|_| "TikTok LIVE Studio ne s'est pas ouvert : lance-le depuis le menu Démarrer, la caméra est prête.".to_string())?;
         }
         Ok(())
-    })
-    .await
-}
-
-/// Secours quand TikTok bloque encore la caméra virtuelle (nouveau compte) : l'image d'OBS dans une
-/// fenêtre, à ajouter dans LIVE Studio par « Capture de fenêtre ». TikTok seul : OBS y est en 9:16.
-#[tauri::command]
-pub async fn studio_window() -> R<()> {
-    blocking(|| {
-        let app = app()?;
-        if UserConfig::load(&app.config_file()).map_err(e)?.destination() != Destination::Tiktok {
-            return Err("Cette solution marche avec « TikTok » seul : choisis-le à l'étape 1, puis relance « Préparer et lancer mon OBS ».".into());
-        }
-        // ✅ obs-websocket 5 : `monitorIndex` −1 = projecteur dans une fenêtre.
-        obs_ready(&app)?.request("OpenVideoMixProjector", json!({ "videoMixType": "OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM", "monitorIndex": -1 })).map(|_| ()).map_err(lost)
     })
     .await
 }

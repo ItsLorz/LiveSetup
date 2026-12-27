@@ -126,7 +126,7 @@ pub fn open_window(app: &tauri::App) -> tauri::Result<()> {
     let theme = AppPaths::detect().map(|a| Profile::load(&a).theme).unwrap_or_default();
     let conf = app.config().app.windows.first().cloned().unwrap_or_default();
     let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &conf)?
-        .initialization_script(format!("window.__LS_THEME = '{}';", slug(theme)))
+        .initialization_script(format!("window.__LS_THEME = '{}'; window.__LS_QUIET = {};", slug(theme), std::env::args().any(|a| a == "--open")))
         .background_color(background(theme))
         .theme(Some(native(theme)))
         .visible(false)

@@ -141,7 +141,9 @@ Les raccourcis marchent même en plein jeu.
 | 💬 **Ton chat dans OBS** | Une fenêtre « Chat Twitch » s'ajoute toute seule à OBS, pour lire et répondre pendant le live |
 | 🎵 **Rediffusion sans musique** | Tes viewers entendent ta musique en direct, la rediffusion Twitch ne la garde pas |
 | 📱 **Twitch + TikTok ensemble** | 16:9 et 9:16 en même temps : les scènes verticales se créent toutes seules |
-| 🎥 **TikTok sans clé de stream** | Moins de 1 000 abonnés ? LiveSetup envoie ton image à l'application officielle TikTok LIVE Studio (TikTok peut bloquer la caméra virtuelle des nouveaux comptes) |
+| 🔴 **Lancer mon live** | Un bouton ouvre OBS, branche tes plateformes, vérifie micro et caméra. Un deuxième te met en direct |
+| 🎥 **TikTok sans clé de stream** | Ton live passe par l'application officielle TikTok LIVE Studio : tu t'y connectes une seule fois. TikTok demande 1 000 abonnés pour passer en LIVE |
+| 🔑 **Clé TikTok reconnue** | Tu préfères ta clé ? Clique sur « Copier » dans la page TikTok, LiveSetup la reconnaît : rien à coller |
 | 🔀 **Scènes automatiques** | Passe sur *Jeu* quand tu lances une partie, sans remplacer une scène que tu as choisie |
 | 🌍 **Multistream** | Twitch, YouTube, Kick et d'autres avec un seul encodage ([en savoir plus](docs/MULTISTREAM.md)) |
 | ↩️ **Retour en arrière** | Ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic |

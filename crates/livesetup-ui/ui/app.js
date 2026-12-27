@@ -135,7 +135,16 @@ function frame(src, w, h, style = '') {
 // ── Statut (OBS, Auto-Context) ────────────────────────────────────────────
 async function refreshStatus() {
   try { S.status = await invoke('status'); } catch (e) { return; }
+  paintStatus();
+}
+let statusKey = '';
+function paintStatus() {
   const st = S.status;
+  if (!st) return;
+  // Relevé toutes les 6 s : rien n'est redessiné tant que rien n'a changé.
+  const k = JSON.stringify([st, S.preset, S.step]);
+  if (k === statusKey) return;
+  statusKey = k;
   const obs = $('#pill-obs');
   if (!st.obs_installed) {
     obs.innerHTML = '<i class="dot live"></i><span>OBS à installer</span>';
@@ -165,6 +174,7 @@ async function setAutoScenes(on) {
     await invoke('set_auto_scenes', { enabled: on });
     toast(on ? (S.status?.installed_profile ? 'Scènes automatiques activées.' : 'Scènes automatiques : actives dès que ton OBS sera préparé.') : 'Scènes automatiques en pause : tu changes de scène toi-même.', 'good');
   } catch (e) { toast(String(e), 'bad'); }
+  statusKey = ''; // en cas de refus, l'interrupteur revient à l'état réel
   await refreshStatus();
 }
 $('#opt-ac').addEventListener('change', (e) => setAutoScenes(e.target.checked));
@@ -173,12 +183,20 @@ window.addEventListener('focus', () => { if (!S.busy) refreshStatus(); });
 
 // ── Navigation ────────────────────────────────────────────────────────────
 // Hors des étapes 2 et 4, aucun aperçu ne tourne : les iframes (et leur rendu 3D) sont retirées.
+// Retirées une par image, après le glissement : détruites d'un bloc, elles le faisaient saccader.
+let relTimer = 0;
 function releasePreviews(id) {
+  clearTimeout(relTimer);
   if (id !== 2) {
-    $$('.thumb').forEach((el) => ro.unobserve(el));
-    $('#themes').innerHTML = '';
-    $('#pv-canvas').innerHTML = '';
     thumbHover = null;
+    S.thumbVer++; // arrête le chargement des vignettes encore en attente
+    const step = () => {
+      const f = $('#themes iframe, #pv-canvas iframe');
+      if (f) { f.remove(); relTimer = setTimeout(step, 12); return; }
+      $$('.thumb').forEach((el) => ro.unobserve(el));
+      $('#themes').innerHTML = $('#pv-canvas').innerHTML = '';
+    };
+    relTimer = setTimeout(step, 560);
   }
   const st = $('#ac-stage');
   if (id !== 4 && st) { ro.unobserve(st); st.innerHTML = ''; st.hidden = true; }
@@ -214,6 +232,7 @@ function showView(id) {
     $('#prev').style.visibility = id > 1 ? 'visible' : 'hidden';
     $('#next').hidden = id === 4;
     $('#go').hidden = id !== 4;
+    $('#express').hidden = id !== 1;
   }
   $$('#stepper button').forEach((b) => { b.disabled = !wizard || S.busy; });
 }
@@ -236,6 +255,13 @@ async function goStep(n, force = false) {
   if (n === 4 && Easy.enterLaunch) await Easy.enterLaunch();
 }
 $('#next').addEventListener('click', () => goStep(S.step + 1));
+// Un seul clic depuis l'accueil : matériel, look et qualité sont déjà choisis, il ne reste que l'étape 4.
+$('#express').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await detectHardware(); await goStep(4); } finally { b.disabled = false; }
+  if (S.step === 4) toast('Look, micro et caméra choisis pour toi. Tu peux tout changer aux étapes 2 et 3.', 'good');
+});
 $('#prev').addEventListener('click', () => goStep(S.step - 1));
 $$('#stepper button').forEach((b) => b.addEventListener('click', () => goStep(+b.dataset.step)));
 
@@ -265,17 +291,37 @@ $('#presets').addEventListener('click', (e) => {
 });
 $('#presets').addEventListener('dblclick', (e) => { if (e.target.closest('.preset')) goStep(2); });
 
+// Plateforme pour laquelle OBS a été préparé : notée à chaque « Préparer et lancer » (easy.js). Configuration
+// plus ancienne : le format dit si c'est TikTok seul, sinon c'est la destination enregistrée à l'ouverture.
+const PREPARED = 'livesetup.prepare-pour';
+function preparedFor(dest) {
+  const vert = /-vertical$/.test(S.status?.installed_preset || '');
+  try {
+    if (dest) localStorage.setItem(PREPARED, dest);
+    const d = localStorage.getItem(PREPARED);
+    if (d && (d === 'tiktok') === vert) return d;
+  } catch { /* stockage indisponible */ }
+  return vert ? 'tiktok' : S.openedFor === 'both' ? 'both' : 'twitch';
+}
 function renderInstalledBanner() {
   const st = S.status, b = $('#installed-banner');
   const p = st && S.presets.find((x) => x.id === baseId(st.installed_preset));
   if (!p) { b.hidden = true; return; }
   b.hidden = false;
+  b.classList.remove('hero');
   const fmt = /-vertical$/.test(st.installed_preset) ? ' (vertical)' : '';
   if (st.overlays_outdated) {
     b.innerHTML = `${CHECK_ICONS.warn}<span><b>LiveSetup a été mis à jour.</b> Clique sur « Préparer et lancer mon OBS » à l'étape 4 pour mettre OBS à jour aussi.</span>`;
     return;
   }
-  b.innerHTML = `${CHECK_ICONS.ok}<span>OBS est déjà prêt avec <b>${esc(p.name)}${fmt}</b>. Change ce que tu veux, puis relance à l'étape 4.</span>`;
+  // Déjà préparé pour cette destination : le live est à un clic, sans repasser par les étapes.
+  if (preparedFor() !== S.dest) {
+    b.innerHTML = `${CHECK_ICONS.ok}<span>OBS est prêt avec <b>${esc(p.name)}${fmt}</b>. Pour changer de plateforme, continue jusqu'à l'étape 4.</span>`;
+    return;
+  }
+  b.classList.add('hero');
+  const where = { twitch: 'Twitch', tiktok: 'TikTok', both: 'Twitch + TikTok' }[S.dest];
+  b.innerHTML = `<span><b>Ton stream est prêt</b><small>${esc(`${where} · ${p.name}`)}</small></span><button type="button" class="btn primary big" data-golive><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Lancer mon live</button>`;
 }
 
 // ── 2. Look ───────────────────────────────────────────────────────────────
@@ -383,16 +429,27 @@ function renderThemes() {
   S.thumbVer++;
   $('#themes').innerHTML = S.themes.map((t) => `
     <button class="theme ${t.id === S.cfg.branding.theme ? 'sel' : ''}" data-id="${t.id}" aria-pressed="${t.id === S.cfg.branding.theme}" title="${esc(t.description)}">
-      <div class="thumb">${frame(`${OV}/${t.id}/palette/starting_soon.html?thumb&v=${S.thumbVer}`, 1920, 1080)}</div>
+      <div class="thumb"></div>
       <div class="theme-info"><span><b>${esc(t.name)}</b><small>${credit(t.id, SHORT[t.id] ?? t.description)}</small></span>
         <span class="swatches">${t.palettes[0].colors.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>
     </button>`).join('');
-  $$('.thumb').forEach((el) => {
+  // Une vignette après l'autre, une fois l'étape en place : le grand aperçu passe avant.
+  const ver = S.thumbVer, all = $$('.thumb');
+  const next = (i) => {
+    const el = all[i];
+    if (!el || ver !== S.thumbVer) return;
+    const btn = el.closest('.theme');
+    el.innerHTML = frame(`${OV}/${btn.dataset.id}/palette/starting_soon.html?thumb&v=${ver}`, 1920, 1080);
     ro.observe(el);
     fitFrames(el);
-    const btn = el.closest('.theme');
-    $('iframe', el).addEventListener('load', () => setTimeout(() => { if (thumbHover !== btn) thumbPause(btn, true); }, THUMB_SETTLE_MS), { once: true });
-  });
+    const go = setTimeout(() => next(i + 1), 900); // vignette hors de l'écran : son chargement attend, pas les autres
+    $('iframe', el).addEventListener('load', () => {
+      clearTimeout(go);
+      setTimeout(() => next(i + 1), 60);
+      setTimeout(() => { if (thumbHover !== btn) thumbPause(btn, true); }, THUMB_SETTLE_MS);
+    }, { once: true });
+  };
+  setTimeout(() => next(0), CALM.matches ? 0 : 380);
 }
 $('#themes').addEventListener('pointerover', (e) => {
   const b = e.target.closest('.theme');
@@ -1105,17 +1162,19 @@ $('#btn-update').addEventListener('click', async () => {
 
 // ── Démarrage ─────────────────────────────────────────────────────────────
 async function boot() {
-  const [info, presets, themes, cfg] = await Promise.all([invoke('app_info'), invoke('list_presets'), invoke('list_themes'), invoke('get_config')]);
-  Object.assign(S, { info, presets, themes, cfg });
+  // Tout est demandé d'un coup : l'attente est celle de la réponse la plus lente, pas de leur somme.
+  const [info, presets, themes, cfg, status] = await Promise.all([invoke('app_info'), invoke('list_presets'), invoke('list_themes'), invoke('get_config'), invoke('status').catch(() => null), Space.load()]);
+  Object.assign(S, { info, presets, themes, cfg, status });
   fillBrandForm(); // le formulaire est la source lue à chaque changement d'étape
   $('#ver').textContent = 'v' + info.version;
-  await Space.load();
-  await refreshStatus();
-  if (S.status && !S.status.obs_installed) { showView('noobs'); return; }
+  Space.paint();
+  paintStatus();
+  if (S.status && !S.status.obs_installed) { showView('noobs'); Opening.leave(); return; }
   const inst = baseId(S.status?.installed_preset);
   S.preset = presets.some((p) => p.id === inst) ? inst : presets[0]?.id;
   // Ancienne config (sans destination) : 9:16 ⇒ TikTok, sinon Twitch.
   S.dest = ['twitch', 'tiktok', 'both'].includes(cfg.destination) ? cfg.destination : (cfg.format === 'vertical' ? 'tiktok' : 'twitch');
+  S.openedFor = S.dest;
   S.pvFmt = S.dest === 'tiktok' ? 'vertical' : 'horizontal';
   renderDeluxe();
   renderPresets();
@@ -1126,7 +1185,7 @@ async function boot() {
   if (info.open === 'multistream' && window.openMultistream) window.openMultistream();
   if (info.open === 'live' && window.Live) Live.open();
   // Ouvert sur un panneau précis (icône près de l'horloge) : on y va directement, sans accueil.
-  if (!info.open) Welcome.start().catch((e) => { console.error(e); $('#hello').hidden = true; $('.app').inert = false; });
+  if (!info.open) Welcome.start().catch((e) => { console.error(e); Opening.drop(); $('#hello').hidden = true; $('.app').inert = false; });
   if (info.notice) toast(info.notice, 'bad');
   Twitch.sync(); // vrai nombre de followers, sans retarder l'ouverture
   // Détection matérielle en arrière-plan : l'étape 3 affiche un squelette d'ici là.
@@ -1136,6 +1195,7 @@ async function start() {
   try { await boot(); } catch (e) {
     $('#boot-err').textContent = String(e);
     showView('error');
+    Opening.leave();
   } finally { document.body.classList.remove('booting'); }
 }
 $('#recheck').addEventListener('click', start);

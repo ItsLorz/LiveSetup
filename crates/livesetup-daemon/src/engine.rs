@@ -66,6 +66,8 @@ const FLASH: Duration = Duration::from_secs(4);
 /// Relevé du micro (statut affiché par le cadre webcam des overlays). Les pages chargées ensuite
 /// reçoivent le dernier état du bus à leur connexion.
 const MIC_EVERY: Duration = Duration::from_secs(3);
+/// Écoute d'une fermeture d'OBS : il attend que le daemon lâche sa connexion (`ObsClient::alive`).
+const ALIVE_EVERY: Duration = Duration::from_secs(1);
 const RECONNECT: Duration = Duration::from_secs(20);
 /// OBS est ouvert mais ne répond pas encore : essais rapprochés, en nombre limité.
 const STARTING: Duration = Duration::from_secs(5);
@@ -709,7 +711,7 @@ impl<F: Fn(Ui)> Engine<F> {
             }
             if self.client.is_some() {
                 wait = wait.min(self.next_health.saturating_duration_since(now));
-                wait = wait.min(self.next_mic.saturating_duration_since(now));
+                wait = wait.min(self.next_mic.saturating_duration_since(now)).min(ALIVE_EVERY);
                 if let Some((_, at)) = self.todo.as_ref().filter(|_| !self.paused) {
                     wait = wait.min(at.saturating_duration_since(now));
                 }
@@ -766,6 +768,9 @@ impl<F: Fn(Ui)> Engine<F> {
             self.start_bus(now);
             if self.flash.as_ref().is_some_and(|(_, at)| now >= *at + FLASH) {
                 self.flash = None;
+            }
+            if self.client.as_mut().is_some_and(|c| !c.alive()) {
+                self.lost("OBS se ferme", now);
             }
             self.try_connect(now);
             self.poll_health(now);

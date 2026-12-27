@@ -99,7 +99,7 @@
     $('#lv-meta', body).innerHTML = L.streaming ? `<b class="onair">EN DIRECT</b> ${dur(L.duration_ms)}${L.kbps ? ' · ' + mb(L.kbps) : ''}` : '';
 
     // Twitch + TikTok : la sortie verticale peut s'arrêter seule. Un écart se voit, et se répare, ici.
-    const vt = $('#lv-vert', body), apart = L.studio ? L.streaming && !L.camera : typeof L.vertical === 'boolean' && L.vertical !== L.streaming;
+    const vt = $('#lv-vert', body), apart = L.studio ? !!Easy.sent && L.streaming && !L.camera : typeof L.vertical === 'boolean' && L.vertical !== L.streaming;
     vt.hidden = !apart;
     if (apart) {
       vt.className = 'alert warn';
@@ -116,7 +116,7 @@
     sb.setAttribute('aria-pressed', L.streaming);
     // TikTok LIVE Studio seul : c'est lui qui passe en live, OBS lui envoie l'image.
     const viaStudio = L.studio && S.dest === 'tiktok' && !L.streaming;
-    $('span', sb).textContent = L.streaming ? 'Arrêter le live' : viaStudio ? 'Ouvrir TikTok LIVE Studio' : 'Démarrer le live';
+    $('span', sb).textContent = L.streaming ? 'Arrêter le live' : viaStudio ? 'Lancer sur TikTok' : 'Démarrer le live';
     const mic = $('#lv-mic', body);
     mic.disabled = !L.mic;
     mic.classList.toggle('muted', L.mic_muted);
@@ -363,17 +363,14 @@
           if (!(await confirmBox('Arrêter le live ?', `Ton live s'arrête sur ${S.dest === 'tiktok' ? 'TikTok' : L.vertical ? 'Twitch et TikTok' : 'Twitch'} pour tous tes viewers.${more}`, 'Arrêter le live'))) return;
           return act(() => invoke('live_stream', { start: false }), wait ? `Arrêt en cours : tes viewers voient encore les ${wait} dernières secondes.` : 'Live arrêté. Bien joué !');
         }
-        if (L?.studio && S.dest === 'tiktok') return act(() => invoke('studio_launch'), 'Ton image part vers TikTok LIVE Studio : clique là-bas sur « Passer en LIVE ».');
-        return act(async () => {
-          const all = await invoke('live_stream', { start: true });
-          if (L?.studio) await invoke('studio_launch');
-          return all;
-        }, (all) => (L?.studio ? 'Twitch démarre. Pour TikTok : « Passer en LIVE » dans TikTok LIVE Studio.' : all ? 'C\'est parti : le live démarre.' : 'Twitch démarre, mais pas TikTok : regarde le message au-dessus des boutons.'));
+        // TikTok sans clé : le même parcours guidé que « Lancer mon live ».
+        if (L?.studio) { closeDrawer(); return GoLive.open(); }
+        return act(() => invoke('live_stream', { start: true }), (all) => (all ? 'C\'est parti : le live démarre.' : 'Twitch démarre, mais pas TikTok : regarde le message au-dessus des boutons.'));
       }
       const vb = t.closest('[data-vert]');
       if (vb) {
         vb.disabled = true;
-        if (vb.dataset.vert === 'camera') return act(() => invoke('studio_launch'), 'Image renvoyée à TikTok LIVE Studio.');
+        if (vb.dataset.vert === 'camera') return act(() => Easy.sendToStudio(), 'Image renvoyée à TikTok LIVE Studio.');
         const on = vb.dataset.vert === 'on';
         return act(async () => { if (!(await invoke('live_vertical', { start: on }))) throw on ? 'TikTok n\'a pas démarré : change ta clé TikTok à l\'étape 4, puis réessaie.' : 'TikTok ne s\'est pas arrêté : arrête-le dans OBS, menu Docks → « Vertical ».'; }, on ? 'TikTok diffuse.' : 'TikTok est arrêté.');
       }

@@ -192,10 +192,13 @@ pub fn canvas_size(path: &Path) -> (u32, u32) {
 /// Le plugin ignore **en silence** une clé envoyée tant qu'il n'a aucune sortie. OBS fermé, on lui en
 /// donne une, vide : adresse et clé partent ensuite par obs-websocket, jamais par ce fichier. Dès
 /// qu'une sortie existe (donc peut-être une clé), le fichier n'est pas modifié.
+///
+/// `virtual_cam_warned` : au premier allumage de sa caméra, le plugin ouvre dans OBS un message en anglais
+/// (« redémarre OBS pour modifier certains réglages ») et n'allume rien avant la réponse. Marqué comme lu.
 pub fn ensure_output(path: &Path, video_kbps: u32) -> Result<Output> {
     let output = json!({ "name": "TikTok", "stream_server": "", "stream_key": "", "enabled": true });
     let fresh = json!({
-        "width": 1080, "height": 1920, "backtrack": false, "virtual_camera_mode": 0,
+        "width": 1080, "height": 1920, "backtrack": false, "virtual_camera_mode": 0, "virtual_cam_warned": true,
         "streaming_video_bitrate": video_kbps, "streaming_match_main": false, "stream_outputs": [output]
     });
     let raw = match std::fs::read(path) {
@@ -214,7 +217,10 @@ pub fn ensure_output(path: &Path, video_kbps: u32) -> Result<Output> {
     }
     let mut v: Value = serde_json::from_slice(&raw).map_err(unreadable)?;
     match shape.canvas.first() {
-        Some(_) => v["canvas"][0]["stream_outputs"] = json!([output]),
+        Some(_) => {
+            v["canvas"][0]["stream_outputs"] = json!([output]);
+            v["canvas"][0]["virtual_cam_warned"] = json!(true);
+        }
         None => v["canvas"] = json!([fresh]),
     }
     util::write_atomic(&path.with_extension("json.livesetup-bak"), &raw)?;
@@ -305,6 +311,7 @@ mod tests {
         std::fs::write(&p, r#"{"canvas":[{"width":720,"grid_mode":true,"stream_outputs":[]}],"autre":1}"#).unwrap();
         assert_eq!(ensure_output(&p, 6000).unwrap(), Output::Added);
         assert!(read()["canvas"][0]["grid_mode"] == true && read()["canvas"][0]["width"] == 720 && read()["autre"] == 1 && read()["canvas"][0]["stream_outputs"][0]["enabled"] == true);
+        assert_eq!(read()["canvas"][0]["virtual_cam_warned"], true, "aucun message en anglais à fermer dans OBS");
         assert_eq!(canvas_size(&p), (1080, 1920), "720 sans hauteur : défaut");
         std::fs::write(&p, r#"{"canvas":[{"width":720,"height":1280}]}"#).unwrap();
         assert_eq!(canvas_size(&p), (720, 1280));

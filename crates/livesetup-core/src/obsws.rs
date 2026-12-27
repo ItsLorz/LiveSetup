@@ -113,6 +113,29 @@ impl ObsClient {
         }
     }
 
+    /// `false` : OBS ferme la connexion, le client est à abandonner. À appeler régulièrement sur une
+    /// connexion gardée ouverte : en se fermant, OBS attend la réponse puis la coupure de chaque client.
+    /// ✅ Constaté : 5 s à chaque fermeture, jusqu'à 1 min 48 avec un client inactif ; OBS rouvert entre-temps
+    /// n'affiche plus aucun overlay (« CEF failed to initialize »).
+    pub fn alive(&mut self) -> bool {
+        if self.ws.get_ref().set_nonblocking(true).is_err() {
+            return false;
+        }
+        let open = loop {
+            match self.ws.read() {
+                Ok(Message::Close(_)) => break false, // la réponse part avec `flush`
+                Ok(_) => continue,
+                Err(tungstenite::Error::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock => break true,
+                Err(_) => break false,
+            }
+        };
+        let blocking = self.ws.get_ref().set_nonblocking(false).is_ok();
+        if !open {
+            let _ = self.ws.flush();
+        }
+        open && blocking
+    }
+
     fn read_op(&mut self, op: u64) -> Result<Value, WsError> {
         loop {
             let v = self.read_json()?;
@@ -325,6 +348,42 @@ mod tests {
         }
         let excluded: Vec<&str> = callable.iter().copied().filter(|m| !OVERLAY_METHODS.contains(m)).collect();
         assert_eq!(excluded, ["setPaused"]);
+    }
+
+    /// OBS se ferme : le client inactif le voit, répond, et OBS n'attend plus.
+    #[test]
+    fn an_idle_client_answers_when_obs_closes() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (close, wait) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let mut ws = tungstenite::accept_hdr(listener.accept().unwrap().0, |_: &Request, mut resp: Response| {
+                resp.headers_mut().insert("Sec-WebSocket-Protocol", "obswebsocket.json".parse().unwrap());
+                Ok(resp)
+            })
+            .unwrap();
+            ws.send(Message::Text(json!({"op":0,"d":{"obsWebSocketVersion":"5.6.0","rpcVersion":1}}).to_string())).unwrap();
+            ws.read().unwrap();
+            ws.send(Message::Text(json!({"op":2,"d":{"negotiatedRpcVersion":1}}).to_string())).unwrap();
+            for _ in 0..2 {
+                let r: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
+                ws.send(Message::Text(json!({"op":7,"d":{"requestId":r["d"]["requestId"],"requestStatus":{"result":true,"code":100},"responseData":{"outputActive":true}}}).to_string())).unwrap();
+            }
+            wait.recv().unwrap();
+            ws.close(None).unwrap();
+            ws.get_ref().set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            assert!(matches!(ws.read(), Ok(Message::Close(_))), "le client répond à la fermeture");
+        });
+        let mut c = ObsClient::connect(port, None, Duration::from_secs(2)).unwrap();
+        assert!(c.alive() && c.alive(), "rien à lire : toujours ouvert");
+        assert!(c.is_streaming().unwrap(), "une requête passe encore après la vérification");
+        close.send(()).unwrap();
+        let until = Instant::now() + Duration::from_secs(3);
+        while c.alive() {
+            assert!(Instant::now() < until, "fermeture jamais vue");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        server.join().unwrap();
     }
 
     #[test]

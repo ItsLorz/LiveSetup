@@ -97,6 +97,20 @@ mod win {
         }
     }
 
+    /// Processus terminé mais encore listé par Windows : un pilote (caméra virtuelle, carte graphique) le
+    /// retient, parfois jusqu'au redémarrage. ✅ Constaté après l'arrêt forcé d'un OBS figé.
+    pub fn ended(pid: u32) -> bool {
+        use windows::Win32::System::Threading::GetExitCodeProcess;
+        const STILL_ACTIVE: u32 = 259;
+        unsafe {
+            let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
+            let mut code = STILL_ACTIVE;
+            let ok = GetExitCodeProcess(h, &mut code).is_ok();
+            let _ = CloseHandle(h);
+            ok && code != STILL_ACTIVE
+        }
+    }
+
     struct CloseCtx {
         pids: Vec<u32>,
         posted: u32,
@@ -166,8 +180,13 @@ pub fn find_pids(exe: &str) -> Vec<u32> {
     list_processes().into_iter().filter(|p| p.exe.eq_ignore_ascii_case(exe)).map(|p| p.pid).collect()
 }
 
+/// OBS ouverts, sans ceux déjà terminés que Windows liste encore.
 pub fn obs_pids() -> Vec<u32> {
-    find_pids(OBS_EXE)
+    #[allow(unused_mut)]
+    let mut pids = find_pids(OBS_EXE);
+    #[cfg(windows)]
+    pids.retain(|p| !win::ended(*p));
+    pids
 }
 
 pub const DAEMON_EXE: &str = "livesetup-daemon.exe";
@@ -405,6 +424,15 @@ fn launch_obs_args(install_dir: &Path, args: &[&str]) -> Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_finished_process_is_not_seen_as_running() {
+        assert!(!win::ended(std::process::id()), "ce test tourne");
+        let mut child = std::process::Command::new("cmd").args(["/c", "exit 3"]).stdin(Stdio::null()).spawn().unwrap();
+        child.wait().unwrap(); // `child` garde le processus terminé visible
+        assert!(win::ended(child.id()));
+    }
 
     #[test]
     fn a_live_is_never_cut() {

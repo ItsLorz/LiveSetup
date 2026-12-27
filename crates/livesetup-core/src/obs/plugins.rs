@@ -14,8 +14,9 @@
 //!   VERIFY(OBS) : chemin exact après installation. OBS ≥ 31 exigé par l'installateur.
 //! - Multiple RTMP outputs : `obs-multi-rtmp` (VERIFY).
 //!
-//! Aucune configuration de plugin n'est lue ni écrite, ni copiée dans les snapshots :
-//! `plugin_config/vertical-canvas/config.json` contient les clés de stream du 9:16.
+//! Aucune configuration de plugin n'est lue ni écrite ici, ni copiée dans les snapshots :
+//! `plugin_config/vertical-canvas/config.json` contient les clés de stream du 9:16. Seule exception,
+//! ailleurs : `vertical::ensure_output` ajoute une sortie vide quand il n'y en a aucune.
 
 use crate::paths::ObsPaths;
 use serde::Serialize;

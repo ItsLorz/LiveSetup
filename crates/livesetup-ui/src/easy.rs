@@ -17,6 +17,7 @@ use livesetup_core::detect::{self, gpu, Detection};
 use livesetup_core::inject::load_auto_context;
 use livesetup_core::layout::{self, Format};
 use livesetup_core::obs::plugins::{self, PluginKind};
+use livesetup_core::obs::vertical;
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::overlay;
 use livesetup_core::paths::{AppPaths, ObsPaths};
@@ -105,6 +106,8 @@ fn facts(app: &AppPaths, det: &Detection, preset_id: &str) -> Facts {
         obs_version: det.obs.as_ref().and_then(|i| i.version_tuple()),
         twitch_key: has(app, TWITCH_KEY),
         tiktok_key: has(app, TIKTOK_KEY) && has(app, TIKTOK_SERVER),
+        tiktok_studio: cfg.tiktok_studio,
+        studio_installed: cfg.tiktok_studio && livesetup_core::tiktok_studio::detect().is_some(),
     }
 }
 
@@ -262,7 +265,7 @@ pub async fn easy_set_upload(mbps: f64) -> R<()> {
 
 #[derive(Serialize, Default)]
 pub struct KeysOutcome {
-    /// `ok` | `missing` | `manual` | message d'erreur humain
+    /// `ok` | `missing` | `manual` | `studio` (TikTok LIVE Studio, sans clé) | message d'erreur humain
     twitch: Option<String>,
     tiktok: Option<String>,
 }
@@ -307,7 +310,9 @@ pub async fn easy_apply_keys(destination: String, auto: Option<bool>) -> R<KeysO
                 None => "missing".into(),
             });
         }
+        let studio = UserConfig::load(&app.config_file()).unwrap_or_default().tiktok_studio;
         match (dest, &tk) {
+            (Destination::Tiktok | Destination::Both, _) if studio => out.tiktok = Some("studio".into()),
             (Destination::Tiktok, Some((key, server))) => {
                 out.tiktok = Some(match c.set_stream_service("rtmp_custom", json!({ "server": server, "key": key, "use_auth": false })) {
                     Ok(()) => "ok".into(),
@@ -315,15 +320,12 @@ pub async fn easy_apply_keys(destination: String, auto: Option<bool>) -> R<KeysO
                 });
             }
             (Destination::Both, Some((key, server))) => {
-                // VERIFY(Aitum Vertical 1.6.9) : requêtes de fournisseur lues dans le code source du
-                // plugin (`update_stream_server` / `update_stream_key`, index de sortie 0), jamais
-                // testées en réel. Échec → étape manuelle guidée (dock Vertical → ⚙).
-                // La requête peut réussir côté obs-websocket et échouer côté plugin (`success: false`).
-                let call = |c: &mut ObsClient, t: &str, data: serde_json::Value| {
-                    c.request("CallVendorRequest", json!({ "vendorName": "aitum-vertical-canvas", "requestType": t, "requestData": data })).is_ok_and(|r| r["responseData"]["success"].as_bool() != Some(false))
-                };
-                let a = call(&mut c, "update_stream_server", json!({ "stream_server": server, "index": 0 }));
-                let b = call(&mut c, "update_stream_key", json!({ "stream_key": key, "index": 0 }));
+                // Requêtes du module lues dans son code source (1.6.9), sortie 0. Sans sortie, il les
+                // ignore en répondant « oui » : `obs::vertical::ensure_output` en a préparé une avant
+                // l'ouverture d'OBS. Échec → étape manuelle guidée (panneau Vertical → ⚙).
+                let mut call = |t: &str, data| vertical::call(&mut c, t, data).is_ok_and(|r| r.is_some());
+                let a = call("update_stream_server", json!({ "stream_server": server, "index": 0 }));
+                let b = call("update_stream_key", json!({ "stream_key": key, "index": 0 }));
                 out.tiktok = Some(if a && b { "ok".into() } else { "manual".into() });
             }
             (Destination::Tiktok | Destination::Both, None) => out.tiktok = Some("missing".into()),
@@ -537,6 +539,9 @@ fn help_url(which: &str) -> Option<&'static str> {
         "speedtest" => "https://www.speedtest.net/",
         "ffmpeg" => "https://ffmpeg.org/download.html",
         "obs" => "https://obsproject.com/download",
+        // URL du serveur et clé de stream TikTok, renouvelées à chaque live.
+        "tiktok-key" => "https://livecenter.tiktok.com/producer",
+        "tiktok-studio" => livesetup_core::tiktok_studio::DOWNLOAD_URL,
         // Où trouver mon lien d'alertes / de chat (carte « Tes Alertes & Chatbox »).
         "se-overlays" => "https://streamelements.com/dashboard/overlays",
         "sl-alertbox" => "https://streamlabs.com/dashboard#/alertbox",
@@ -564,6 +569,7 @@ mod tests {
     #[test]
     fn help_links_are_a_closed_list() {
         assert_eq!(help_url("discord"), Some("https://discord.gg/p2cSqDW8uQ"));
+        assert_eq!(help_url("tiktok-key"), Some("https://livecenter.tiktok.com/producer"));
         assert_eq!(help_url("agnesss28"), Some("https://www.twitch.tv/agnesss28"));
         for bad in ["", "https://pirate.example", "file:///C:/Windows/System32/calc.exe", "Discord"] {
             assert!(help_url(bad).is_none(), "{bad}");

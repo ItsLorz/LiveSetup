@@ -39,6 +39,9 @@ pub struct UserConfig {
     /// Parcours débutant : `twitch` (défaut), `tiktok` ou `both` (voir [`crate::destination`]).
     /// Vide = ancienne config : déduit de `format`.
     pub destination: String,
+    /// TikTok sans clé de stream : l'image part dans TikTok LIVE Studio par la caméra virtuelle d'OBS
+    /// (voir [`crate::tiktok_studio`]).
+    pub tiktok_studio: bool,
     /// « Exclure ma musique de la rediffusion Twitch » : piste VOD Twitch (piste 2) sans la
     /// source Musique (voir [crate::obs::profile] et [crate::obs::collection]).
     pub vod_safe: bool,
@@ -201,7 +204,7 @@ mod tests {
         assert!(UserConfig::load(&p).is_err(), "lecture stricte : erreur");
         let (c, copy) = UserConfig::load_or_repair(&p).unwrap();
         assert_eq!((c.format.as_str(), c.branding.pseudo.as_str(), c.bitrate_kbps), ("vertical", "Lorzkr", None));
-        assert!(!c.hotkeys.enabled && c.hotkeys.pause == "F8", "raccourcis désactivés : ils le restent");
+        assert!(!c.hotkeys.enabled && c.hotkeys.camera == "F8", "raccourcis désactivés : ils le restent");
         assert_eq!(std::fs::read_to_string(copy.unwrap()).unwrap(), bad, "original gardé");
         assert_eq!(UserConfig::load_or_repair(&p).unwrap(), (c, None), "fichier réparé");
         // Coupure de courant : fichier rempli de zéros.

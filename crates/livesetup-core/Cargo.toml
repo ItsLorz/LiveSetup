@@ -25,6 +25,9 @@ tungstenite.workspace = true
 # Compression des masques PNG (déjà présent dans l'arbre de dépendances de Tauri).
 miniz_oxide = "0.8"
 
+[build-dependencies]
+tauri-winres.workspace = true
+
 [target.'cfg(windows)'.dependencies.windows]
 workspace = true
 features = [

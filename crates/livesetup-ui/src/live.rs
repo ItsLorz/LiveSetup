@@ -7,9 +7,10 @@
 //!
 //! Requêtes obs-websocket v5 utilisées (toutes ✅ dans le protocole publié) : GetSceneList,
 //! GetCurrentProgramScene, SetCurrentProgramScene, GetSpecialInputs, GetInputMute, ToggleInputMute,
-//! GetStreamStatus, GetStats, StartStream, StopStream, GetSceneCollectionList, GetProfileParameter,
-//! SetProfileParameter (délai du stream : voir `livesetup_core::delay`), CallVendorRequest (`status`
-//! d'Aitum Vertical, lu dans son code source : la diffusion verticale a son propre état).
+//! GetStreamStatus, GetStats, SetSceneItemEnabled (caméra : `livesetup_core::camera`), StartStream, StopStream, GetSceneCollectionList, GetProfileParameter,
+//! SetProfileParameter (délai du stream : voir `livesetup_core::delay`), GetVirtualCamStatus,
+//! CallVendorRequest (`status`, `start_streaming`, `stop_streaming` d'Aitum Vertical, lus dans son code
+//! source : la diffusion verticale a son propre état).
 //!
 //! Test de connexion : envoi HTTPS de données aléatoires vers le point de mesure public de
 //! Cloudflare (`speed.cloudflare.com/__up`, celui de speed.cloudflare.com), via le curl.exe de
@@ -20,12 +21,13 @@
 use crate::{blocking, e, find_preset, R};
 use livesetup_core::autobitrate::{self, Advice, Style};
 use livesetup_core::config::UserConfig;
-use livesetup_core::destination::Light;
+use livesetup_core::destination::{Destination, Light};
 use livesetup_core::health::{self, Health};
 use livesetup_core::hotkeys::{self, Action, Hotkeys};
 use livesetup_core::ini::IniDoc;
 use livesetup_core::inject::load_auto_context;
 use livesetup_core::layout::Format;
+use livesetup_core::obs::vertical;
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::paths::{AppPaths, ObsPaths};
 use livesetup_core::preset::{Preset, Res};
@@ -102,7 +104,8 @@ pub struct LiveState {
     managed: bool,
     scenes: Vec<String>,
     current: String,
-    pause_scene: Option<String>,
+    /// Caméra affichée ? Absent s'il n'y en a pas dans les scènes de LiveSetup.
+    webcam: Option<bool>,
     mic: Option<String>,
     mic_muted: bool,
     streaming: bool,
@@ -114,6 +117,9 @@ pub struct LiveState {
     delay: Option<DelayView>,
     /// Twitch + TikTok : la sortie verticale (Aitum) diffuse-t-elle ? Absent si sans objet ou inconnu.
     vertical: Option<bool>,
+    /// TikTok passe par TikTok LIVE Studio ; `camera` : l'image 9:16 y est-elle envoyée ?
+    studio: bool,
+    camera: bool,
     hotkeys: Hotkeys,
     /// Une ligne par raccourci, prête à afficher.
     hotkeys_view: Vec<KeyRow>,
@@ -193,6 +199,7 @@ pub async fn live_state() -> R<LiveState> {
             hotkeys: cfg.hotkeys.clone(),
             hotkeys_view: key_rows(&cfg.hotkeys),
             daemon_running: !process::daemon_pids().is_empty(),
+            studio: cfg.tiktok_studio && cfg.destination() != Destination::Twitch,
             ..Default::default()
         };
         st.hotkeys_status = if st.daemon_running { hotkeys_status(&app) } else { BTreeMap::new() };
@@ -207,10 +214,13 @@ pub async fn live_state() -> R<LiveState> {
             st.scenes = conn.c.scene_names()?;
             st.current = conn.c.current_program_scene()?;
             st.managed = ac.as_ref().map(|a| conn.c.current_collection().map(|c| c == a.collection)).transpose()?.unwrap_or(false);
-            st.pause_scene = livesetup_core::live::resolve_pause(ac.as_ref().and_then(|a| a.pause_scene.as_deref()), &st.scenes);
+            let pause = livesetup_core::live::resolve_pause(ac.as_ref().and_then(|a| a.pause_scene.as_deref()), &st.scenes);
             let known = ac.as_ref().map(|a| a.scenes.clone()).unwrap_or_default();
             for (row, a) in st.hotkeys_view.iter_mut().zip(Action::ALL) {
-                row.scene = if a == Action::PauseScene { st.pause_scene.clone() } else { livesetup_core::live::resolve_scene(a, &known, &st.scenes) };
+                row.scene = if a == Action::PauseScene { pause.clone() } else { livesetup_core::live::resolve_scene(a, &known, &st.scenes) };
+            }
+            if st.managed {
+                st.webcam = livesetup_core::camera::visible(&mut conn.c)?;
             }
             st.mic = conn.c.mic_input()?;
             if let Some(m) = &st.mic {
@@ -230,13 +240,10 @@ pub async fn live_state() -> R<LiveState> {
                 let (active, pending) = delay::active(configured, pinned, st.streaming);
                 DelayView { steps: delay::STEPS, configured, active, pending, restarting: RESTARTING.load(Ordering::Relaxed), locked: false }
             });
-            if st.managed && cfg.destination() == livesetup_core::destination::Destination::Both {
-                let call = serde_json::json!({ "vendorName": "aitum-vertical-canvas", "requestType": "status", "requestData": {} });
-                st.vertical = match conn.c.request("CallVendorRequest", call) {
-                    Ok(v) => v["responseData"]["streaming"].as_bool(),
-                    Err(WsError::Request { .. }) => None,
-                    Err(err) => return Err(err),
-                };
+            if st.managed && st.studio {
+                st.camera = crate::tiktok::camera_on(&mut conn.c, cfg.destination())?;
+            } else if st.managed && cfg.destination() == Destination::Both {
+                st.vertical = vertical::call(&mut conn.c, "status", serde_json::json!({}))?.and_then(|v| v["streaming"].as_bool());
             }
             if st.streaming {
                 let now = Instant::now();
@@ -264,7 +271,7 @@ pub async fn live_state() -> R<LiveState> {
         if let Err(err) = res {
             *g = None;
             let delay = Some(offline_delay(&app, &cfg, true));
-            st = LiveState { reason: Some("unreachable".into()), delay, hotkeys: st.hotkeys, hotkeys_view: st.hotkeys_view, hotkeys_status: st.hotkeys_status, daemon_running: st.daemon_running, ..Default::default() };
+            st = LiveState { reason: Some("unreachable".into()), delay, hotkeys: st.hotkeys, hotkeys_view: st.hotkeys_view, hotkeys_status: st.hotkeys_status, daemon_running: st.daemon_running, studio: st.studio, ..Default::default() };
             let _ = err; // détail technique inutile pour un débutant : « OBS ne répond pas ».
             return Ok(st);
         }
@@ -307,22 +314,48 @@ pub async fn live_toggle_mute() -> R<bool> {
     .await
 }
 
-/// Bascule Pause ⇄ scène précédente (même mémoire que la touche du daemon).
+/// Coupe / rétablit la caméra et son cadre, dans toutes les scènes, TikTok compris. Renvoie `true` si
+/// elle est affichée ensuite.
 #[tauri::command]
-pub async fn live_pause() -> R<String> {
+pub async fn live_camera() -> R<bool> {
     blocking(|| {
         let app = app()?;
-        let pause = load_auto_context(&app).ok().flatten().and_then(|a| a.pause_scene);
-        with_conn(|c| livesetup_core::live::toggle_pause(&app, &mut c.c, pause.as_deref()))
+        let ours = load_auto_context(&app).ok().flatten().map(|a| a.collection);
+        with_conn(|c| {
+            // Seulement les scènes de LiveSetup, comme la touche du daemon.
+            if ours.is_none() || ours != Some(c.c.current_collection()?) {
+                return Err(WsError::Request { request_type: "Caméra".into(), code: 0, comment: "ouvre d'abord la collection LiveSetup dans OBS".into() });
+            }
+            livesetup_core::camera::toggle(&app, &mut c.c)
+        })
     })
     .await
 }
 
-/// Démarre (`true`) ou arrête (`false`) le live dans OBS. La confirmation d'arrêt est demandée
-/// par l'interface avant l'appel.
+/// Démarre (`true`) ou arrête (`false`) le live dans OBS, TikTok compris quand il passe par le module
+/// vertical. La confirmation d'arrêt est demandée par l'interface avant l'appel. `Ok(false)` : Twitch a
+/// suivi, pas TikTok.
 #[tauri::command]
-pub async fn live_stream(start: bool) -> R<()> {
-    blocking(move || with_conn(|c| if start { c.c.start_stream() } else { c.c.stop_stream() })).await
+pub async fn live_stream(start: bool) -> R<bool> {
+    blocking(move || {
+        with_conn(|c| if start { c.c.start_stream() } else { c.c.stop_stream() })?;
+        let cfg = UserConfig::load(&app()?.config_file()).unwrap_or_default();
+        if cfg.destination() != Destination::Both || cfg.tiktok_studio {
+            return Ok(true);
+        }
+        Ok(vertical_stream(start).unwrap_or(false))
+    })
+    .await
+}
+
+fn vertical_stream(start: bool) -> R<bool> {
+    crate::tiktok::stream(|r| with_conn(|c| vertical::call(&mut c.c, r, serde_json::json!({}))), start)
+}
+
+/// TikTok seul (module vertical), sans toucher à Twitch : bouton « Relancer TikTok ».
+#[tauri::command]
+pub async fn live_vertical(start: bool) -> R<bool> {
+    blocking(move || vertical_stream(start)).await
 }
 
 // ── Délai du stream (anti stream-hack) ─────────────────────────────────────────

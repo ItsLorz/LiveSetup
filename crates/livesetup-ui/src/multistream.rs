@@ -60,26 +60,17 @@ fn current_preset(app: &AppPaths, fallback: &str) -> String {
 struct Slow {
     gpus: Vec<Gpu>,
     vram: Option<VramUsage>,
-    dock_published: bool,
 }
 static SLOW: Mutex<Option<(Instant, Slow)>> = Mutex::new(None);
 
-fn slow_state(o: &ObsPaths, vertical_dock: bool) -> Slow {
+fn slow_state() -> Slow {
     let mut g = SLOW.lock().unwrap_or_else(|p| p.into_inner());
     if let Some((_, s)) = g.as_ref().filter(|(t, _)| t.elapsed() < Duration::from_secs(15)) {
         return s.clone();
     }
-    // Mode dock : la scène réservoir existe-t-elle dans l'OBS principal ? (OBS fermé ⇒ non)
-    let dock_published = vertical_dock
-        && !process::obs_pids().is_empty()
-        && ws_client(o).ok().and_then(|mut c| c.scene_names().ok()).is_some_and(|s| s.iter().any(|n| n == dual::DOCK_SCENE));
-    let s = Slow { gpus: gpu::detect().unwrap_or_default(), vram: gpu::vram_usage(), dock_published };
+    let s = Slow { gpus: gpu::detect().unwrap_or_default(), vram: gpu::vram_usage() };
     *g = Some((Instant::now(), s.clone()));
     s
-}
-
-fn forget_slow_state() {
-    *SLOW.lock().unwrap_or_else(|p| p.into_inner()) = None;
 }
 
 #[derive(Serialize)]
@@ -119,7 +110,7 @@ pub async fn ms_state(preset_id: String) -> R<MsState> {
         let v_dir = o.profiles_dir.join(dual::vertical_dir_name(&pid));
         let h_kbps = preflight::profile_bitrate_kbps(&h_dir).or_else(|| o.active_selection().profile_dir.and_then(|d| preflight::profile_bitrate_kbps(&o.profiles_dir.join(d))));
         let v_kbps = preflight::profile_bitrate_kbps(&v_dir);
-        let Slow { gpus, vram, dock_published } = slow_state(&o, plugins::find(&plugins, plugins::PluginKind::VerticalDock).is_some());
+        let Slow { gpus, vram } = slow_state();
         // Ports : un port tenu par notre relais / daemon n'est pas un conflit.
         let ours_relay = relay_st.is_some();
         let ours_bus = !process::daemon_pids().is_empty();
@@ -142,7 +133,7 @@ pub async fn ms_state(preset_id: String) -> R<MsState> {
             report.info("ms.bitrate", "débit OBS illisible : 6 Mb/s supposés");
         }
         let vertical_running = false;
-        let dual = dual::status_with(&app, &o, install.as_deref(), &pid, &gpus, vram.as_ref(), vertical_running, dock_published);
+        let dual = dual::status(&app, &o, install.as_deref(), &pid, &gpus, vram.as_ref(), vertical_running);
         Ok(MsState {
             config: cfg,
             keys,
@@ -450,6 +441,10 @@ pub async fn dual_prepare(preset_id: String) -> R<ApplyReport> {
     blocking(move || {
         let det = detect::run();
         let (o, app) = (obs_paths(&det)?, app()?);
+        // Module vertical présent : le 9:16 est écrit avec le 16:9, il n'y a rien à préparer à part.
+        if plugins::find(&plugins::detect(det.obs.as_ref().map(|x| x.install_dir.as_path()), Some(&o)), plugins::PluginKind::VerticalDock).is_some() {
+            return Err("Le format vertical se prépare tout seul : choisis « Twitch + TikTok » à l'étape 1, puis « Préparer et lancer mon OBS ».".into());
+        }
         let pid = current_preset(&app, &preset_id);
         let p = find_preset(&app, &pid)?;
         let mut cfg = UserConfig::load(&app.config_file()).map_err(e)?;
@@ -457,34 +452,9 @@ pub async fn dual_prepare(preset_id: String) -> R<ApplyReport> {
         let a = paths::assets_dir();
         let plan = inject::build_plan(&PlanInput { preset: &p, cfg: &cfg, det: &det, obs: &o, app: &app, assets: a.as_deref() }).map_err(e)?;
         let opts = ApplyOptions { companion: true, relaunch: false, guard: ObsGuard::System, ..Default::default() };
-        let mut report = inject::apply(&plan, &o, &app, None, &opts).map_err(e)?;
-        let install = det.obs.as_ref().map(|x| x.install_dir.clone());
-        let found = plugins::detect(install.as_deref(), Some(&o));
-        if plugins::find(&found, plugins::PluginKind::VerticalDock).is_some() {
-            // Mode dock : overlays 9:16 publiés comme sources réutilisables dans l'OBS principal.
-            // Jamais dans une collection de l'utilisateur : seulement dans celle créée par LiveSetup.
-            let items = dual::dock_sources(&o, &pid).map_err(e)?;
-            let ours = inject::load_auto_context(&app).ok().flatten().map(|c| c.collection);
-            let ready = ws_client(&o).and_then(|mut c| {
-                let v = c.request_ready("GetSceneCollectionList", json!({}), Instant::now() + Duration::from_secs(10)).map_err(e)?;
-                let current = v["currentSceneCollectionName"].as_str().unwrap_or_default().to_string();
-                match &ours {
-                    Some(o) if *o != current => Err(format!("OBS affiche « {current} » au lieu de « {o} »")),
-                    _ => Ok(c),
-                }
-            });
-            forget_slow_state();
-            match ready {
-                Ok(mut c) => {
-                    let (n, m) = dual::publish_dock_sources(&mut c, &items).map_err(e)?;
-                    report.notes.push(format!("{n} source(s) 9:16 créée(s), {m} mise(s) à jour dans « {} » : ajoute-les au dock Vertical (source existante).", dual::DOCK_SCENE));
-                }
-                Err(err) => report.notes.push(format!("Ouvre OBS puis relance « Préparer le 9:16 » pour publier les overlays dans le dock Vertical ({err}).")),
-            }
-        } else {
-            let exe = std::env::current_exe().map_err(e)?;
-            dual::write_launcher(&app, &exe, &pid).map_err(e)?;
-        }
+        let report = inject::apply(&plan, &o, &app, None, &opts).map_err(e)?;
+        let exe = std::env::current_exe().map_err(e)?;
+        dual::write_launcher(&app, &exe, &pid).map_err(e)?;
         Ok(report)
     })
     .await
@@ -512,12 +482,11 @@ pub async fn dual_guide(preset_id: String) -> R<PathBuf> {
         let found = plugins::detect(install.as_deref(), Some(&o));
         let plugin = plugins::find(&found, plugins::PluginKind::VerticalDock);
         let mode = if plugin.is_some() { dual::DualMode::Dock } else { dual::DualMode::MultiInstance };
-        let odir = app.overlays_dir().join(format!("{pid}-vertical"));
+        let odir = app.overlays_dir().join(format!("{pid}-{}", if plugin.is_some() { "9x16" } else { "vertical" }));
         let mut names: Vec<String> = std::fs::read_dir(&odir).map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".html")).collect()).unwrap_or_default();
         names.sort();
         let path = app.data_dir.join("Dual-Preview.md");
-        let dock = if mode == dual::DualMode::Dock { dual::dock_sources(&o, &pid).unwrap_or_default() } else { vec![] };
-        util::write_atomic(&path, dual::guide(mode, plugin, &odir, &names, &dock).as_bytes()).map_err(e)?;
+        util::write_atomic(&path, dual::guide(mode, plugin, &odir, &names).as_bytes()).map_err(e)?;
         Ok(path)
     })
     .await

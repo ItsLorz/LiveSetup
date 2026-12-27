@@ -110,6 +110,9 @@ pub struct Facts {
     /// Clés enregistrées (chiffrées) : Twitch, TikTok (serveur + clé).
     pub twitch_key: bool,
     pub tiktok_key: bool,
+    /// TikTok sans clé, par TikTok LIVE Studio (choix de l'étape 1) ; application installée ?
+    pub tiktok_studio: bool,
+    pub studio_installed: bool,
 }
 
 /// Marges réseau (identiques au pré-vol du multistream).
@@ -132,6 +135,7 @@ pub enum Action {
     ConnectTiktok,
     TestUpload,
     InstallVertical,
+    InstallStudio,
     SwitchTwitchOnly,
     SwitchTiktokOnly,
     UpdateObs,
@@ -259,7 +263,11 @@ pub fn resolve(requested: Destination, f: &Facts) -> Resolution {
         });
     }
     if tiktok {
-        checklist.push(if f.tiktok_key {
+        checklist.push(if f.tiktok_studio && f.studio_installed {
+            Todo { id: "tiktok", label: "TikTok LIVE Studio : installé".into(), status: "ready", action: None }
+        } else if f.tiktok_studio {
+            Todo { id: "tiktok", label: "TikTok LIVE Studio : à installer".into(), status: "todo", action: Some(Action::InstallStudio) }
+        } else if f.tiktok_key {
             Todo { id: "tiktok", label: "TikTok : clé enregistrée".into(), status: "ready", action: None }
         } else {
             Todo { id: "tiktok", label: "TikTok : clé à ajouter".into(), status: "todo", action: Some(Action::ConnectTiktok) }
@@ -302,6 +310,7 @@ pub fn action_label(a: Action) -> &'static str {
         Action::ConnectTiktok => "Connecter TikTok",
         Action::TestUpload => "Tester ma connexion",
         Action::InstallVertical => "Installer (guidé)",
+        Action::InstallStudio => "Télécharger",
         Action::SwitchTwitchOnly => "Passer en Twitch seul",
         Action::SwitchTiktokOnly => "Passer en TikTok seul",
         Action::UpdateObs => "Mettre OBS à jour",
@@ -361,7 +370,9 @@ const TABLE: &[(&str, Option<Level>, &str, Option<Action>)] = &[
     ("disk", Some(Level::Fail), "Disque presque plein", Some(Action::FreeDisk)),
     ("disk", Some(Level::Warn), "Peu d'espace disque libre", Some(Action::FreeDisk)),
     ("disk", Some(Level::Ok), "Espace disque suffisant", None),
-    ("collection.canvas", None, "Ta scène verticale du dock est conservée", None),
+    ("collection.canvas", None, "Les scènes verticales que tu as faites toi-même sont conservées", None),
+    ("vertical.scenes", Some(Level::Ok), "Tes scènes verticales pour TikTok sont créées toutes seules", None),
+    ("vertical.scenes", None, "Impossible de préparer tes scènes verticales", Some(Action::Retry)),
     ("collection", None, "Impossible de préparer tes scènes", Some(Action::Retry)),
     ("websocket", None, "Pilotage automatique d'OBS : activé pendant la configuration", None),
     // Multistream / double diffusion (Mode Avancé → messages débutant)
@@ -492,6 +503,12 @@ mod tests {
         assert_eq!(r.upload_needed_kbps, 12_936);
 
         // Upload inconnu → orange, test proposé, mode sûr disponible.
+        // Sans clé : TikTok LIVE Studio la remplace, installée ou à installer.
+        for (studio_installed, status) in [(true, "ready"), (false, "todo")] {
+            let r = resolve(Destination::Tiktok, &Facts { tiktok_studio: true, studio_installed, ..good() });
+            let t = r.checklist.iter().find(|t| t.id == "tiktok").unwrap();
+            assert!(t.status == status && t.label.contains("LIVE Studio") && t.action != Some(Action::ConnectTiktok));
+        }
         let r = resolve(Destination::Both, &Facts { upload_kbps: None, ..good() });
         assert_eq!((r.state, r.light), (FlowState::SimulcastGuided, Light::Orange));
         assert!(r.checklist.iter().any(|t| t.id == "upload" && t.action == Some(Action::TestUpload)));

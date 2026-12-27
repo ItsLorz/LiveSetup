@@ -1,4 +1,4 @@
-/* LiveSetup — Streamdeck : le live, le micro, la pause, le délai et les scènes, une touche chacun.
+/* LiveSetup — Streamdeck : le live, le micro, la caméra, le délai et les scènes, une touche chacun.
    - Streamdeck : panneau latéral ; relevé `live_state` chaque seconde tant qu'il est ouvert
      (scènes, micro, live, santé, délai). Les raccourcis (F1 à F5, F9, F10 par défaut) sont écoutés par
      le daemon (zone de notification) : ils marchent même quand cette fenêtre est fermée. La touche
@@ -46,7 +46,7 @@
         <div class="deck" role="group" aria-label="Commandes du live">
           <button class="key k-live" id="lv-stream"><i class="lv-rec"></i><span></span></button>
           <button class="key" id="lv-mic">${ico('M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-6 6.900V21h-2v-3.100A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z')}<span></span><kbd data-hk="mute"></kbd></button>
-          <button class="key" id="lv-pause">${ico('M7 5h4v14H7zm6 0h4v14h-4z')}<span></span><kbd data-hk="pause"></kbd></button>
+          <button class="key" id="lv-cam">${ico('M4 6h10a2 2 0 0 1 2 2v2.500l5-3.200v9.400l-5-3.200V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z')}<span></span><kbd data-hk="camera"></kbd></button>
           <button class="key" id="lv-delay-key" aria-controls="lv-delay">${ico('M9 1h6v2H9zm3 4a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm1 4h-2v6h2z')}<span></span></button>
         </div>
       </div>
@@ -98,13 +98,15 @@
     hb.title = h.detail || '';
     $('#lv-meta', body).innerHTML = L.streaming ? `<b class="onair">EN DIRECT</b> ${dur(L.duration_ms)}${L.kbps ? ' · ' + mb(L.kbps) : ''}` : '';
 
-    // Twitch + TikTok : la sortie verticale vit sa vie dans le panneau d'Aitum. Un écart se voit ici.
-    const vt = $('#lv-vert', body), apart = typeof L.vertical === 'boolean' && L.vertical !== L.streaming;
+    // Twitch + TikTok : la sortie verticale peut s'arrêter seule. Un écart se voit, et se répare, ici.
+    const vt = $('#lv-vert', body), apart = L.studio ? L.streaming && !L.camera : typeof L.vertical === 'boolean' && L.vertical !== L.streaming;
     vt.hidden = !apart;
     if (apart) {
       vt.className = 'alert warn';
-      const h2 = L.streaming ? ['TikTok ne diffuse pas', 'Lance la diffusion dans le panneau « Vertical » d\'OBS. Si TikTok refuse, reprends une clé dans TikTok LIVE Producer.'] : ['Seul TikTok diffuse', 'Twitch est arrêté. Pour couper aussi TikTok : panneau « Vertical » d\'OBS.'];
-      const html = `${CHECK_ICONS.warn}<div><b>${h2[0]}</b><span>${h2[1]}</span></div>`;
+      const h2 = L.studio ? ['TikTok ne reçoit plus ton image', 'La caméra virtuelle d\'OBS est arrêtée.', 'camera', 'Renvoyer l\'image']
+        : L.streaming ? ['TikTok ne diffuse pas', 'Si ça recommence, ta clé a expiré : reprends-en une dans TikTok LIVE Producer.', 'on', 'Relancer TikTok']
+        : ['Seul TikTok diffuse', 'Twitch est arrêté.', 'off', 'Arrêter TikTok'];
+      const html = `${CHECK_ICONS.warn}<div><b>${h2[0]}</b><span>${h2[1]}</span><button type="button" class="btn small" data-vert="${h2[2]}">${h2[3]}</button></div>`;
       if (vt.innerHTML !== html) vt.innerHTML = html;
     }
 
@@ -112,17 +114,19 @@
     const sb = $('#lv-stream', body);
     sb.classList.toggle('stop', L.streaming);
     sb.setAttribute('aria-pressed', L.streaming);
-    $('span', sb).textContent = L.streaming ? 'Arrêter le live' : 'Démarrer le live';
+    // TikTok LIVE Studio seul : c'est lui qui passe en live, OBS lui envoie l'image.
+    const viaStudio = L.studio && S.dest === 'tiktok' && !L.streaming;
+    $('span', sb).textContent = L.streaming ? 'Arrêter le live' : viaStudio ? 'Ouvrir TikTok LIVE Studio' : 'Démarrer le live';
     const mic = $('#lv-mic', body);
     mic.disabled = !L.mic;
     mic.classList.toggle('muted', L.mic_muted);
     mic.classList.toggle('on', !!L.mic && !L.mic_muted);
     $('span', mic).textContent = !L.mic ? 'Pas de micro' : L.mic_muted ? 'Micro coupé' : 'Micro activé';
-    const pz = $('#lv-pause', body);
-    const inPause = L.pause_scene && L.current === L.pause_scene;
-    pz.disabled = !L.pause_scene;
-    pz.classList.toggle('on', !!inPause);
-    $('span', pz).textContent = !L.pause_scene ? 'Pas de scène Pause' : inPause ? 'Reprendre' : 'Pause';
+    const cam = $('#lv-cam', body), has = typeof L.webcam === 'boolean';
+    cam.disabled = !has;
+    cam.classList.toggle('muted', has && !L.webcam);
+    cam.classList.toggle('on', has && L.webcam);
+    $('span', cam).textContent = !has ? 'Pas de caméra' : L.webcam ? 'Caméra activée' : 'Caméra coupée';
 
     // Scènes (reconstruites seulement si la liste ou la scène active change)
     const roleOf = (s) => L.hotkeys_view.find((r) => r.scene === s && SCENE_ICO[r.action])?.action || 'other';
@@ -177,7 +181,7 @@
             : d.configured
               ? `<b>Appliqué au prochain lancement :</b> tes viewers te verront avec ${lag(d.configured)}.`
               : 'Désactivé. Retarde ce que voient tes viewers pour qu\'ils ne t\'espionnent pas en jeu.';
-    if (S.dest === 'both' && (d.configured || d.active)) txt.innerHTML += ' <small class="lv-leak">⚠ TikTok part sans ce délai : règle le même dans le panneau « Vertical » d\'OBS (⚙), sinon on peut t\'y espionner.</small>';
+    if (S.dest === 'both' && (d.configured || d.active)) txt.innerHTML += ' <small class="lv-leak">⚠ TikTok part sans ce délai : règle le même dans OBS, menu Docks → « Vertical » (⚙), sinon on peut t\'y espionner.</small>';
     go.hidden = !d.pending || d.restarting;
     go.textContent = d.configured ? `Redémarrer le flux avec ${d.configured} s de délai` : 'Redémarrer le flux sans délai';
   }
@@ -251,7 +255,7 @@
         : '';
     const same = JSON.stringify({ ...L.hotkeys, enabled: true }) === JSON.stringify(L.hotkeys_default);
     const group = (title, f) => `<h5>${title}</h5>${L.hotkeys_view.filter(f).map(hkRow).join('')}`;
-    const toggle = (r) => r.action === 'pause' || r.action === 'mute';
+    const toggle = (r) => r.action === 'camera' || r.action === 'mute';
     $('#lv-hk-note', body).innerHTML = off;
     $('#lv-hk', body).innerHTML = `
       <label class="switch"><input type="checkbox" id="hk-on" ${L.hotkeys.enabled ? 'checked' : ''}><i></i>
@@ -339,7 +343,7 @@
       }
       if (t.closest('#lv-delay-key')) { delayOpen = !delayOpen; return paintDelay(); }
       if (t.closest('#lv-mic')) return act(() => invoke('live_toggle_mute'), (m) => (m ? 'Micro coupé' : 'Micro activé'));
-      if (t.closest('#lv-pause')) return act(() => invoke('live_pause'), (s) => `Scène « ${s} »`);
+      if (t.closest('#lv-cam')) return act(() => invoke('live_camera'), (on) => (on ? 'Caméra activée' : 'Caméra coupée, cadre compris'));
       const dl = t.closest('[data-delay]');
       if (dl) {
         const sec = +dl.dataset.delay;
@@ -355,11 +359,23 @@
       if (t.closest('#lv-stream')) {
         if (L?.streaming) {
           const wait = L.delay?.active || 0; // OBS envoie d'abord ce qui attend dans le délai
-          const more = L.vertical ? ' TikTok continue : arrête-le dans le panneau « Vertical » d\'OBS.' : '';
-          if (!(await confirmBox('Arrêter le live ?', `Ton live s'arrête sur ${S.dest === 'tiktok' ? 'TikTok' : 'Twitch'} pour tous tes viewers.${more}`, 'Arrêter le live'))) return;
+          const more = L.studio ? ' TikTok continue : termine-le dans TikTok LIVE Studio.' : '';
+          if (!(await confirmBox('Arrêter le live ?', `Ton live s'arrête sur ${S.dest === 'tiktok' ? 'TikTok' : L.vertical ? 'Twitch et TikTok' : 'Twitch'} pour tous tes viewers.${more}`, 'Arrêter le live'))) return;
           return act(() => invoke('live_stream', { start: false }), wait ? `Arrêt en cours : tes viewers voient encore les ${wait} dernières secondes.` : 'Live arrêté. Bien joué !');
         }
-        return act(() => invoke('live_stream', { start: true }), 'C\'est parti : OBS démarre le live.');
+        if (L?.studio && S.dest === 'tiktok') return act(() => invoke('studio_launch'), 'Ton image part vers TikTok LIVE Studio : clique là-bas sur « Passer en LIVE ».');
+        return act(async () => {
+          const all = await invoke('live_stream', { start: true });
+          if (L?.studio) await invoke('studio_launch');
+          return all;
+        }, (all) => (L?.studio ? 'Twitch démarre. Pour TikTok : « Passer en LIVE » dans TikTok LIVE Studio.' : all ? 'C\'est parti : le live démarre.' : 'Twitch démarre, mais pas TikTok : regarde le message au-dessus des boutons.'));
+      }
+      const vb = t.closest('[data-vert]');
+      if (vb) {
+        vb.disabled = true;
+        if (vb.dataset.vert === 'camera') return act(() => invoke('studio_launch'), 'Image renvoyée à TikTok LIVE Studio.');
+        const on = vb.dataset.vert === 'on';
+        return act(async () => { if (!(await invoke('live_vertical', { start: on }))) throw on ? 'TikTok n\'a pas démarré : change ta clé TikTok à l\'étape 4, puis réessaie.' : 'TikTok ne s\'est pas arrêté : arrête-le dans OBS, menu Docks → « Vertical ».'; }, on ? 'TikTok diffuse.' : 'TikTok est arrêté.');
       }
       const ed = t.closest('[data-hk-edit]');
       if (ed) return startCapture(ed.dataset.hkEdit);
@@ -372,7 +388,7 @@
         return saveHotkeys({ ...L.hotkeys, [d.from]: '', [d.action]: d.text }, `${nameOf(d.action)} : ${d.label}. « ${d.other} » n'a plus de touche.`);
       }
       if (t.closest('#hk-reset') && L) {
-        if (!(await confirmBox('Réinitialiser les raccourcis ?', 'Scènes : F1 à F5. Pause / Reprendre : F9. Micro : F10. Tes touches actuelles sont remplacées.', 'Réinitialiser'))) return;
+        if (!(await confirmBox('Réinitialiser les raccourcis ?', 'Scènes : F1 à F5. Caméra : F9. Micro : F10. Tes touches actuelles sont remplacées.', 'Réinitialiser'))) return;
         return saveHotkeys({ ...L.hotkeys_default, enabled: L.hotkeys.enabled }, 'Raccourcis par défaut rétablis.');
       }
       if (t.closest('[data-hk-apply]') && L) return saveHotkeys({ ...L.hotkeys });

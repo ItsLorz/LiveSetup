@@ -15,7 +15,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
 license = "MIT"
 authors = ["Lorzkr"]
@@ -30,6 +30,8 @@ sha2 = "0.10"
 base64 = "0.22"
 tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
 windows = "0.58"
+# Fiche d'identité des programmes (nom, version, éditeur) : demandée pour les signer. Déjà utilisé par Tauri.
+tauri-winres = "0.3"
 
 # Le daemon doit rester minuscule en RAM / disque : LTO + panic=abort + strip.
 [profile.release]

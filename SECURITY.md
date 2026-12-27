@@ -7,7 +7,7 @@ Dans une issue, une pull request ou une capture d'écran, **ne montre jamais** :
 - ta clé de stream (Twitch, TikTok, YouTube, Kick…) ;
 - le mot de passe du serveur WebSocket d'OBS ;
 - le fichier `twitch-login.dpapi`, s'il existe ;
-- une adresse de widget StreamElements ou Streamlabs : elle contient un jeton ;
+- ton jeton StreamElements ou Streamlabs, ou une adresse de widget : elle en contient un ;
 - les fichiers `service.json`, `basic.ini`, `config.toml`, ou le contenu de `%LOCALAPPDATA%\LiveSetup`.
 
 **Une clé a fuité ?** Régénère-la tout de suite : supprimer le message ne suffit pas.
@@ -35,7 +35,7 @@ Seule la [dernière version](https://github.com/ItsLorz/LiveSetup/releases/lates
 
 Télécharge LiveSetup uniquement depuis les [Releases](https://github.com/ItsLorz/LiveSetup/releases) de ce dépôt, puis compare l'empreinte avec `SHA256SUMS.txt` ([comment faire](README.md#vérifier-le-fichier-sha-256)).
 
-Les fichiers ne sont pas signés (pas de certificat Authenticode) : l'empreinte prouve que le fichier est bien celui de la Release, pas l'identité de son auteur.
+Les fichiers ne sont pas encore signés (pas de certificat Authenticode ; la chaîne de signature est prête, voir [docs/SIGNING.md](docs/SIGNING.md)) : l'empreinte prouve que le fichier est bien celui de la Release, pas l'identité de son auteur.
 
 ## Ce que LiveSetup protège
 

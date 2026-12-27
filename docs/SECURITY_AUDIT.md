@@ -60,6 +60,12 @@ Cet audit complète `AUDIT_V1.md` : seuls les défauts trouvés cette fois sont 
 - Le total de followers est gardé dans `twitch-followers.json` avec l'identifiant du compte (donnée publique, aucun jeton). Il n'est pas exporté avec une config partagée.
 - « Délier » efface les jetons du PC et les révoque chez Twitch.
 
+## Alertes de dons
+
+- Facultatives. Le presse-papiers n'est lu que pendant l'attente ouverte par « Connecter » (5 min au plus), et seulement pour y reconnaître un jeton StreamElements ou Streamlabs. Il est vidé une fois le jeton enregistré.
+- Jeton chiffré (DPAPI), jamais dans `config.toml`, un fichier `.livesetup`, un journal ou la page. Envoyé seulement à `astro.streamelements.com` ou `sockets.streamlabs.com`, en TLS (WinHTTP).
+- Ces jetons donnent plus de droits que la lecture des dons (limite des deux services). « Déconnecter » l'efface du PC ; pour l'annuler partout, régénère-le sur leur site.
+
 ## Mises à jour (v1.0.1)
 
 - GitHub n'est contacté que sur un clic, et rien ne s'installe sans confirmation.

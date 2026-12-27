@@ -67,7 +67,13 @@
         </button>
       </div>
       <div class="feas-note" id="feas-note" hidden></div>
-      <p class="mini tiktok-note" id="tiktok-note" hidden>TikTok réserve ses clés de stream à certains comptes : vérifie ton accès à <b>TikTok LIVE Producer</b>.</p>
+      <div class="tt-way" id="tt-way" hidden>
+        <div class="tt-opts" role="radiogroup" aria-label="Ton compte TikTok">
+          <button type="button" role="radio" data-way="key"><b>J'ai une clé de stream TikTok</b><small>Mon compte a accès à TikTok LIVE Producer</small></button>
+          <button type="button" role="radio" data-way="studio"><b>J'ai moins de 1&nbsp;000 abonnés</b><small>Je passe par TikTok LIVE Studio</small></button>
+        </div>
+        <div class="tt-note" id="tt-note" aria-live="polite"></div>
+      </div>
       <h2 class="sub">Quel genre de stream&nbsp;?</h2>
       <div class="presets" id="presets"></div>
     </section>
@@ -257,7 +263,7 @@
         <div class="panel alerts-card" id="alerts-card">
           <div class="ac-head">
             <h3>Chat et alertes</h3>
-            <div class="seg" id="ac-mode" role="radiogroup" aria-label="Alertes et chat">
+            <div class="seg" id="ac-mode" role="radiogroup" aria-label="Alertes et chat" hidden>
               <button type="button" data-mode="auto" class="on">Automatique</button>
               <button type="button" data-mode="custom" title="StreamElements, Streamlabs…">Mes propres liens</button>
             </div>
@@ -282,6 +288,7 @@
               <button class="btn small" id="adv-ms">Multistream &amp; Dual-Preview</button>
               <button class="btn small ghost" id="adv-history">Historique</button>
               <button class="btn small ghost" id="adv-overlays">Dossier des overlays</button>
+              <button class="btn small ghost" id="adv-links">Coller mes propres liens d'alertes</button>
             </div>
             <div class="share-row">
               <b>Ma config</b>

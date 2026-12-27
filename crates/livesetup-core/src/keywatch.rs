@@ -1059,7 +1059,7 @@ mod tests {
         #[ignore = "envoie de vraies touches à Windows"]
         fn real_hook_sees_every_kind_of_key() {
             super::super::win::ONLY.store(MARK, Ordering::SeqCst);
-            let h = Hotkeys { starting: "F13".into(), game: "Num4".into(), just_chatting: "F24".into(), pause_scene: "NumEnter".into(), ending: "NumPlus".into(), pause: "Pause".into(), mute: "ScrollLock".into(), ..Default::default() };
+            let h = Hotkeys { starting: "F13".into(), game: "Num4".into(), just_chatting: "F24".into(), pause_scene: "NumEnter".into(), ending: "NumPlus".into(), camera: "Pause".into(), mute: "ScrollLock".into(), ..Default::default() };
             let (tx, rx) = channel();
             let l = Listener::start(move |s| drop(tx.send(s))).unwrap();
             let next = || rx.recv_timeout(Duration::from_millis(400)).ok();
@@ -1079,7 +1079,7 @@ mod tests {
                 (0x87, 0x76, false, Action::JustChatting),
                 (0x0D, 0x1C, true, Action::PauseScene),
                 (0x6B, 0x4E, false, Action::Ending),
-                (0x13, 0x45, false, Action::Pause),
+                (0x13, 0x45, false, Action::Camera),
                 (0x91, 0x46, false, Action::Mute),
             ] {
                 let t = Instant::now();

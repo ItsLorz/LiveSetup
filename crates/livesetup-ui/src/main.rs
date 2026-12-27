@@ -18,6 +18,8 @@ mod guide;
 mod live;
 mod multistream;
 mod space;
+mod tiktok;
+mod tips;
 mod twitch;
 mod update;
 
@@ -650,6 +652,16 @@ fn main() {
             easy::easy_copy_tiktok,
             easy::easy_rollback,
             easy::easy_install_vertical,
+            tiktok::easy_vertical_check,
+            tiktok::studio_state,
+            tiktok::studio_launch,
+            tiktok::studio_window,
+            tips::tips_state,
+            tips::tips_connect,
+            tips::tips_cancel,
+            tips::tips_set_token,
+            tips::tips_forget,
+            tips::tips_open_page,
             easy::easy_open_help,
             easy::easy_explain,
             update::update_check,
@@ -669,8 +681,9 @@ fn main() {
             live::live_state,
             live::live_scene,
             live::live_toggle_mute,
-            live::live_pause,
+            live::live_camera,
             live::live_stream,
+            live::live_vertical,
             live::live_set_hotkeys,
             live::live_capture_key,
             live::live_capture_cancel,

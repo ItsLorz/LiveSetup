@@ -1,9 +1,5 @@
 //! Streamdeck : logique commune à l'interface (boutons) et au daemon (raccourcis).
 //!
-//! « Pause » bascule entre la scène Pause du style et la scène d'avant. La scène d'avant est
-//! gardée dans `state\pause_return.txt` : un F9 (daemon) puis un clic « Reprendre » (interface)
-//! reviennent au bon endroit, même s'il s'agit de deux processus.
-//!
 //! « Scènes automatiques en pause » (mode manuel) est l'existence du fichier `state\scenes-manuel`.
 //! L'interface et le daemon le lisent et l'écrivent tous les deux : il n'y a qu'une vérité, elle
 //! survit à un redémarrage, et le daemon la relit avant chaque action.
@@ -14,10 +10,6 @@ use crate::paths::AppPaths;
 use crate::preset::SceneSpec;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-
-fn return_file(app: &AppPaths) -> PathBuf {
-    app.state_dir.join("pause_return.txt")
-}
 
 fn manual_file(app: &AppPaths) -> PathBuf {
     app.state_dir.join("scenes-manuel")
@@ -61,7 +53,7 @@ fn roles(a: Action) -> &'static [&'static str] {
         Action::JustChatting => &["just_chatting"],
         Action::PauseScene => &["brb"],
         Action::Ending => &["ending"],
-        Action::Pause | Action::Mute => &[],
+        Action::Camera | Action::Mute => &[],
     }
 }
 
@@ -93,10 +85,7 @@ pub fn resolve_scene(a: Action, known: &BTreeMap<String, String>, scenes: &[Stri
 }
 
 /// Passe sur la scène d'un raccourci, avec la transition active d'OBS (celle du look). Renvoie son nom.
-///
-/// Aller sur la scène Pause mémorise la scène quittée, comme la touche Pause / Reprendre : celle-ci
-/// ramène donc toujours au bon endroit.
-pub fn go_to(app: &AppPaths, c: &mut ObsClient, a: Action, known: &BTreeMap<String, String>) -> Result<String, WsError> {
+pub fn go_to(c: &mut ObsClient, a: Action, known: &BTreeMap<String, String>) -> Result<String, WsError> {
     let scenes = c.scene_names()?;
     let Some(target) = resolve_scene(a, known, &scenes) else {
         return Err(WsError::Request { request_type: a.label().into(), code: 0, comment: format!("aucune scène « {} » dans cette collection", a.label()) });
@@ -106,50 +95,6 @@ pub fn go_to(app: &AppPaths, c: &mut ObsClient, a: Action, known: &BTreeMap<Stri
         return Ok(target);
     }
     c.set_program_scene(&target)?;
-    if a == Action::PauseScene {
-        let _ = std::fs::create_dir_all(&app.state_dir);
-        let _ = crate::util::write_atomic(&return_file(app), current.as_bytes());
-    } else {
-        let _ = std::fs::remove_file(return_file(app));
-    }
-    Ok(target)
-}
-
-/// Où aller : (scène cible, scène à mémoriser pour le retour).
-pub fn pause_toggle(current: &str, pause: &str, remembered: Option<&str>, scenes: &[String]) -> (String, Option<String>) {
-    if current == pause {
-        let back = remembered
-            .filter(|r| *r != pause && scenes.iter().any(|s| s == r))
-            .map(str::to_string)
-            .or_else(|| scenes.iter().find(|s| s.as_str() != pause).cloned())
-            .unwrap_or_else(|| pause.to_string());
-        (back, None)
-    } else {
-        (pause.to_string(), Some(current.to_string()))
-    }
-}
-
-/// Applique la bascule Pause dans OBS. Renvoie la scène affichée ensuite.
-pub fn toggle_pause(app: &AppPaths, c: &mut ObsClient, from_style: Option<&str>) -> Result<String, WsError> {
-    let scenes = c.scene_names()?;
-    let Some(pause) = resolve_pause(from_style, &scenes) else {
-        return Err(WsError::Request { request_type: "Pause".into(), code: 0, comment: "aucune scène « Pause » dans cette collection".into() });
-    };
-    let current = c.current_program_scene()?;
-    let remembered = std::fs::read_to_string(return_file(app)).ok();
-    let (target, keep) = pause_toggle(&current, &pause, remembered.as_deref().map(str::trim), &scenes);
-    if target != current {
-        c.set_program_scene(&target)?;
-    }
-    match keep {
-        Some(prev) => {
-            let _ = std::fs::create_dir_all(&app.state_dir);
-            let _ = crate::util::write_atomic(&return_file(app), prev.as_bytes());
-        }
-        None => {
-            let _ = std::fs::remove_file(return_file(app));
-        }
-    }
     Ok(target)
 }
 
@@ -206,14 +151,5 @@ mod tests {
         assert_eq!(resolve_scene(Action::Ending, &known, &s(&["Finale", "Fin de soirée"])).as_deref(), Some("Fin de soirée"));
         assert_eq!(resolve_scene(Action::Starting, &known, &s(&["Jeu"])), None);
         assert_eq!(resolve_scene(Action::Mute, &known, &s(&["Jeu"])), None);
-    }
-
-    #[test]
-    fn toggle_goes_back_where_you_were() {
-        let sc = s(&["Starting Soon", "Jeu", "Discussion", "Pause"]);
-        assert_eq!(pause_toggle("Discussion", "Pause", None, &sc), ("Pause".into(), Some("Discussion".into())));
-        assert_eq!(pause_toggle("Pause", "Pause", Some("Discussion"), &sc), ("Discussion".into(), None));
-        assert_eq!(pause_toggle("Pause", "Pause", Some("Supprimée"), &sc), ("Starting Soon".into(), None), "scène disparue : première de la liste");
-        assert_eq!(pause_toggle("Pause", "Pause", None, &s(&["Pause"])), ("Pause".into(), None));
     }
 }

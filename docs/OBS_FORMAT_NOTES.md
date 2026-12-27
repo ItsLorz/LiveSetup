@@ -48,7 +48,7 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 | `prev_ver` = `(maj<<24)|(min<<16)|patch` (33.0.3 → 553648131) | ✅ |
 | Scène = source `id: "scene"`, `settings.items[]`, `id_counter`, `custom_size` | ✅ |
 | Élément : `name`, `source_uuid`, `visible`, `locked`, `rot`, `pos`, `scale`, `align` (5 = haut-gauche), `bounds_type`, `bounds_align`, `bounds`, `crop_*`, `id`, `scale_filter`, `blend_method`, `blend_type` | ✅ |
-| OBS 33 écrit aussi `pos_rel`, `scale_rel`, `bounds_rel`, `scale_ref`, `version: 2`, `resolution`, `canvas_uuid`, `canvases` | ✅ — **volontairement non écrits** : LiveSetup écrit le format absolu historique et laisse OBS migrer. 🔶 vérifier que les positions sont conservées après relance |
+| OBS 33 écrit aussi `pos_rel`, `scale_rel`, `bounds_rel`, `scale_ref`, `version: 2`, `resolution`, `canvas_uuid`, `canvases` | ✅ — **volontairement non écrits** (sauf `canvas_uuid` et `canvases` pour les scènes 9:16 d'Aitum Vertical, `obs/vertical.rs`) : LiveSetup écrit le format absolu historique et laisse OBS migrer. 🔶 vérifier que les positions sont conservées après relance |
 | `pos_rel = (pos − taille/2) / (hauteur/2)` | ✅ (calculé sur données réelles ; non utilisé) |
 | `bounds_type` 2 = SCALE_INNER, 3 = SCALE_OUTER, 1 = STRETCH ; `bounds_crop` | ✅ 3 + `bounds_crop` (rendu mesuré) ; 🔶 les autres |
 | Groupe : `groups[]`, id `group`, `custom_size` + `cx` / `cy`, élément lié par `source_uuid` ; OBS ramène la taille à celle du contenu | ✅ |
@@ -128,5 +128,5 @@ Le format des fichiers de configuration d'OBS n'est **pas** une API publique. L�
 - 🔶 Origine WebSocket envoyée par le CEF d'obs-browser pour une page `local_file` (bus local).
 - 🔶 Plugins : DLL `vertical-canvas` (Aitum Vertical), `obs-multi-rtmp` ; chargement depuis `<config OBS>\plugins` sous Windows.
 - ✅ Journal d'OBS : section « Loaded Modules: », lignes « Failed to load module file ».
-- Jamais écrit : configuration des plugins, `service.json`.
+- Jamais écrit : `service.json`, configuration des plugins (sauf une sortie vide ajoutée à Aitum Vertical quand il n'en a aucune).
 Détails : [MULTISTREAM.md](MULTISTREAM.md).

@@ -50,17 +50,27 @@ pub fn open_url(url: &str) -> io::Result<()> {
     if !is_safe_url(url) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "adresse refusée"));
     }
-    shell_open(url)
+    shell_open(url.as_ref())
 }
 
-/// `ShellExecuteExW` (verbe « open ») sur une adresse déjà contrôlée par [`is_safe_url`].
+/// Lance une application installée. Windows affiche sa demande d'autorisation si le programme en veut une
+/// (`CreateProcess` échouerait).
+pub fn open_app(exe: &Path) -> io::Result<()> {
+    if !exe.is_absolute() || !exe.is_file() || !exe.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "programme introuvable"));
+    }
+    shell_open(exe.as_os_str())
+}
+
+/// `ShellExecuteExW` (verbe « open ») sur une adresse contrôlée par [`is_safe_url`] ou un programme
+/// contrôlé par [`open_app`].
 #[cfg(windows)]
-fn shell_open(url: &str) -> io::Result<()> {
+fn shell_open(target: &std::ffi::OsStr) -> io::Result<()> {
     use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
     use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    let file = HSTRING::from(url);
+    let file = HSTRING::from(target);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
         // NOASYNC : le fil d'exécution peut se terminer juste après l'appel.
@@ -78,11 +88,11 @@ fn shell_open(url: &str) -> io::Result<()> {
         if com {
             CoUninitialize();
         }
-        r.map_err(|_| io::Error::other("aucun navigateur n'a pu ouvrir la page"))
+        r.map_err(|_| io::Error::other("Windows n'a pas pu l'ouvrir"))
     }
 }
 #[cfg(not(windows))]
-fn shell_open(_: &str) -> io::Result<()> {
+fn shell_open(_: &std::ffi::OsStr) -> io::Result<()> {
     Err(io::Error::new(io::ErrorKind::Unsupported, "disponible sous Windows uniquement"))
 }
 

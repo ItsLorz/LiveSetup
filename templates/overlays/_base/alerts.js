@@ -11,7 +11,8 @@
   var card = document.querySelector('[data-alert]');
   if (!card) return;
   var q = new URLSearchParams(location.search);
-  var muted = q.has('mute') || q.has('demo');
+  // data-mute : page 9:16 affichée en même temps que la 16:9, qui sonne déjà.
+  var muted = q.has('mute') || q.has('demo') || document.body.hasAttribute('data-mute');
   var SHOW_MS = 7000, GAP_MS = 700;
   var ICONS = {
     follow: '<svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.4-8.5-11.6A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 8.5 3.2C20.5 15.6 12 21 12 21z"/></svg>',

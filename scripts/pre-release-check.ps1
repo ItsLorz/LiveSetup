@@ -5,8 +5,9 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\pre-release-check.ps1 -SkipBuild  # fichiers seulement (rapide, CI)
 #   -Tag v1.0.0 : vérifie aussi que le tag correspond à la version
 #   -Dist : dossier contenant des paquets déjà construits, à contrôler sans recompiler
+#   -RequireSigned : refuse un programme ou un installateur sans signature reconnue par Windows
 #   -TargetDir, -TauriCli : transmis à package.ps1
-param([switch]$SkipBuild, [string]$Tag = '', [string]$Dist = '', [string]$TargetDir = 'target', [string]$TauriCli = '')
+param([switch]$SkipBuild, [string]$Tag = '', [string]$Dist = '', [string]$TargetDir = 'target', [string]$TauriCli = '', [switch]$RequireSigned)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -171,9 +172,14 @@ if ($Dist) {
                 if ($ansi.IndexOf("Users\$n", [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $ansi.IndexOf("Users/$n", [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
                     [Text.Encoding]::Unicode.GetString($bytes).IndexOf("Users\$n", [StringComparison]::OrdinalIgnoreCase) -ge 0) { Write-Bad "$($f.Name) contient le chemin d'un compte Windows" }
             }
-            if ((Get-AuthenticodeSignature $f.FullName).Status -eq 'NotSigned') { $script:unsigned = $true }
         }
-        if ($script:unsigned) { Write-Info 'programmes non signés : SmartScreen affichera un avertissement' }
+        $states = @(@($exe.FullName) + (Join-Path $Dist 'LiveSetup-Setup.exe') | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object {
+            [pscustomobject]@{ Name = Split-Path $_ -Leaf; Status = (Get-AuthenticodeSignature $_).Status }
+        })
+        foreach ($s in $states) {
+            if ($s.Status -eq 'HashMismatch' -or ($RequireSigned -and $s.Status -ne 'Valid')) { Write-Bad "$($s.Name) : signature $($s.Status)" }
+        }
+        if ($states.Status -contains 'NotSigned') { Write-Info 'programmes non signés : SmartScreen affichera un avertissement' }
     }
 }
 

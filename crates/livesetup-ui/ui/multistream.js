@@ -41,17 +41,17 @@
           <span class="badge ${dock ? 'ok' : 'info'}">${dock ? esc(d.plugin?.name || 'Dock vertical') + ' détecté' : '2 instances d\'OBS'}</span></div>
         <div class="dual-viz" aria-hidden="true"><span class="h">16:9</span><span class="link">⇄ overlays synchronisés</span><span class="v">9:16</span></div>
         <p>${dock
-          ? 'Une seule instance d\'OBS affiche les deux canevas. « Préparer le 9:16 » (OBS ouvert) dépose les overlays 9:16 dans la scène « LiveSetup · Overlays 9:16 » ; tu les ajoutes ensuite aux scènes du dock Vertical (Vertical Sources → + → Navigateur web → « 9:16 · … »). La configuration du plugin et tes clés 9:16 ne sont jamais touchées.'
+          ? 'Un seul OBS, deux formats. Avec « Twitch + TikTok », LiveSetup crée les scènes 9:16 et les relie aux scènes 16:9 : rien à placer, et tes propres scènes verticales sont gardées.'
           : 'Aucun dock vertical détecté : LiveSetup prépare un profil 1080×1920 séparé et l\'ouvre dans une 2e instance « OBS Vertical », sans toucher à ton OBS principal.'}</p>
         <div class="ms-cols">
           <div><b>Automatisé</b><ul class="ms-list">${list(d.automated, '✓')}</ul></div>
-          <div><b>À faire toi-même</b><ul class="ms-list manual">${list(d.manual, '✋')}</ul></div>
+          ${d.manual.length ? `<div><b>À faire toi-même</b><ul class="ms-list manual">${list(d.manual, '✋')}</ul></div>` : ''}
         </div>
         ${d.checks.checks.length ? `<div class="checks">${d.checks.checks.map(ck).join('')}</div>` : ''}
         <div class="row start">
-          <button class="btn small ${d.vertical_ready ? '' : 'primary'}" data-a="dual-prepare">${d.vertical_ready ? 'Régénérer le 9:16' : 'Préparer le 9:16'}</button>
-          ${dock ? '' : `<button class="btn small ${d.vertical_ready ? 'primary' : ''}" data-a="dual-launch" ${d.vertical_ready ? '' : 'disabled'}>Lancer OBS Vertical</button>`}
-          <button class="btn small ghost" data-a="dual-guide">${dock ? 'Guide d\'ancrage' : 'Guide'}</button>
+          ${dock ? '' : `<button class="btn small ${d.vertical_ready ? '' : 'primary'}" data-a="dual-prepare">${d.vertical_ready ? 'Régénérer le 9:16' : 'Préparer le 9:16'}</button>
+          <button class="btn small ${d.vertical_ready ? 'primary' : ''}" data-a="dual-launch" ${d.vertical_ready ? '' : 'disabled'}>Lancer OBS Vertical</button>`}
+          <button class="btn small ghost" data-a="dual-guide">Guide</button>
         </div>
       </section>`;
   }
@@ -233,8 +233,7 @@
       switch (a) {
         case 'reload': return render(body);
         case 'dual-prepare': {
-          const dockMode = M?.dual?.mode === 'dock';
-          if (!(await confirmBox('Préparer le 9:16 ?', 'LiveSetup écrit un profil, une collection et des overlays 1080×1920 séparés, sans fermer ton OBS. Un snapshot est pris avant : tout est annulable depuis l\'historique.' + (dockMode ? ' Puis il ajoute les overlays 9:16 comme sources dans la scène « LiveSetup · Overlays 9:16 » de ton OBS ouvert.' : ''), 'Préparer'))) return;
+          if (!(await confirmBox('Préparer le 9:16 ?', 'LiveSetup écrit un profil, une collection et des overlays 1080×1920 séparés, sans fermer ton OBS. Un snapshot est pris avant : tout est annulable depuis l\'historique.', 'Préparer'))) return;
           await busy(el, async () => { await buildTransition(true); const r = await invoke('dual_prepare', { presetId: S.preset || '' }); toast(r.notes?.length ? r.notes[r.notes.length - 1] : `9:16 prêt : « ${r.profile_name} » (sauvegarde ${r.snapshot_id}).`, 'good'); });
           return render(body, true);
         }

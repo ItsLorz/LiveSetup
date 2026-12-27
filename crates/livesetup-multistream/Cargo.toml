@@ -21,6 +21,9 @@ serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 
+[build-dependencies]
+tauri-winres.workspace = true
+
 [target.'cfg(windows)'.dependencies.windows]
 workspace = true
 features = [

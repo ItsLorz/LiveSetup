@@ -54,7 +54,7 @@ livesetup-ui      (exe Tauri v2)  commandes fines vers le cœur, front vanilla (
 | `%APPDATA%\obs-studio\global.ini` | réglages OBS | **jamais** (sauvegardé/restauré seulement) |
 | `%APPDATA%\obs-studio\user.ini` | sélection courante d'OBS | sauvegardé/restauré ; **deux exceptions**, OBS fermé : la fenêtre « Chat Twitch » (`ExtraBrowserDocks`, et sa place dans `DockState` à la première pose ; `obs/docks.rs`, les autres docks sont conservés) ; après fermeture d'« OBS Vertical », les 4 clés `[Basic]` de sélection sont remises à l'identique de l'OBS principal si l'instance verticale les a remplacées (contrôle ligne à ligne, copie `.livesetup-bak`) |
 | `…\profiles\*\service.json` | service + clé de stream | **jamais** par LiveSetup ; en Multistream, OBS l'écrit lui-même après `SetStreamServiceSettings` (service d'origine sauvegardé chiffré) |
-| `…\plugin_config\vertical-canvas`, `obs-multi-rtmp` | config des plugins | **jamais** (sauvegardés dans les snapshots) |
+| `…\plugin_config\vertical-canvas`, `obs-multi-rtmp` | config des plugins | **jamais**, sauf une sortie vide ajoutée à `vertical-canvas\config.json` quand il n'en a aucune (OBS fermé, copie `.livesetup-bak`) |
 | `%APPDATA%\LiveSetup\multistream.toml` | mode, cibles **sans clé** | oui |
 | `%LOCALAPPDATA%\LiveSetup\secrets\*.dpapi` | clés de stream, Restream, VPS (chiffrées) | oui, si tu ajoutes des cibles |
 | `%APPDATA%\LiveSetup\overlays\<id>\` | HTML/CSS générés (chemins absolus dans OBS) | oui |

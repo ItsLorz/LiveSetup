@@ -1,4 +1,4 @@
-//! Raccourcis globaux du Streamdeck : une scène par touche (F1 à F5), Pause / Reprendre (F9),
+//! Raccourcis globaux du Streamdeck : une scène par touche (F1 à F5), caméra (F9),
 //! micro (F10). Ce module décrit les touches ; l'écoute elle-même est dans [`crate::keywatch`].
 //!
 //! Format texte lisible, stocké dans `config.toml` et dans les fichiers `.livesetup` :
@@ -45,13 +45,13 @@ pub struct Hotkeys {
     pub just_chatting: String,
     pub pause_scene: String,
     pub ending: String,
-    /// Bascule scène « Pause » ⇄ scène précédente.
-    pub pause: String,
+    /// Coupe / rétablit la caméra et son cadre (`pause` jusqu'à la v1.5 : la touche choisie est gardée).
+    pub camera: String,
     /// Coupe / rétablit le micro.
     pub mute: String,
 }
 
-/// Forme lue : un champ absent n'est pas un champ vide. Une config de la v1.0 (Pause et Micro
+/// Forme lue : un champ absent n'est pas un champ vide. Une config de la v1.0 (deux touches
 /// seulement) reçoit F1 à F5, sauf une touche que l'utilisateur emploie déjà.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
@@ -63,13 +63,14 @@ struct Raw {
     just_chatting: Option<String>,
     pause_scene: Option<String>,
     ending: Option<String>,
-    pause: Option<String>,
+    #[serde(alias = "pause")]
+    camera: Option<String>,
     mute: Option<String>,
 }
 
 impl From<Raw> for Hotkeys {
     fn from(r: Raw) -> Self {
-        let given = [r.starting, r.game, r.just_chatting, r.pause_scene, r.ending, r.pause, r.mute];
+        let given = [r.starting, r.game, r.just_chatting, r.pause_scene, r.ending, r.camera, r.mute];
         let used: Vec<Binding> = given.iter().flatten().filter_map(|t| parse(t).ok()).collect();
         let mut h = Hotkeys { enabled: r.enabled.unwrap_or(true), consume: r.consume.unwrap_or(true), ..Hotkeys::default() };
         for (a, text) in Action::ALL.into_iter().zip(given) {
@@ -90,7 +91,7 @@ impl Default for Hotkeys {
             just_chatting: "F3".into(),
             pause_scene: "F4".into(),
             ending: "F5".into(),
-            pause: "F9".into(),
+            camera: "F9".into(),
             mute: "F10".into(),
         }
     }
@@ -104,12 +105,12 @@ pub enum Action {
     JustChatting,
     PauseScene,
     Ending,
-    Pause,
+    Camera,
     Mute,
 }
 
 impl Action {
-    pub const ALL: [Action; 7] = [Action::Starting, Action::Game, Action::JustChatting, Action::PauseScene, Action::Ending, Action::Pause, Action::Mute];
+    pub const ALL: [Action; 7] = [Action::Starting, Action::Game, Action::JustChatting, Action::PauseScene, Action::Ending, Action::Camera, Action::Mute];
 
     /// Identifiant passé à `RegisterHotKey` (et rendu dans `WM_HOTKEY.wParam`).
     pub fn id(self) -> i32 {
@@ -126,7 +127,7 @@ impl Action {
             Action::JustChatting => "just_chatting",
             Action::PauseScene => "pause_scene",
             Action::Ending => "ending",
-            Action::Pause => "pause",
+            Action::Camera => "camera",
             Action::Mute => "mute",
         }
     }
@@ -140,13 +141,13 @@ impl Action {
             Action::JustChatting => "Just Chatting",
             Action::PauseScene => "Pause (scène)",
             Action::Ending => "Fin du live",
-            Action::Pause => "Pause / Reprendre",
+            Action::Camera => "Couper / rétablir la caméra",
             Action::Mute => "Couper / rétablir le micro",
         }
     }
     /// Passe directement sur une scène (par opposition à une bascule).
     pub fn is_scene(self) -> bool {
-        !matches!(self, Action::Pause | Action::Mute)
+        !matches!(self, Action::Camera | Action::Mute)
     }
 }
 
@@ -554,7 +555,7 @@ impl Hotkeys {
             Action::JustChatting => &self.just_chatting,
             Action::PauseScene => &self.pause_scene,
             Action::Ending => &self.ending,
-            Action::Pause => &self.pause,
+            Action::Camera => &self.camera,
             Action::Mute => &self.mute,
         }
     }
@@ -566,7 +567,7 @@ impl Hotkeys {
             Action::JustChatting => &mut self.just_chatting,
             Action::PauseScene => &mut self.pause_scene,
             Action::Ending => &mut self.ending,
-            Action::Pause => &mut self.pause,
+            Action::Camera => &mut self.camera,
             Action::Mute => &mut self.mute,
         } = text;
     }
@@ -694,9 +695,9 @@ mod tests {
         assert_eq!(parse("NumPlus").unwrap().label(), "Num+");
         let h = Hotkeys { mute: "f9".into(), ..Default::default() };
         assert!(h.validated().unwrap_err().contains("deux fois"));
-        let h = Hotkeys { pause: "ctrl+f9".into(), game: String::new(), ending: String::new(), ..Default::default() };
+        let h = Hotkeys { camera: "ctrl+f9".into(), game: String::new(), ending: String::new(), ..Default::default() };
         let v = h.validated().unwrap();
-        assert_eq!((v.pause.as_str(), v.game.as_str()), ("Ctrl+F9", ""), "deux actions sans touche ne sont pas un doublon");
+        assert_eq!((v.camera.as_str(), v.game.as_str()), ("Ctrl+F9", ""), "deux actions sans touche ne sont pas un doublon");
         assert_eq!(v.bindings().len(), 5);
         assert_eq!(v.conflict(Action::Game, parse("F1").unwrap()), Some(Action::Starting));
         assert_eq!(v.conflict(Action::Starting, parse("F1").unwrap()), None);
@@ -712,7 +713,7 @@ mod tests {
         let old: Hotkeys = toml::from_str("enabled = true\npause = \"F9\"\nmute = \"F10\"").unwrap();
         assert_eq!(old, Hotkeys::default());
         let old: Hotkeys = toml::from_str("pause = \"f3\"\nmute = \"Ctrl+M\"").unwrap();
-        assert_eq!((old.game.as_str(), old.just_chatting.as_str(), old.pause.as_str()), ("F2", "", "f3"), "F3 déjà prise : gardée pour Pause");
+        assert_eq!((old.game.as_str(), old.just_chatting.as_str(), old.camera.as_str()), ("F2", "", "f3"), "F3 déjà prise : gardée pour la caméra");
         assert!(old.validated().is_ok());
         // Une touche effacée le reste.
         let h = Hotkeys { game: String::new(), consume: false, ..Default::default() };

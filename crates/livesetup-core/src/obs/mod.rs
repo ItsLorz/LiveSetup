@@ -11,4 +11,5 @@ pub mod docks;
 pub mod ids;
 pub mod plugins;
 pub mod profile;
+pub mod vertical;
 pub mod websocket;

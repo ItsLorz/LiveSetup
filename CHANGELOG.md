@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.6.0 — 2026-12-27
+
+- **TikTok vertical automatique** : avec « Twitch + TikTok », les scènes 9:16 (fond, jeu, webcam, chat, alertes) sont créées dans le module vertical d'OBS et reliées aux scènes 16:9. Plus aucune source à ajouter ni panneau à placer. Tes propres scènes verticales sont gardées.
+- **Un seul bouton pour les deux lives** : « Démarrer le live » du Streamdeck lance Twitch et TikTok. Si TikTok s'arrête, un bouton le relance sans toucher à Twitch.
+- **Moins de 1 000 abonnés sur TikTok ?** Choisis « TikTok LIVE Studio » à l'étape 1 : LiveSetup vérifie qu'il est installé, lui envoie ton image par la caméra virtuelle d'OBS et l'ouvre. Il te reste 2 gestes, dessinés à l'écran. TikTok bloque la caméra virtuelle des nouveaux comptes : une solution de secours est prévue pour « TikTok seul ».
+- **Clé TikTok en un clic** : un bouton ouvre la page de TikTok où copier l'URL du serveur et la clé de stream. « Nouvelle clé pour ce live » la rouvre avant chaque live.
+- **Couper la caméra** : une touche du Streamdeck (et F9) retire ta caméra et son cadre dans toutes les scènes, sur Twitch comme sur TikTok. Un deuxième appui les remet. Elle remplace « Pause / Reprendre » ; si tu avais choisi une autre touche que F9, elle est gardée. La scène Pause reste sur F4.
+- **Alertes 9:16 sous la webcam** : elles ne passent plus devant ton visage, dans les 5 looks.
+- **Alertes de dons** : connecte StreamElements ou Streamlabs à l'étape 4. LiveSetup ouvre la bonne page, reconnaît le jeton que tu copies et le chiffre. Les dons s'affichent avec ton look. Coller un lien d'alertes reste possible en Mode Avancé.
+- **Signature Windows prête** : la publication sait signer les programmes et l'installateur, dès qu'un certificat est en place ([docs/SIGNING.md](docs/SIGNING.md)).
+
 ## v1.5.0 — 2026-12-26
 
 - **Nouveau look « Girly »** : l'overlay officiel de [agnesss28](https://www.twitch.tv/agnesss28), un univers tout en pastel, en 16:9 et en 9:16, entièrement en français. Onze chatons animés : un par écran et par type d'alerte. Pattes en relief, oreilles de chat sur les cadres, titres « bulle ». Tes couleurs s'appliquent partout, et 4 ambiances sont prêtes (Bonbon, Lavande, Pêche, Menthe).

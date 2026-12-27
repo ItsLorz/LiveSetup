@@ -7,7 +7,7 @@ const SCENES = [['starting', 'Starting Soon'], ['game', 'Jeu'], ['talk', 'Just C
 const LAYOUT = {
   h: { cam: [0.80, 0.735, 0.185, 0.235], bar: [0, 0, 1, 0.045], chat: [0.012, 0.38, 0.22, 0.52], alerts: [0.30, 0.07, 0.40, 0.26] },
   hud: { cam: [0.815, 0.34, 0.17, 0.216], bar: [0.815, 0.566, 0.17, 0.07], chat: [0.012, 0.42, 0.2, 0.40], alerts: [0.33, 0.12, 0.34, 0.17] },
-  v: { cam: [0, 0.09, 1, 0.30], game: [0, 0.40, 1, 0.3164], bar: [0, 0.7245, 1, 0.032], chat: [0.03, 0.765, 0.62, 0.165], alerts: [0.06, 0.11, 0.88, 0.15] },
+  v: { cam: [0, 0.09, 1, 0.30], game: [0, 0.40, 1, 0.3164], bar: [0, 0.7245, 1, 0.032], chat: [0.03, 0.765, 0.62, 0.165], alerts: [0.06, 0.4, 0.88, 0.145] },
 };
 const BIG_CAM = { h: [0.2135, 0.136, 0.573, 0.729], v: [0.04, 0.3, 0.92, 0.36] };
 // Scène Just Chatting (layout.rs, TALK_*) : écran et caméra visibles ensemble.
@@ -120,7 +120,7 @@ function render() {
     case 'talk': {
       const t = vert ? TALK.v : relax ? RELAX_TALK : ink ? INK_TALK : TALK.h, chat = t.chat;
       html = frame('just_chatting', full) + `<div class="game" style="${box(t.screen)}"></div>` + cam(t.cam) + frame('webcam_frame', t.cam)
-        + (vert ? frame('info_bar', L.bar) : '') + frame('goal', vert ? goalV : ink ? GOAL.ink : relax ? GOAL.talk : GOAL.holo) + frame('chat', chat, true);
+        + (vert ? frame('info_bar', L.bar) : '') + frame('goal', vert ? goalV : ink ? GOAL.ink : relax ? GOAL.talk : GOAL.holo) + frame('chat', chat, true) + (vert ? frame('alerts', L.alerts, true) : '');
       note = 'Just Chatting · caméra et écran visibles ensemble';
       break;
     }

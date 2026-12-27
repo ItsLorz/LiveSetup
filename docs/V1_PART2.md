@@ -6,12 +6,12 @@
 |---|---|---|
 | Santé du stream | `livesetup-core/src/health.rs` (déplacé depuis le daemon) | Deltas d'images perdues réseau / encodage / rendu → niveau + **cause** + phrase débutant (`Report::human`) |
 | Raccourcis | `livesetup-core/src/hotkeys.rs`, `keywatch.rs` | Format texte des touches ; écoute globale (depuis la v1.1, voir « Raccourcis » plus bas) |
-| Pause / Reprendre | `livesetup-core/src/live.rs` | Scène Pause du style (`auto_context.json` → `pause_scene`), retour à la scène d'avant (mémoire partagée daemon ⇄ interface : `state\pause_return.txt`) |
+| Couper la caméra (remplace « Pause / Reprendre » depuis la v1.6) | `livesetup-core/src/camera.rs` | Masque la caméra et son cadre dans toutes les scènes, 16:9 et 9:16, puis relit OBS pour vérifier ; ce qui a été masqué est noté dans `state\camera-coupee.json`. Style « Live IRL » : la caméra est le flux du téléphone, son audio se coupe avec elle |
 | Auto-Bitrate | `livesetup-core/src/autobitrate.rs` | Paliers 6000 / 4500 / 3500 / 2500 kb/s sur 75 % de l'envoi mesuré, jamais au-dessus du style ; lecture de la sortie curl |
 | Requêtes OBS | `livesetup-core/src/obsws.rs` | `GetSceneList`, `GetSpecialInputs`, `GetInputMute`, `ToggleInputMute`, `StartStream`, `StopStream` |
 | Config | `config.rs` (`bitrate_kbps`, `hotkeys`), `inject.rs` (débit effectif + `pause_scene`), `share.rs` (`hotkeys` optionnel) | — |
 | Daemon | `livesetup-daemon/src/main.rs`, `engine.rs` | Touche → action ; écoute armée quand OBS est ouvert ; état `state\hotkeys.json` ; entrée de menu « Mode Live… » ; confirmation 4 s dans l'infobulle |
-| Commandes UI | `livesetup-ui/src/live.rs` | `live_state`, `live_scene`, `live_toggle_mute`, `live_pause`, `live_stream`, `live_set_hotkeys`, `live_capture_key`, `live_capture_cancel`, `live_key_help`, `easy_upload_test`, `easy_upload_known` |
+| Commandes UI | `livesetup-ui/src/live.rs` | `live_state`, `live_scene`, `live_toggle_mute`, `live_camera`, `live_stream`, `live_set_hotkeys`, `live_capture_key`, `live_capture_cancel`, `live_key_help`, `easy_upload_test`, `easy_upload_known` |
 | Interface | `ui/live.js`, `index.html` (bouton d'en-tête, `#net-test`, `#done-live`), `style.css` | Panneau Mode Live, capture de touche, carte « Ta connexion » |
 
 ## 2. Comportements
@@ -26,7 +26,7 @@
 - gérés par le daemon, donc actifs même fenêtre fermée et en plein jeu ;
 - changer un raccourci l'enregistre dans `config.toml` puis **redémarre le daemon** s'il tourne (il lit les touches au démarrage) ;
 - garder la touche enfoncée ne déclenche qu'une fois ;
-- scènes et Pause n'agissent que sur la collection LiveSetup (même garde-fou que les scènes automatiques) ;
+- scènes et caméra n'agissent que sur la collection LiveSetup (même garde-fou que les scènes automatiques) ;
 - une scène choisie au clavier passe par `SetCurrentProgramScene` : OBS joue la transition active, celle du look.
 
 **Écoute des touches (v1.1, `core/keywatch.rs`)** :
@@ -74,11 +74,11 @@ Avant : ferme LiveSetup v6 (fenêtre + icône près de l'horloge → Quitter), p
 1. Bouton « Mode Live » en haut.
 2. Clique sur chaque scène : OBS doit suivre.
 3. « Micro » : l'icône du micro dans le mélangeur d'OBS doit passer au rouge, puis revenir.
-4. « Pause » puis « Reprendre » : retour sur la scène d'avant.
+4. « Caméra » : l'image et son cadre disparaissent dans toutes les scènes, puis reviennent.
 
 **C. Raccourcis**
 1. Activer « Scènes auto » (le daemon doit tourner) ; dans le Mode Live, les badges affichent « Prêt », puis « Actif » dès qu'OBS est ouvert.
-2. Dans un jeu ou une autre fenêtre : F1 à F5 → les cinq scènes ; F9 → scène Pause ; F9 → retour ; F10 → micro coupé / rétabli.
+2. Dans un jeu ou une autre fenêtre : F1 à F5 → les cinq scènes ; F9 → caméra et cadre retirés ; F9 → remis ; F10 → micro coupé / rétabli.
 3. Survole l'icône près de l'horloge : « Micro coupé » apparaît 4 s.
 4. « Changer » → Ctrl+Shift+P : le badge redevient « Actif » après ~1 s.
 

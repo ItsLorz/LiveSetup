@@ -17,7 +17,7 @@
   };
   const ACTION_LABEL = {
     connect_twitch: 'Connecter Twitch', connect_tiktok: 'Connecter TikTok', test_upload: 'Tester ma connexion',
-    install_vertical: 'Installer (guidé)', switch_twitch_only: 'Passer en Twitch seul', switch_tiktok_only: 'Passer en TikTok seul',
+    install_vertical: 'Installer (guidé)', install_studio: 'Télécharger', switch_twitch_only: 'Passer en Twitch seul', switch_tiktok_only: 'Passer en TikTok seul',
     update_obs: 'Mettre OBS à jour', install_obs: 'Installer OBS', open_obs_once: 'Comment faire ?', pick_devices: 'Choisir mon matériel',
     recheck: 'Vérifier à nouveau', edit_look: 'Corriger mon look', rename_in_obs: 'Comment faire ?', free_disk: 'Comment faire ?', close_obs: 'Comment faire ?', retry: 'Réessayer',
   };
@@ -59,8 +59,45 @@
     note.innerHTML = `${ICO.warn}<div><b>LiveSetup n'a pas pu vérifier ton PC.</b><span class="row start"><button class="btn small" data-x="retry">Réessayer</button></span></div>`;
   }
 
+  // ── TikTok : par clé, ou par l'application officielle ──
+  const byStudio = () => S.dest !== 'twitch' && !!S.cfg.tiktok_studio;
+  Easy.byStudio = byStudio;
+  let studio = null; // { installed, version, running, camera_installed }
+  async function readStudio() {
+    try { studio = await invoke('studio_state'); } catch (e) { studio = null; }
+    return studio;
+  }
+  const STUDIO_WHY = 'En dessous de 1 000 abonnés, TikTok ne donne pas de clé de stream : il faut passer par l\'application officielle TikTok LIVE Studio. LiveSetup prépare tout pour toi.';
+  const studioLine = () => (!studio ? '' : studio.installed
+    ? `<span class="tt-state ok">${ICO.ok}TikTok LIVE Studio est installé sur ce PC.</span>`
+    : `<span class="tt-state">${ICO.warn}TikTok LIVE Studio n'est pas encore installé.<button type="button" class="btn small soft" data-tt="get">Télécharger</button><button type="button" class="btn small ghost" data-tt="check">C'est installé, vérifier</button></span>`);
+  function renderWay() {
+    $('#tt-way').hidden = S.dest === 'twitch';
+    const on = S.cfg.tiktok_studio ? 'studio' : 'key';
+    $$('#tt-way [data-way]').forEach((b) => { b.classList.toggle('on', b.dataset.way === on); b.setAttribute('aria-checked', b.dataset.way === on); });
+    $('#tt-note').innerHTML = on === 'studio' ? `<p>${STUDIO_WHY}</p>${studioLine()}` : '<p>TikTok donne une nouvelle clé à chaque live : tu la colleras à l\'étape 4.</p>';
+  }
+  async function setWay(way) {
+    S.cfg.tiktok_studio = way === 'studio';
+    renderWay();
+    await saveCfg();
+    if (way === 'studio') { await readStudio(); renderWay(); }
+    if (window.Guide) Guide.sync();
+  }
+  const getStudio = () => invoke('easy_open_help', { which: 'tiktok-studio' }).catch((err) => toast(String(err), 'bad'));
+  async function checkStudio() {
+    await readStudio();
+    toast(studio && studio.installed ? 'TikTok LIVE Studio est bien installé.' : 'Pas encore trouvé : termine son installation, puis vérifie à nouveau.', studio && studio.installed ? 'good' : 'bad');
+  }
+  $('#tt-way').addEventListener('click', async (e) => {
+    const w = e.target.closest('[data-way]'), t = (e.target.closest('[data-tt]') || {}).dataset?.tt;
+    if (w && (w.dataset.way === 'studio') !== !!S.cfg.tiktok_studio) return setWay(w.dataset.way);
+    if (t === 'get') return getStudio();
+    if (t === 'check') { await checkStudio(); renderWay(); }
+  });
+
   function renderFeas() {
-    $('#tiktok-note').hidden = S.dest === 'twitch';
+    renderWay();
     const dot = $('#feas-dot');
     const r = S.easyBoth?.resolution;
     if (r) {
@@ -98,6 +135,7 @@
     renderFeas();
     renderDeluxe(); // objectif Twitch, TikTok, ou les deux
     await saveCfg();
+    if (byStudio() && !studio) { await readStudio(); renderWay(); }
     await refresh();
   }
 
@@ -113,7 +151,7 @@
 
   Easy.setDest = setDest;
   Easy.refresh = refresh;
-  Easy.enterDest = () => { renderDests(); renderFeas(); refresh(); };
+  Easy.enterDest = () => { renderDests(); renderFeas(); refresh(); if (byStudio() && !studio) readStudio().then(renderWay); };
 
   // ── Étape 3 : test du micro et de la webcam ────────────────────────────────
   // VERIFY(WebView2) : getUserMedia dans WebView2 affiche une demande d'autorisation (micro +
@@ -267,6 +305,7 @@
     $('#alerts').innerHTML = '';
     $('#keys').innerHTML = '<div class="skeleton tall"></div>';
     $('#go').disabled = true;
+    if (byStudio()) await readStudio();
     try {
       const [st, plan] = await Promise.all([invoke('easy_state', { destination: S.dest, presetId: S.preset }), invoke('plan', { presetId: S.preset })]);
       S.easy = st;
@@ -290,6 +329,7 @@
   }
 
   async function refreshLaunch() {
+    if (byStudio()) await readStudio();
     try { S.easy = await invoke('easy_state', { destination: S.dest, presetId: S.preset }); } catch (e) { /* garde l'état précédent */ }
     renderLaunch();
   }
@@ -312,8 +352,9 @@
     const fails = (S.plan?.humans ?? []).some((h) => h.level === 'fail');
     const needPlugin = r.state === 'simulcast_guided' && !st.vertical_installed;
     const tooTight = r.state === 'fallback_safe';
-    $('#go').disabled = fails || needPlugin || tooTight;
-    $('#go').title = needPlugin ? 'Installe d\'abord le module vertical (1 clic guidé)' : tooTight ? 'Choisis une seule plateforme pour l\'instant' : '';
+    const noStudio = byStudio() && !(studio && studio.installed);
+    $('#go').disabled = fails || needPlugin || noStudio || tooTight;
+    $('#go').title = needPlugin ? 'Installe d\'abord le module vertical (1 clic guidé)' : noStudio ? 'Installe d\'abord TikTok LIVE Studio' : tooTight ? 'Choisis une seule plateforme pour l\'instant' : '';
   }
 
   function renderAlerts() {
@@ -359,28 +400,41 @@
     const help = p === 'twitch'
       ? `<div class="help" hidden><p>Sur <b>twitch.tv</b> : Tableau de bord des créateurs → <b>Paramètres → Stream</b> → « Clé de stream principale » → <b>Copier</b>.</p>
          <p class="mini">Ne la donne à personne.</p><button class="btn small ghost" data-k="open-twitch">Ouvrir mon tableau de bord Twitch</button></div>`
-      : `<div class="help" hidden><p>Dans <b>TikTok LIVE Producer</b> (sur ordinateur) : copie l'<b>URL du serveur</b> puis la <b>clé de stream</b>.</p>
-         <p class="mini">TikTok réserve cet accès à certains comptes, et donne une nouvelle URL et une nouvelle clé à chaque live : recolle-les avant chaque live (« Changer »).</p></div>`;
+      : `<div class="help"><ol><li>Ouvre la page TikTok et connecte-toi.</li><li>Clique sur <b>« Go LIVE »</b>, puis mets un titre et une catégorie.</li><li>Copie l'<b>URL du serveur</b>, puis la <b>clé de stream</b>, et colle-les ici (Ctrl + V).</li></ol>
+         <button type="button" class="btn small soft" data-k="open-tiktok">Ouvrir la page de ma clé TikTok</button>
+         <p class="mini">TikTok change l'URL et la clé à chaque live. Page vide ou refusée ? Ton compte n'y a pas encore accès.</p>
+         <button type="button" class="btn small ghost" data-k="studio-on">Je n'ai pas de clé (moins de 1 000 abonnés)</button></div>`;
     if (saved) {
       return `<div class="key-card" data-p="${p}"><div class="kc-head"><b>${name}</b>${badge}</div>
-                <span class="row start"><button class="btn small" data-k="test">Tester</button><button class="btn small ghost" data-k="change">Changer</button><button class="btn small ghost danger" data-k="forget">Oublier</button></span>
+                <span class="row start"><button class="btn small" data-k="test">Tester</button>${p === 'tiktok' ? '<button class="btn small soft" data-k="renew">Nouvelle clé pour ce live</button>' : '<button class="btn small ghost" data-k="change">Changer</button>'}<button class="btn small ghost danger" data-k="forget">Oublier</button></span>
         <p class="kmsg mini"></p></div>`;
     }
     return `<div class="key-card" data-p="${p}"><div class="kc-head"><b>${name}</b>${badge}</div>
+      ${p === 'tiktok' ? help : ''}
       ${p === 'tiktok' ? `<label class="field"><span>URL du serveur</span><input type="text" data-f="server" placeholder="rtmp://…" spellcheck="false" autocomplete="off"></label>` : ''}
-      <label class="field"><span>Clé de stream <button type="button" class="link" data-k="help">Où trouver ma clé ?</button></span>
+      <label class="field"><span>Clé de stream ${p === 'twitch' ? '<button type="button" class="link" data-k="help">Où trouver ma clé ?</button>' : ''}</span>
         <span class="key-row"><input type="password" data-f="key" placeholder="${p === 'twitch' ? 'live_…' : 'Clé de stream'}" spellcheck="false" autocomplete="off">
         <button type="button" class="icon-btn" data-k="eye" title="Afficher / masquer pendant la saisie" aria-label="Afficher la clé"><svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button>
         <button type="button" class="btn soft" data-k="save">Enregistrer</button></span></label>
-      ${help}
+      ${p === 'twitch' ? help : ''}
       <p class="kmsg mini"></p></div>`;
+  }
+
+  // TikTok sans clé : l'application officielle, à la place du champ de clé.
+  function studioCard() {
+    const ok = !!(studio && studio.installed);
+    return `<div class="key-card" data-p="tiktok"><div class="kc-head"><b>TikTok LIVE Studio</b><span class="badge ${ok ? 'ok">Installé' : 'warn">À installer'}</span></div>
+      <p class="mini">${ok ? 'Aucune clé à coller. Après « Préparer et lancer », LiveSetup y envoie ton image et l\'ouvre.' : 'C\'est l\'application officielle de TikTok. Installe-la, puis reviens ici.'}</p>
+      <span class="row start">${ok ? '' : '<button class="btn small soft" data-k="studio-get">Télécharger</button><button class="btn small ghost" data-k="studio-check">C\'est installé, vérifier</button>'}
+        <button type="button" class="link" data-k="studio-key">J'ai une clé de stream</button></span></div>`;
   }
 
   function renderKeys() {
     const eff = S.easy.resolution.effective;
     const list = eff === 'both' ? ['twitch', 'tiktok'] : [eff];
-    $('#keys').innerHTML = `<h3>Tes plateformes</h3>${list.map(keyCard).join('')}
-      <p class="mini">Chiffrées sur ce PC, envoyées seulement à OBS.</p>`;
+    const cards = list.map((p) => (p === 'tiktok' && byStudio() ? studioCard() : keyCard(p)));
+    $('#keys').innerHTML = `<h3>Tes plateformes</h3>${cards.join('')}
+      ${eff === 'tiktok' && byStudio() ? '' : '<p class="mini">Chiffrées sur ce PC, envoyées seulement à OBS.</p>'}`;
   }
 
   // OBS déjà ouvert sur la configuration de cette destination : la nouvelle clé y part tout de suite
@@ -392,7 +446,7 @@
     try {
       const r = (await invoke('easy_apply_keys', { destination: S.dest, auto: true }))[p];
       if (r === 'ok') return ['OBS l\'utilise déjà : rien à relancer.', 'good'];
-      return [r === 'manual' ? 'Colle-la aussi dans le panneau « Vertical » d\'OBS (⚙).' : r || 'Elle partira dans OBS au prochain lancement.', ''];
+      return [r === 'manual' ? 'Colle-la aussi dans OBS : menu Docks → « Vertical » → ⚙.' : r || 'Elle partira dans OBS au prochain lancement.', ''];
     } catch (err) { return ['OBS ne l\'a pas encore reçue. ' + err, 'bad']; }
   }
 
@@ -404,6 +458,10 @@
     const run = async (fn) => { btn.disabled = true; try { await fn(); } catch (err) { out.className = 'kmsg mini bad'; out.textContent = String(err); } finally { btn.disabled = false; } };
     switch (k) {
       case 'help': { const h = $('.help', card); h.hidden = !h.hidden; return; }
+      case 'studio-get': return getStudio();
+      case 'studio-check': return run(async () => { await checkStudio(); await refreshLaunch(); });
+      case 'studio-on': case 'studio-key': return run(async () => { await setWay(k === 'studio-on' ? 'studio' : 'key'); await refreshLaunch(); });
+      case 'open-tiktok': return invoke('easy_open_help', { which: 'tiktok-key' }).catch((err) => toast(String(err), 'bad'));
       case 'open-twitch': return invoke('easy_open_help', { which: 'twitch-key' }).catch((err) => toast(String(err), 'bad'));
       case 'eye': { const i = $('[data-f="key"]', card); i.type = i.type === 'password' ? 'text' : 'password'; return; }
       case 'save':
@@ -426,6 +484,9 @@
           // Débit mesuré avec la clé : il est déjà enregistré. Sinon, le test de connexion prend le relais.
           if (r.upload_kbps) { await syncBitrate(); refreshLaunch(); } else if (r.ok && p === 'twitch') Net.auto();
         });
+      case 'renew': // TikTok : la page s'ouvre et les champs sont prêts à recevoir l'URL et la clé
+        invoke('easy_open_help', { which: 'tiktok-key' }).catch((err) => toast(String(err), 'bad'));
+        return rewriteCard(p);
       case 'change':
         return rewriteCard(p);
       case 'forget':
@@ -456,6 +517,7 @@
         return;
       }
       case 'install_vertical': return openRepair();
+      case 'install_studio': return getStudio();
       case 'test_upload': {
         // Test automatique (≈ 5 s) d'abord ; la saisie manuelle reste en secours.
         if (await Net.run()) return refreshLaunch();
@@ -546,7 +608,7 @@
     }
     const m = $('#repair');
     $('#repair-title').textContent = 'Installer le module vertical';
-    $('#repair-text').textContent = 'Pour diffuser sur TikTok en même temps que sur Twitch, OBS a besoin d\'un module gratuit (Aitum Vertical, de l\'éditeur Aitum). LiveSetup le télécharge depuis la page officielle, vérifie qu\'il est authentique, ferme OBS proprement, puis lance l\'installation.';
+    $('#repair-text').textContent = 'Pour envoyer une image verticale à TikTok en même temps que Twitch, OBS a besoin d\'un module gratuit (Aitum Vertical, de l\'éditeur Aitum). Tu n\'auras rien à y régler. LiveSetup le télécharge depuis la page officielle, vérifie qu\'il est authentique, ferme OBS proprement, puis lance l\'installation.';
     $('#repair-steps').innerHTML = REPAIR_STEPS.map(([k, l]) => `<li data-k="${k}"><span class="st"></span><span>${l}</span></li>`).join('');
     $('#repair-bar').hidden = true;
     $('#repair-bar i').style.width = '0';
@@ -590,8 +652,9 @@
     ['websocket', 'Connexion à OBS'],
     ['launching', 'Ouverture d\'OBS sur ta nouvelle configuration'],
     ['verify', 'Vérification dans OBS'],
-    ['vertical', 'Ton look au format vertical'],
+    ['vertical', 'Tes scènes verticales pour TikTok'],
     ['keys', 'Connexion à tes plateformes'],
+    ['studio', 'Envoi de ton image à TikTok LIVE Studio'],
   ];
   function markStep(key) {
     const items = $$('#run-steps li');
@@ -614,7 +677,7 @@
     if (!(await saveCfg())) { S.busy = false; return; }
     showView('run');
     $('#run-steps').innerHTML = RUN_STEPS.map(([k, label]) => {
-      const skip = k === 'transition' || (k === 'closing' && !S.status?.obs_running) || (k === 'vertical' && dest !== 'both');
+      const skip = k === 'transition' || (k === 'closing' && !S.status?.obs_running) || (k === 'vertical' && dest !== 'both') || (k === 'studio' && !byStudio());
       return `<li data-k="${k}" class="${skip ? 'skip' : ''}"><span class="st"></span><span>${label}</span></li>`;
     }).join('');
     const unlisten = await T.event.listen('inject-progress', (e) => markStep(e.payload));
@@ -644,18 +707,22 @@
     last = { dest, rep };
     markStep('verify');
     const ver = await invoke('verify_obs', { profile: rep.profile_name, collection: rep.collection_name, timeoutS: 45 }).catch((e) => ({ ok: false, connected: false, message: String(e), scenes: [] }));
-    let dual = null, keys = null;
+    let vert = null, keys = null, cam = null;
     if (ver.ok) {
       if (dest === 'both') {
         markStep('vertical');
-        dual = await invoke('dual_prepare', { presetId: S.preset }).catch((e) => ({ error: String(e) }));
+        vert = await invoke('easy_vertical_check').catch((e) => ({ ok: false, message: String(e) }));
       }
       markStep('keys');
       keys = await invoke('easy_apply_keys', { destination: dest }).catch((e) => ({ error: String(e) }));
+      if (byStudio()) {
+        markStep('studio');
+        cam = await invoke('studio_launch').then(() => ({ ok: true })).catch((e) => ({ ok: false, message: String(e) }));
+      }
     }
     markStep('end');
     await sleep(300);
-    showDone(dest, rep, ver, keys, dual);
+    showDone(dest, ver, keys, vert, cam);
   }
   async function recheck() {
     if (S.busy || !last) return;
@@ -668,7 +735,31 @@
     }
   }
 
-  function showDone(dest, rep, ver, keys, dual) {
+  // Les deux gestes que TikTok garde pour lui : dessinés, pour les retrouver d'un coup d'œil.
+  function studioGuide() {
+    return `<ol class="tt-steps">
+        <li><span class="tt-pic" aria-hidden="true"><i class="add">+ Ajouter une source</i><i>Caméra</i><i class="hot">OBS Virtual Camera</i></span>
+          <b>1. Ajoute l'image d'OBS</b><small>« Ajouter une source » → « Caméra » → « OBS Virtual Camera ». Pas besoin d'ajouter ta webcam : elle est déjà dans l'image.</small></li>
+        <li><span class="tt-pic" aria-hidden="true"><i class="mic"><em></em><em></em><em></em><em></em></i><i class="hot">Passer en LIVE</i></span>
+          <b>2. Vérifie ton micro, puis lance</b><small>La barre du micro doit bouger quand tu parles. Clique ensuite sur « Passer en LIVE ».</small></li>
+      </ol>
+      <details class="more"><summary>« Accès restreint à la caméra virtuelle » ?</summary>
+        <p>TikTok la bloque pour les nouveaux comptes, et l'ouvre après plusieurs lives de 25 minutes dans LIVE Studio (il t'affiche combien). En attendant, passe par une fenêtre :</p>
+        ${S.dest === 'tiktok' ? `<p>1. Ouvre l'image d'OBS dans une fenêtre et agrandis-la. 2. Dans LIVE Studio : « Ajouter une source » → « Capture de fenêtre » → cette fenêtre. Ne la réduis pas pendant le live.</p>
+        <button type="button" class="btn small" data-tt="window">Ouvrir l'image d'OBS</button>` : '<p>Choisis « TikTok » seul à l\'étape 1 : LiveSetup te donnera la fenêtre à capturer.</p>'}</details>`;
+  }
+  Easy.studioGuide = studioGuide;
+  Easy.launchStudio = async () => { await invoke('studio_launch'); toast('Ton image part vers TikTok LIVE Studio.', 'good'); };
+  document.addEventListener('click', async (e) => {
+    const t = (e.target.closest('[data-tt]') || {}).dataset?.tt;
+    if (t !== 'window' && t !== 'launch') return;
+    try {
+      if (t === 'launch') await Easy.launchStudio();
+      else { await invoke('studio_window'); toast('L\'image d\'OBS s\'est ouverte dans une fenêtre : agrandis-la.', 'good'); }
+    } catch (err) { toast(String(err), 'bad'); }
+  });
+
+  function showDone(dest, ver, keys, vert, cam) {
     showView('done');
     const ok = ver && ver.ok;
     $('#done-title').textContent = ok ? 'Ton OBS est prêt !' : 'Presque prêt !';
@@ -683,22 +774,30 @@
       if (k.twitch === 'ok') steps.push(['Clé Twitch dans OBS ✓', 'Rien à copier.']);
       else steps.push(['Connecte Twitch', k.twitch && k.twitch !== 'missing' ? k.twitch : 'Dans OBS : Paramètres → Stream → Service « Twitch » → colle ta clé (ou enregistre-la ici, étape 4, puis relance).']);
     }
-    if (dest === 'tiktok') {
-      if (k.tiktok === 'ok') steps.push(['Clé TikTok dans OBS ✓', 'Avant chaque live, TikTok LIVE Producer donne une nouvelle URL et une nouvelle clé : étape 4 → « Changer ». Si OBS est ouvert, il la reçoit aussitôt.']);
+    if (dest === 'tiktok' && !byStudio()) {
+      if (k.tiktok === 'ok') steps.push(['Clé TikTok dans OBS ✓', 'Avant chaque live, TikTok LIVE Producer donne une nouvelle URL et une nouvelle clé : étape 4 → « Nouvelle clé pour ce live ». Si OBS est ouvert, il la reçoit aussitôt.']);
       else steps.push(['Connecte TikTok', k.tiktok && !['missing', 'manual'].includes(k.tiktok) ? k.tiktok : 'Dans OBS : Paramètres → Stream → « Personnalisé » → colle l\'URL du serveur et la clé de TikTok LIVE Producer.']);
     }
     if (dest === 'both') {
-      steps.push(['Ajoute ton look au format vertical (une seule fois)', 'Dans OBS, panneau « Vertical Sources » : + → Navigateur web → « 9:16 · Fond vertical », puis « 9:16 · Alertes ». Ils restent ensuite synchronisés avec le 16:9.']);
-      if (k.tiktok === 'ok') steps.push(['Clé TikTok envoyée au panneau vertical ✓', 'Avant chaque live : nouvelle URL et nouvelle clé TikTok → étape 4 → « Changer ». Si OBS est ouvert, il les reçoit aussitôt.']);
-      else steps.push(['Connecte TikTok dans le panneau « Vertical » d\'OBS', 'Panneau « Vertical » → ⚙ (paramètres) → colle l\'URL du serveur puis la clé. Boutons de copie :', 'copy']);
-      if (dual && dual.error) steps.push(['Le format vertical n\'est pas prêt', 'Laisse OBS ouvert, puis vérifie à nouveau : LiveSetup le recrée.', 'recheck']);
+      if (vert && vert.ok) steps.push(['Scènes verticales prêtes ✓', `${vert.scenes} scènes pour TikTok, reliées à celles de Twitch : quand tu en changes, l'autre suit. Rien à placer.`]);
+      else if (vert) steps.push(['Les scènes verticales ne sont pas prêtes', vert.message, 'recheck']);
+      if (byStudio()) { /* pas de clé : voir plus bas */ }
+      else if (k.tiktok === 'ok') steps.push(['Clé TikTok envoyée à OBS ✓', 'Avant chaque live : nouvelle URL et nouvelle clé TikTok → étape 4 → « Nouvelle clé pour ce live ». Si OBS est ouvert, il les reçoit aussitôt.']);
+      else if (k.tiktok === 'missing') steps.push(['Ajoute ta clé TikTok', 'Étape 4 → TikTok. Si OBS est ouvert, il la reçoit aussitôt.']);
+      else steps.push(['Colle ta clé TikTok dans OBS', 'Dans OBS : menu Docks → « Vertical », puis ⚙ dans ce panneau → colle l\'URL du serveur et la clé. Boutons de copie :', 'copy']);
     }
     if (dest !== 'tiktok' && twitchChannel()) steps.push(['Vérifie ton chat', `Écris un message sur twitch.tv/${twitchChannel()} : il doit apparaître dans OBS. Les commandes « ! » et les bots sont masqués.`]);
     steps.push(['Vérifie ta webcam', 'Dans la scène « Jeu » : si l\'image est noire, ferme l\'appli qui l\'utilise, puis double-clic sur « Webcam ».']);
-    steps.push(dest === 'both'
-      ? ['Lance ton live', '« Démarrer le streaming » d\'OBS pour Twitch, puis le bouton de diffusion du panneau « Vertical » pour TikTok.']
-      : ['Clique sur « Démarrer le streaming »', 'C\'est tout. Bon live !']);
-    $('#done-next').innerHTML = steps.map(([t, s, extra]) => `<li><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}${extra === 'recheck' ? `<span class="row start"><button class="btn small primary" data-act="recheck">${ACTION_LABEL.recheck}</button></span>` : ''}${extra === 'copy' ? '<span class="row start"><button class="btn small" data-copy="server">Copier l\'URL du serveur</button><button class="btn small" data-copy="key">Copier la clé</button></span>' : ''}</li>`).join('');
+    if (byStudio()) {
+      if (cam && !cam.ok) steps.push(['TikTok LIVE Studio n\'a pas reçu ton image', cam.message, 'studio-retry']);
+      else if (ok) steps.push(['Termine dans TikTok LIVE Studio', 'Il vient de s\'ouvrir. Connecte-toi s\'il te le demande, puis :', 'studio']);
+      if (dest === 'both') steps.push(['Lance Twitch', 'Streamdeck → « Démarrer le live ».']);
+    } else {
+      steps.push(dest === 'both'
+        ? ['Lance ton live', 'Streamdeck → « Démarrer le live » : Twitch et TikTok partent ensemble.']
+        : ['Clique sur « Démarrer le streaming »', 'C\'est tout. Bon live !']);
+    }
+    $('#done-next').innerHTML = steps.map(([t, s, extra]) => `<li><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}${extra === 'recheck' ? `<span class="row start"><button class="btn small primary" data-act="recheck">${ACTION_LABEL.recheck}</button></span>` : ''}${extra === 'copy' ? '<span class="row start"><button class="btn small" data-copy="server">Copier l\'URL du serveur</button><button class="btn small" data-copy="key">Copier la clé</button></span>' : ''}${extra === 'studio' ? studioGuide() : ''}${extra === 'studio-retry' ? '<span class="row start"><button class="btn small primary" data-tt="launch">Réessayer</button></span>' : ''}</li>`).join('');
     $('#obs-test').hidden = !ok;
     $('#obs-test [data-obs="safe"]').hidden = dest === 'twitch';
     $('#done-snap').textContent = 'Ta configuration précédente est sauvegardée : « Revenir à mon ancien OBS » la remet en 1 clic.';
@@ -707,7 +806,7 @@
     const part = (e.target.closest('[data-copy]') || {}).dataset?.copy;
     if (!part) return;
     // La clé va droit au presse-papiers côté Rust : la page ne la voit jamais.
-    try { await invoke('easy_copy_tiktok', { part }); toast(`${part === 'key' ? 'Clé' : 'URL'} copiée pour 60 s : colle-la dans le panneau « Vertical ».`, 'good'); }
+    try { await invoke('easy_copy_tiktok', { part }); toast(`${part === 'key' ? 'Clé' : 'URL'} copiée pour 60 s : colle-la dans OBS.`, 'good'); }
     catch (err) { toast(String(err), 'bad'); }
   });
 

@@ -177,8 +177,9 @@ pub fn obs_targets(obs: &ObsPaths, app: &AppPaths) -> Vec<Target> {
         Target { key: "livesetup-overlays".into(), path: app.overlays_dir(), kind: TargetKind::Dir },
         Target { key: "livesetup-auto_context.json".into(), path: app.auto_context_file(), kind: TargetKind::File },
         Target { key: "livesetup-owned.json".into(), path: app.owned_registry(), kind: TargetKind::File },
-        // Pas de `plugin_config/<plugin>` : LiveSetup n'y écrit jamais, et ces dossiers contiennent
-        // des clés de stream (Aitum Vertical : `config.json` → `stream_outputs` / `stream_key`).
+        // Pas de `plugin_config/<plugin>` : ces dossiers contiennent des clés de stream (Aitum Vertical :
+        // `config.json` → `stream_outputs` / `stream_key`). LiveSetup n'y ajoute qu'une sortie vide, et
+        // seulement s'il n'y en a aucune (`obs::vertical::ensure_output`).
     ]
 }
 

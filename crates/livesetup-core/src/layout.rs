@@ -120,7 +120,12 @@ const CAM_V: [f64; 4] = [0.0, 0.09, 1.0, 0.30];
 const GAME_V: [f64; 4] = [0.0, 0.40, 1.0, 0.3164];
 const BAR_V: [f64; 4] = [0.0, 0.7245, 1.0, 0.032];
 const CHAT_V: [f64; 4] = [0.03, 0.765, 0.62, 0.165];
-const ALERTS_V: [f64; 4] = [0.06, 0.11, 0.88, 0.15];
+/// Alertes en 9:16 : jamais sur la caméra (donc jamais sur le visage). Juste sous la
+/// caméra, sur le haut du jeu, et finies avant le viseur (centre du jeu à 0,558).
+const ALERTS_V: [f64; 4] = [0.06, 0.4, 0.88, 0.145];
+/// Caméra en plein cadre (discussion, IRL) : tiers bas, sous le visage, au-dessus de l'objectif, du
+/// bandeau et du chat. Même taille que [`ALERTS_V`] (une source Navigateur n'a qu'une taille).
+const ALERTS_FULL_V: [f64; 4] = [0.06, 0.51, 0.88, 0.145];
 
 fn item(source: &str, rect: [f64; 4]) -> ItemSpec {
     ItemSpec { source: source.into(), fit: None, rect: Some(rect), scale: None, visible: true, locked: false }
@@ -166,6 +171,11 @@ fn is_talk(sc: &crate::preset::SceneSpec) -> bool {
 /// Écran plein cadre : Starting Soon, Pause ou Fin.
 fn is_page(sources: &[SourceSpec], it: &ItemSpec) -> bool {
     matches!(kind_of(sources, &it.source).1, Some("starting_soon" | "brb" | "ending"))
+}
+
+/// Caméra (ou flux caméra d'un style IRL) en plein cadre.
+fn cam_fills(sources: &[SourceSpec], sc: &crate::preset::SceneSpec) -> bool {
+    sc.items.iter().any(|it| it.rect.is_none() && !matches!(kind_of(sources, &it.source).0, "overlay" | "display_capture" | "game_capture" | ""))
 }
 
 /// Scène Just Chatting : écran et caméra à leur place, chat et alertes par-dessus.
@@ -298,7 +308,7 @@ pub fn adapt(preset: &Preset, format: Format, theme: &str) -> Preset {
             continue;
         }
         let (chat, alerts) = match format {
-            Format::Vertical => (CHAT_V, ALERTS_V),
+            Format::Vertical => (CHAT_V, if cam_fills(&sources, sc) { ALERTS_FULL_V } else { ALERTS_V }),
             Format::Horizontal => {
                 // Côté opposé à la webcam ; à droite si la webcam est plein cadre.
                 let cam = sc.items.iter().find(|it| kind_of(&sources, &it.source).0 == "webcam");
@@ -469,6 +479,33 @@ mod tests {
                     // Le cadre est juste au-dessus de la caméra.
                     let at = |want: &str| sc.items.iter().position(|it| kind_of(&p.sources, &it.source).1 == Some(want)).unwrap();
                     assert!(at("just_chatting") == 0 && at("webcam_frame") > 1);
+                }
+            }
+        }
+    }
+
+    /// 9:16 : une alerte ne recouvre jamais la caméra, le chat, l'objectif ni le bandeau, dans aucun
+    /// look ni aucun style ; caméra en plein cadre, elle reste dans la moitié basse, sous le visage.
+    #[test]
+    fn vertical_alerts_never_cover_the_face() {
+        for base in preset::load_all(None).0 {
+            for th in crate::overlay::THEMES {
+                let mut p = adapt(&base, Format::Vertical, th.id);
+                add_goal(&mut p, Format::Vertical, th.id);
+                for sc in &p.scenes {
+                    let what = format!("{} / {} / {}", p.meta.id, th.id, sc.name);
+                    let a = sc.items.iter().find(|i| i.source == ALERTS_SOURCE).and_then(|i| i.rect).unwrap();
+                    assert!(a[0] >= 0.0 && a[0] + a[2] <= 1.0 && a[1] >= 0.09 && a[1] + a[3] <= 0.94, "{what} : hors zone sûre");
+                    for it in sc.items.iter().filter(|i| i.source != ALERTS_SOURCE) {
+                        let (kind, el) = kind_of(&p.sources, &it.source);
+                        let screen = is_screen(kind) || kind == "media" || el == Some("backdrop");
+                        if let Some(r) = it.rect.filter(|_| !screen) {
+                            assert!(!overlaps(a, r), "{what} : alerte sur « {} »", it.source);
+                        }
+                    }
+                    if cam_fills(&p.sources, sc) {
+                        assert!(a[1] >= 0.5, "{what} : alerte trop haute, le visage est derrière");
+                    }
                 }
             }
         }

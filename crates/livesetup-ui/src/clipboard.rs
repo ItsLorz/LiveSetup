@@ -1,4 +1,5 @@
-//! Copie d'une clé de stream dans le presse-papiers, sans passer par la page.
+//! Copie d'une clé de stream dans le presse-papiers, sans passer par la page (et lecture du jeton que
+//! l'utilisateur vient de copier, pour les alertes de dons : voir `tips.rs`).
 //!
 //! La clé ne quitte pas Rust : l'interface web demande la copie et ne reçoit que « fait ». Trois
 //! précautions, pour une valeur qui donne le contrôle d'une chaîne :
@@ -18,8 +19,9 @@ pub const KEEP: Duration = Duration::from_secs(60);
 mod win {
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::{GlobalFree, HANDLE, HWND};
-    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
-    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 
     const CF_UNICODETEXT: u32 = 13;
 
@@ -82,6 +84,31 @@ mod win {
         Some(unsafe { GetClipboardSequenceNumber() })
     }
 
+    pub fn sequence() -> u32 {
+        unsafe { GetClipboardSequenceNumber() }
+    }
+
+    /// Texte copié, s'il est court : un jeton tient en quelques centaines de caractères.
+    pub fn read(owner: isize) -> Option<String> {
+        let _open = Open::new(owner)?;
+        // SAFETY : la poignée reste au presse-papiers, ouvert pendant toute la lecture ; la taille lue
+        // est celle que Windows donne pour ce bloc.
+        unsafe {
+            let mem = HGLOBAL(GetClipboardData(CF_UNICODETEXT).ok()?.0);
+            let len = GlobalSize(mem) / 2;
+            let p = GlobalLock(mem) as *const u16;
+            if p.is_null() {
+                return None;
+            }
+            let text = (len <= 8192).then(|| {
+                let all = std::slice::from_raw_parts(p, len);
+                String::from_utf16_lossy(&all[..all.iter().position(|c| *c == 0).unwrap_or(len)])
+            });
+            let _ = GlobalUnlock(mem);
+            text
+        }
+    }
+
     pub fn clear_if(owner: isize, seq: u32) {
         if unsafe { GetClipboardSequenceNumber() } != seq {
             return; // l'utilisateur a copié autre chose
@@ -107,6 +134,31 @@ pub fn copy_secret(owner: isize, secret: &str) -> R<()> {
 #[cfg(not(windows))]
 pub fn copy_secret(_: isize, _: &str) -> R<()> {
     Err("disponible sous Windows uniquement".into())
+}
+
+/// Numéro d'ordre : change à chaque copie, sans rien lire.
+pub fn sequence() -> u32 {
+    #[cfg(windows)]
+    return win::sequence();
+    #[cfg(not(windows))]
+    0
+}
+/// Texte du presse-papiers. Réservé à l'attente d'un jeton demandée par l'utilisateur (`tips.rs`).
+pub fn read(owner: isize) -> Option<String> {
+    #[cfg(windows)]
+    return win::read(owner);
+    #[cfg(not(windows))]
+    {
+        let _ = owner;
+        None
+    }
+}
+/// Vide le presse-papiers, sauf si autre chose a été copié depuis `seq`.
+pub fn clear_if(owner: isize, seq: u32) {
+    #[cfg(windows)]
+    win::clear_if(owner, seq);
+    #[cfg(not(windows))]
+    let _ = (owner, seq);
 }
 
 /// Fenêtre de LiveSetup, propriétaire du presse-papiers le temps de la copie.

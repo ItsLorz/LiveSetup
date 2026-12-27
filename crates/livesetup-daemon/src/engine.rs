@@ -40,6 +40,8 @@ pub enum Event {
     Keys(Vec<(Action, &'static str)>),
     /// Nouveau follow Twitch (thread `follows`) : pseudo affiché.
     Follow(String),
+    /// Don reçu par StreamElements ou Streamlabs (threads `tips`).
+    Tip(livesetup_core::tips::Tip),
     /// Nombre total de followers Twitch (barre d'objectif des overlays).
     Followers(u64),
     /// Ligne de journal d'un autre thread.
@@ -261,6 +263,7 @@ impl<F: Fn(Ui)> Engine<F> {
         if let Some(p) = &pause_scene {
             known.entry(Action::PauseScene.key().into()).or_insert_with(|| p.clone());
         }
+        let foreign = matches!((&expected, &open), (Some(exp), Some(Ok(cur))) if exp != cur);
         let Some(c) = self.client.as_mut() else {
             (self.log)(&format!("raccourci {} : OBS non connecté", a.key()));
             self.flash = Some(("OBS n'est pas ouvert".into(), Instant::now()));
@@ -268,19 +271,19 @@ impl<F: Fn(Ui)> Engine<F> {
         };
         let refuse = |what: &str, why: String| WsError::Request { request_type: what.into(), code: 0, comment: why };
         let res = match a {
-            Action::Pause => {
+            Action::Camera => {
                 // Même garde-fou que l'Auto-Context : scènes de la collection LiveSetup uniquement.
                 match (expected, open) {
-                    (Some(exp), Some(Ok(cur))) if exp != cur => Err(refuse("Pause", format!("collection « {cur} » ≠ « {exp} » : ignorée"))),
+                    (Some(exp), Some(Ok(cur))) if exp != cur => Err(refuse("Caméra", format!("collection « {cur} » ≠ « {exp} » : ignorée"))),
                     (_, Some(Err(e))) => Err(e),
-                    _ => livesetup_core::live::toggle_pause(&self.app, c, pause_scene.as_deref()).map(|s| format!("Scène « {s} »")),
+                    _ => livesetup_core::camera::toggle(&self.app, c).map(|on| if on { "Caméra activée" } else { "Caméra coupée" }.to_string()),
                 }
             }
             Action::Starting | Action::Game | Action::JustChatting | Action::PauseScene | Action::Ending => match (expected, open) {
                 (Some(exp), Some(Ok(cur))) if exp != cur => Err(refuse("Scène", format!("collection « {cur} » ≠ « {exp} » : ignorée"))),
                 (_, Some(Err(e))) => Err(e),
                 // SetCurrentProgramScene joue la transition active d'OBS : celle du look.
-                _ => livesetup_core::live::go_to(&self.app, c, a, &known).map(|s| format!("Scène « {s} »")),
+                _ => livesetup_core::live::go_to(c, a, &known).map(|s| format!("Scène « {s} »")),
             },
             Action::Mute => match c.mic_input() {
                 Ok(Some(mic)) => c.toggle_mute(&mic).map(|m| {
@@ -295,7 +298,7 @@ impl<F: Fn(Ui)> Engine<F> {
             Ok(text) => {
                 (self.log)(&format!("raccourci {} : {text}", a.key()));
                 self.flash = Some((text, Instant::now()));
-                if a != Action::Mute {
+                if a.is_scene() {
                     self.todo = None; // la scène choisie à la main passe avant un contexte en attente
                 }
                 if a == Action::Mute {
@@ -306,7 +309,12 @@ impl<F: Fn(Ui)> Engine<F> {
             }
             Err(e) => {
                 (self.log)(&format!("raccourci {} : {e}", a.key()));
-                self.flash = Some(("Raccourci sans effet : ouvre la collection LiveSetup dans OBS".into(), Instant::now()));
+                let text = match &e {
+                    // Caméra encore visible quelque part, ou absente : le dire tel quel.
+                    WsError::Request { comment, .. } if a == Action::Camera && !foreign && !comment.is_empty() => comment.clone(),
+                    _ => "Raccourci sans effet : ouvre la collection LiveSetup dans OBS".to_string(),
+                };
+                self.flash = Some((text, Instant::now()));
                 if dead(&e) {
                     self.lost(&e.to_string(), Instant::now());
                 }
@@ -744,6 +752,7 @@ impl<F: Fn(Ui)> Engine<F> {
                     let _ = livesetup_core::util::write_atomic(&self.app.state_dir.join("hotkeys.json"), serde_json::Value::Object(st).to_string().as_bytes());
                 }
                 Ok(Event::Follow(name)) => self.overlay("triggerAlert", livesetup_core::twitch::alert(&name)),
+                Ok(Event::Tip(t)) => self.overlay("triggerAlert", livesetup_core::tips::alert(&t)),
                 Ok(Event::Followers(n)) => {
                     self.followers = Some(n);
                     self.overlay("setGoal", serde_json::json!([{ "followers": n }]));
@@ -876,7 +885,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Un follow vu par le thread `follows` devient une alerte dans OBS.
+    /// Un follow ou un don vu par son thread devient une alerte dans OBS.
     #[test]
     fn a_follow_reaches_the_overlays() {
         let (mut e, dir) = engine();
@@ -884,9 +893,11 @@ mod tests {
         e.client = connect(port);
         let (tx, rx) = std::sync::mpsc::channel();
         tx.send(Event::Follow("ItsLorz".into())).unwrap();
+        tx.send(Event::Tip(livesetup_core::tips::Tip { id: "1".into(), name: "Marco".into(), amount: "5,00 €".into(), message: String::new() })).unwrap();
         tx.send(Event::Quit).unwrap();
         e.run(rx);
         assert!(seen.lock().unwrap().iter().any(|x| x == "triggerAlert:follow:ItsLorz"), "{:?}", seen.lock().unwrap());
+        assert!(seen.lock().unwrap().iter().any(|x| x == "triggerAlert:tip:Marco"), "{:?}", seen.lock().unwrap());
         std::fs::remove_dir_all(dir).unwrap();
     }
     /// La scène choisie à la main n'est jamais remplacée, et rien n'est forcé au démarrage.
@@ -969,7 +980,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Chaque raccourci de scène demande la bonne scène ; Pause / Reprendre revient à la précédente.
+    /// Chaque raccourci de scène demande la bonne scène.
     #[test]
     fn scene_keys_change_the_scene() {
         let (mut e, dir) = engine();
@@ -984,8 +995,8 @@ mod tests {
         assert_eq!(e.flash.as_ref().unwrap().0, "Scène « Pause »");
         e.hotkey(Action::PauseScene);
         assert_eq!(seen.lock().unwrap().len(), 4, "déjà sur cette scène : rien à faire");
-        e.hotkey(Action::Pause);
-        assert_eq!(seen.lock().unwrap().last().unwrap(), "Just Chatting", "Reprendre après la touche Pause (scène)");
+        e.hotkey(Action::Camera);
+        assert!(e.flash.as_ref().unwrap().0.contains("aucune caméra"), "jamais « coupée » sans caméra trouvée");
         e.hotkey(Action::Ending);
         assert_eq!(seen.lock().unwrap().last().unwrap(), "Fin du live");
         // Autre collection ouverte dans OBS : les scènes de l'utilisateur ne sont pas touchées.

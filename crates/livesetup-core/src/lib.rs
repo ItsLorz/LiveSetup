@@ -14,6 +14,7 @@
 pub mod autostart;
 pub mod backup;
 pub mod bus;
+pub mod camera;
 pub mod camframe;
 pub mod config;
 pub mod delay;
@@ -43,9 +44,12 @@ pub mod profile;
 pub mod report;
 pub mod reset;
 pub mod secrets;
+pub mod tiktok_studio;
+pub mod tips;
 pub mod transition;
 pub mod twitch;
 pub mod update;
 pub mod util;
+pub mod ws;
 
 pub use error::{Error, Result};

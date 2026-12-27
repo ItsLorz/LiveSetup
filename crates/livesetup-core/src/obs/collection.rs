@@ -11,12 +11,13 @@
 //!
 //! Volontairement omis (OBS les crée/migre lui-même — VERIFY(OBS) en test réel) :
 //! `pos_rel`/`scale_rel`/`bounds_rel`/`scale_ref`, `version`, `resolution`, `canvas_uuid`,
-//! `canvases`, `quick_transitions`, `hotkeys`. `current_transition` n'est écrit que pour la transition
+//! `canvases`, `quick_transitions`, `hotkeys` (les deux du canvas sont écrits par [`crate::obs::vertical`]
+//! pour les scènes 9:16). `current_transition` n'est écrit que pour la transition
 //! animée du look ([`crate::transition`]) ; sinon OBS garde son fondu.
 
 use crate::camframe::{self, Window};
 use crate::error::{Error, Result};
-use crate::obs::ids;
+use crate::obs::{ids, vertical};
 use crate::preset::{AudioInput, FilterSpec, ItemSpec, Preset, SceneSpec};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -461,8 +462,19 @@ const DOCK_SCENE: &str = crate::dual::DOCK_SCENE;
 /// Renvoie le nombre de scènes recopiées.
 pub fn carry_foreign_canvases(old: &Value, new: &mut Value) -> usize {
     let Some(old_sources) = old["sources"].as_array() else { return 0 };
+    vertical::adopt_canvas(old, new);
+    let canvas = vertical::canvas_uuid(new).map(str::to_string);
+    // Nos scènes 9:16 sont dans la nouvelle collection : le réservoir d'overlays et la scène vide que
+    // le plugin crée au premier lancement ne servent plus.
+    let useless = |s: &Value| {
+        let items = s["settings"]["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let only_ours = items.iter().all(|i| i["name"].as_str().is_some_and(|n| n.starts_with(vertical::PREFIX)));
+        canvas.is_some() && if s["name"] == DOCK_SCENE { only_ours } else { items.is_empty() }
+    };
     let foreign = |s: &Value| {
         s["id"] == "scene"
+            && !vertical::is_ours(s)
+            && !useless(s)
             && (s["canvas_uuid"].as_str().is_some_and(|c| c != MAIN_CANVAS_UUID) || s["name"] == DOCK_SCENE)
     };
     let scenes: Vec<Value> = old_sources.iter().filter(|s| foreign(s)).cloned().collect();
@@ -483,6 +495,9 @@ pub fn carry_foreign_canvases(old: &Value, new: &mut Value) -> usize {
             continue; // une scène générée porte ce nom : la nouvelle gagne
         }
         carry_items(&mut sc, &new_by_name, &old_by_uuid, &mut carried_uuids, &mut carried);
+        if canvas.is_some() && sc["canvas_uuid"].as_str() == canvas.as_deref() {
+            sc["settings"]["canvas_active"] = json!(false); // la nôtre s'affiche à l'ouverture
+        }
         out_scenes.push(sc);
     }
     if out_scenes.is_empty() {
@@ -502,8 +517,11 @@ pub fn carry_foreign_canvases(old: &Value, new: &mut Value) -> usize {
     if let Some(arr) = new["groups"].as_array_mut() {
         arr.extend(groups);
     }
-    if let Some(c) = old.get("canvases") {
-        new["canvases"] = c.clone();
+    if let Some(c) = old["canvases"].as_array() {
+        let mut all = c.clone();
+        let known = |u: &Value| c.iter().any(|o| o["info"]["uuid"] == u["info"]["uuid"]);
+        all.extend(new["canvases"].as_array().into_iter().flatten().filter(|n| !known(n)).cloned());
+        new["canvases"] = json!(all);
     }
     n
 }
@@ -532,6 +550,33 @@ fn carry_items(sc: &mut Value, new_by_name: &BTreeMap<String, String>, old: &BTr
 mod tests {
     use super::*;
     use crate::preset;
+
+    /// Relance avec nos scènes 9:16 : refaites, jamais doublées ; la scène montée à la main reste, la
+    /// scène vide du plugin et le réservoir disparaissent. Retour à Twitch seul : les nôtres partent.
+    #[test]
+    fn our_vertical_scenes_are_replaced_and_the_users_are_kept() {
+        let with_vertical = || {
+            let mut m = build_fps();
+            assert!(vertical::merge(&mut m, &build_fps(), (1080, 1920)) >= 4);
+            m
+        };
+        let mut old = with_vertical();
+        let canvas = vertical::canvas_uuid(&old).unwrap().to_string();
+        let extra = |n: &str, items: Value, c: &str| json!({ "name": n, "uuid": n, "id": "scene", "canvas_uuid": c, "settings": { "canvas_active": true, "items": items } });
+        let ours = json!([{ "name": "9:16 · Alertes", "source_uuid": "x" }]);
+        old["sources"].as_array_mut().unwrap().extend([extra("Vertical Scene", json!([]), &canvas), extra("Ma scène", ours.clone(), &canvas), extra(DOCK_SCENE, ours, MAIN_CANVAS_UUID)]);
+        let mut new = with_vertical();
+        assert_eq!(carry_foreign_canvases(&old, &mut new), 1);
+        let src = new["sources"].as_array().unwrap();
+        let count = |n: &str| src.iter().filter(|s| s["name"] == n).count();
+        assert_eq!((count("9:16 · Jeu"), count("Ma scène"), count("Vertical Scene"), count(DOCK_SCENE)), (1, 1, 0, 0));
+        assert_eq!((vertical::canvas_uuid(&new), new["canvases"].as_array().unwrap().len()), (Some(canvas.as_str()), 1));
+        assert_eq!(src.iter().filter(|s| s["settings"]["canvas_active"] == true).count(), 1);
+        assert!(src.iter().filter(|s| vertical::is_ours(s)).all(|s| s["canvas_uuid"] == canvas.as_str()));
+        let mut twitch_only = build_fps();
+        assert_eq!(carry_foreign_canvases(&old, &mut twitch_only), 3, "la scène de l'utilisateur, sa scène vide et le réservoir restent");
+        assert!(!twitch_only["sources"].as_array().unwrap().iter().any(vertical::is_ours));
+    }
 
     #[test]
     fn foreign_canvas_scenes_survive_reinjection() {

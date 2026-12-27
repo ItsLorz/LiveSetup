@@ -2,14 +2,9 @@
 //!
 //! Deux voies, choisies automatiquement :
 //! 1. **Dock vertical** (plugin Aitum Vertical détecté, voir [`crate::obs::plugins`]) : une seule
-//!    instance d'OBS, deux canevas. Les scènes 9:16 d'Aitum vivent dans un canevas OBS
-//!    (`obs_frontend_add_canvas("Aitum Vertical")`, OBS ≥ 31) dont la sérialisation n'est pas
-//!    documentée : LiveSetup ne les écrit pas. Il crée en revanche, via obs-websocket
-//!    (`CreateScene` / `CreateInput`, requêtes v5 standard), les overlays 9:16 comme sources
-//!    réutilisables dans la scène « LiveSetup · Overlays 9:16 » de l'OBS principal : Aitum sait
-//!    ajouter une **source existante** à ses scènes (`obs_scene_add`, code source du plugin).
-//!    Ni la configuration du plugin (`config.json`, qui contient les clés du 9:16) ni la
-//!    disposition des docks (`DockState`, binaire Qt) ne sont touchées.
+//!    instance d'OBS, deux canevas. « Twitch + TikTok » écrit les scènes 9:16 dans la même collection
+//!    que les 16:9, reliées entre elles ([`crate::obs::vertical`]) : rien à placer à la main, et le
+//!    panneau « Vertical » n'a même pas besoin d'être affiché.
 //! 2. **Multi-instance** (aucun plugin) : une 2e instance « OBS Vertical » lancée avec
 //!    `--multi --profile … --collection …` sur un profil / une collection 1080×1920 séparés,
 //!    préparés sans fermer l'OBS principal ([`crate::inject::ApplyOptions::companion`]),
@@ -119,36 +114,29 @@ pub fn write_launcher(app: &AppPaths, livesetup_exe: &Path, preset_id: &str) -> 
 }
 
 /// Guide d'ancrage (dock vertical) ou d'utilisation (multi-instance), en Markdown, sans secret.
-pub fn guide(mode: DualMode, plugin: Option<&PluginInfo>, overlay_dir: &Path, overlays: &[String], dock: &[DockSource]) -> String {
+pub fn guide(mode: DualMode, plugin: Option<&PluginInfo>, overlay_dir: &Path, overlays: &[String]) -> String {
     let mut s = String::from("# LiveSetup — Dual-Preview 16:9 + 9:16\n\n");
     let files: String = overlays.iter().map(|n| format!("- `{}`\n", overlay_dir.join(n).display())).collect();
     match mode {
         DualMode::Dock => {
             let name = plugin.map(|p| p.name.as_str()).unwrap_or("dock vertical");
-            let table: String = dock.iter().map(|d| format!("| {} | {}×{} | {:.0} , {:.0} |\n", d.name, d.width, d.height, d.x, d.y)).collect();
             s += &format!(
-                "Plugin détecté : **{name}**. Une seule instance d'OBS affiche les deux canevas.\n\n\
+                "Plugin détecté : **{name}**. Une seule instance d'OBS affiche les deux formats.\n\n\
                  ## Automatisé par LiveSetup\n\
-                 - Overlays 9:16 générés (fichiers locaux), synchronisés avec le 16:9 (obs-websocket + bus local).\n\
-                 - Sources prêtes dans la scène **« {DOCK_SCENE} »** de ton OBS principal (créées via obs-websocket, \
-                 sans fermer OBS) : à réutiliser dans le canevas vertical, rien à retaper.\n\
-                 - La configuration du plugin (`plugin_config/vertical-canvas/config.json`, qui contient tes clés 9:16) \
-                 n'est ni lue, ni copiée, ni modifiée.\n\n\
-                 ## À faire une fois dans OBS\n\
-                 1. Menu **Docks** → coche **« Vertical »** ; glisse le dock à **droite de l'aperçu** (OBS mémorise la disposition).\n\
-                 2. Dans le dock Vertical, crée les scènes 9:16 (mêmes noms que les 16:9 : Starting Soon, Jeu, Just Chatting, Pause, Fin du live).\n\
-                 3. Sélectionne la scène dans **Vertical Scènes**, puis dans **Vertical Sources** (pas « Sources ») : \
-                 **+ → Navigateur web → « {DOCK_PREFIX}… »** (pas les overlays sans « 9:16 », qui sont au format 16:9), \
-                 puis place-les comme ci-dessous (clic droit → Transformer → Modifier la transformation) :\n\n\
-                 | Source | Taille | Position (x , y) |\n|---|---|---|\n{table}\n\
-                 4. Ajoute ta capture d'écran et ta webcam (sources existantes du 16:9) sous les overlays.\n\
-                 5. Option : relie chaque scène 16:9 à sa scène 9:16 (fonction « lier » du dock Vertical) : \
-                 l'Auto-Context changera alors les deux canevas ensemble (🔶 à vérifier).\n\
-                 6. Clé de stream du 9:16 : **dans le dock Vertical** (icône ⚙), jamais dans LiveSetup.\n\
-                 7. Tu peux masquer la scène « {DOCK_SCENE} » : elle sert seulement de réservoir.\n\n\
+                 « Twitch + TikTok » (étape 1), puis « Préparer et lancer mon OBS » :\n\n\
+                 - une scène **« {DOCK_PREFIX}… »** par scène 16:9 : fond, jeu, caméra découpée, chat, alertes, déjà placés ;\n\
+                 - chaque scène 9:16 suit sa scène 16:9 : tu changes l'une, l'autre change aussi ;\n\
+                 - ta clé TikTok envoyée au module, et le bouton « Démarrer le live » du Streamdeck lance les deux ;\n\
+                 - webcam et capture d'écran partagées : elles ne s'ouvrent qu'une fois.\n\n\
+                 Tes propres scènes verticales sont gardées à chaque nouveau lancement. Si le module a déjà une \
+                 sortie, LiveSetup ne modifie pas sa configuration (`plugin_config/vertical-canvas/config.json`).\n\n\
+                 ## Facultatif : voir le 9:16 dans OBS\n\
+                 Menu **Docks** → coche **« Vertical »**, puis glisse le panneau à droite de l'aperçu. \
+                 Le live marche aussi sans lui.\n\n\
                  Fichiers des overlays :\n{files}"
             );
-        }        DualMode::MultiInstance => {
+        }
+        DualMode::MultiInstance => {
             s += &format!(
                 "Aucun dock vertical détecté : LiveSetup ouvre une **2e instance d'OBS** dédiée au 9:16.\n\n\
                  ## Automatisé par LiveSetup\n\
@@ -186,76 +174,17 @@ pub fn multi_instance_cef_failed(obs: &ObsPaths) -> Option<bool> {
     })
 }
 
-/// Scène de l'OBS principal qui regroupe les overlays 9:16 (mode dock).
+/// Scène réservoir des versions ≤ 1.5 (overlays 9:16 à ajouter à la main) : retirée à la première
+/// préparation qui écrit les vraies scènes 9:16.
 pub const DOCK_SCENE: &str = "LiveSetup · Overlays 9:16";
-/// Préfixe des sources créées par LiveSetup pour le dock : seules celles-ci sont mises à jour.
+/// Préfixe des scènes et sources 9:16 créées par LiveSetup.
 pub const DOCK_PREFIX: &str = "9:16 · ";
 
-/// Overlay 9:16 à publier comme source réutilisable.
-#[derive(Debug, Clone, Serialize)]
-pub struct DockSource {
-    /// Nom OBS (`9:16 · Alertes`).
-    pub name: String,
-    /// Réglages `browser_source` repris tels quels de la collection 9:16 générée par LiveSetup.
-    #[serde(skip)]
-    pub settings: serde_json::Value,
-    pub width: u64,
-    pub height: u64,
-    /// Position dans le canevas 1080×1920 (première scène où l'overlay apparaît).
-    pub x: f64,
-    pub y: f64,
-}
-
-/// Lit les sources Navigateur de la collection 9:16 préparée (fichier écrit par LiveSetup).
-pub fn dock_sources(obs: &ObsPaths, preset_id: &str) -> Result<Vec<DockSource>> {
-    let p = obs.scenes_dir.join(format!("{}.json", vertical_dir_name(preset_id)));
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).map_err(|e| Error::Other(format!("collection 9:16 absente ({}) : prépare d'abord le 9:16 — {e}", p.display())))?)?;
-    Ok(dock_sources_from(&v))
-}
-
-pub fn dock_sources_from(collection: &serde_json::Value) -> Vec<DockSource> {
-    let sources = collection["sources"].as_array().cloned().unwrap_or_default();
-    let pos_of = |name: &str| -> (f64, f64) {
-        sources.iter().filter(|s| s["id"] == "scene").flat_map(|s| s["settings"]["items"].as_array().cloned().unwrap_or_default()).find(|i| i["name"] == name).map(|i| (i["pos"]["x"].as_f64().unwrap_or(0.0), i["pos"]["y"].as_f64().unwrap_or(0.0))).unwrap_or((0.0, 0.0))
-    };
-    sources
-        .iter()
-        .filter(|s| s["id"] == "browser_source" && s["settings"]["is_local_file"] == true)
-        .filter_map(|s| {
-            let n = s["name"].as_str()?;
-            let (x, y) = pos_of(n);
-            Some(DockSource { name: format!("{DOCK_PREFIX}{n}"), settings: s["settings"].clone(), width: s["settings"]["width"].as_u64().unwrap_or(0), height: s["settings"]["height"].as_u64().unwrap_or(0), x, y })
-        })
-        .collect()
-}
-
-/// Crée (ou met à jour) les overlays 9:16 dans la scène [`DOCK_SCENE`] de l'OBS principal.
-/// Requêtes obs-websocket v5 : GetSceneList, CreateScene, GetInputList, CreateInput,
-/// SetSceneItemTransform, SetInputSettings. Seules les sources préfixées [`DOCK_PREFIX`] sont
-/// modifiées ; rien n'est supprimé. Retourne (créées, mises à jour).
-pub fn publish_dock_sources(c: &mut crate::obsws::ObsClient, items: &[DockSource]) -> Result<(usize, usize)> {
-    use serde_json::json;
-    let w = |e: crate::obsws::WsError| Error::Other(format!("obs-websocket : {e}"));
-    let scenes = c.request("GetSceneList", json!({})).map_err(w)?;
-    if !scenes["scenes"].as_array().is_some_and(|a| a.iter().any(|s| s["sceneName"] == DOCK_SCENE)) {
-        c.request("CreateScene", json!({ "sceneName": DOCK_SCENE })).map_err(w)?;
-    }
-    let inputs = c.request("GetInputList", json!({})).map_err(w)?;
-    let existing: Vec<String> = inputs["inputs"].as_array().map(|a| a.iter().filter_map(|i| i["inputName"].as_str().map(String::from)).collect()).unwrap_or_default();
-    let (mut created, mut updated) = (0, 0);
-    for s in items {
-        if existing.contains(&s.name) {
-            c.request("SetInputSettings", json!({ "inputName": s.name, "inputSettings": s.settings, "overlay": true })).map_err(w)?;
-            updated += 1;
-        } else {
-            let r = c.request("CreateInput", json!({ "sceneName": DOCK_SCENE, "inputName": s.name, "inputKind": "browser_source", "inputSettings": s.settings, "sceneItemEnabled": true })).map_err(w)?;
-            if let Some(id) = r["sceneItemId"].as_i64() {
-                c.request("SetSceneItemTransform", json!({ "sceneName": DOCK_SCENE, "sceneItemId": id, "sceneItemTransform": { "positionX": s.x, "positionY": s.y } })).map_err(w)?;
-            }
-            created += 1;
-        }
-    }
-    Ok((created, updated))
+/// La configuration préparée pour ce style contient-elle nos scènes 9:16 ?
+fn vertical_scenes_ready(obs: &ObsPaths, preset_id: &str) -> bool {
+    let file = obs.scenes_dir.join(format!("LiveSetup_{}.json", preset_id.trim_end_matches("-vertical")));
+    let v = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    v.is_some_and(|v| v["sources"].as_array().into_iter().flatten().any(crate::obs::vertical::is_ours))
 }
 
 /// Mémorise la sélection de l'OBS principal avant de lancer l'instance verticale.
@@ -305,14 +234,7 @@ pub(crate) fn write_selection(obs: &ObsPaths, sel: &ActiveSelection) -> Result<(
     util::write_atomic(&obs.user_ini, new.as_bytes())
 }
 
-/// `dock_published` : la scène [`DOCK_SCENE`] existe dans l'OBS principal (lu par l'appelant
-/// via obs-websocket ; `false` si OBS est fermé).
 pub fn status(app: &AppPaths, obs: &ObsPaths, install_dir: Option<&Path>, preset_id: &str, gpus: &[Gpu], vram: Option<&VramUsage>, vertical_running: bool) -> DualStatus {
-    status_with(app, obs, install_dir, preset_id, gpus, vram, vertical_running, false)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn status_with(app: &AppPaths, obs: &ObsPaths, install_dir: Option<&Path>, preset_id: &str, gpus: &[Gpu], vram: Option<&VramUsage>, vertical_running: bool, dock_published: bool) -> DualStatus {
     let found = plugins::detect(install_dir, Some(obs));
     let plugin = plugins::find(&found, PluginKind::VerticalDock).cloned();
     let mode = if plugin.is_some() { DualMode::Dock } else { DualMode::MultiInstance };
@@ -333,14 +255,17 @@ pub fn status_with(app: &AppPaths, obs: &ObsPaths, install_dir: Option<&Path>, p
         }
     }
     let it = |label: &str, done: bool| Item { label: label.into(), done };
-    let mut automated = vec![it("Overlays 9:16 générés (fichiers locaux)", overlays_ok), it("Profil + collection 1080×1920 (snapshot avant écriture)", vertical_ready), it("Synchronisation des overlays 16:9 ↔ 9:16 (bus local + obs-websocket)", true)];
+    let mut automated = vec![it("Synchronisation des overlays 16:9 ↔ 9:16 (bus local + obs-websocket)", true)];
     let manual = match mode {
         DualMode::Dock => {
-            automated.push(it("Plugin Aitum Vertical détecté (sa configuration n'est jamais touchée)", true));
-            automated.push(it(&format!("Overlays 9:16 publiés dans « {DOCK_SCENE} » (OBS principal)"), dock_published));
-            vec![it("Afficher le dock « Vertical » (menu Docks) et l'ancrer à droite de l'aperçu", false), it("Créer les scènes 9:16 dans le dock et y ajouter les sources existantes « 9:16 · … » (positions dans le guide)", false), it("Saisir la clé de stream 9:16 dans le dock Vertical", false)]
+            let ready = vertical_scenes_ready(obs, preset_id);
+            automated.push(it("Scènes 9:16 créées dans le module : fond, jeu, caméra, chat, alertes", ready));
+            automated.push(it("Chaque scène 9:16 suit sa scène 16:9", ready));
+            if ready { vec![] } else { vec![it("Choisir « Twitch + TikTok » (étape 1), puis « Préparer et lancer mon OBS »", false)] }
         }
         DualMode::MultiInstance => {
+            automated.push(it("Overlays 9:16 générés (fichiers locaux)", overlays_ok));
+            automated.push(it("Profil + collection 1080×1920 (snapshot avant écriture)", vertical_ready));
             automated.push(it("Lanceur « OBS Vertical » (garde-fou VRAM/NVENC)", launcher.is_some()));
             automated.push(it("Rétablissement de ta sélection principale après fermeture", true));
             automated.push(it("Overlays 9:16 visibles dans la 2e instance (limite d'OBS : voir l'alerte)", false));
@@ -412,90 +337,24 @@ mod tests {
     }
 
     #[test]
-    fn guide_lists_manual_steps_and_overlay_paths() {
-        let d = DockSource { name: "9:16 · Chat".into(), settings: serde_json::json!({}), width: 670, height: 317, x: 32.0, y: 1469.0 };
-        let g = guide(DualMode::Dock, None, Path::new("C:/o"), &["chat.html".into()], &[d]);
-        assert!(g.contains("Docks") && g.contains("chat.html") && g.contains("| 9:16 · Chat | 670×317 | 32 , 1469 |") && g.contains("Navigateur web → « 9:16 · …"));
-        assert!(!g.contains("stream_key") && g.contains("config.json"));
-        let g = guide(DualMode::MultiInstance, None, Path::new("C:/o"), &[], &[]);
+    fn guide_asks_for_nothing_by_hand_once_the_module_is_there() {
+        let g = guide(DualMode::Dock, None, Path::new("C:/o"), &["chat.html".into()]);
+        assert!(g.contains("chat.html") && g.contains("Facultatif") && !g.contains("stream_key"));
+        let g = guide(DualMode::MultiInstance, None, Path::new("C:/o"), &[]);
         assert!(g.contains("--multi") && g.contains("OBS Vertical"));
     }
 
-    /// Faux OBS (obs-websocket v5, sans auth) : scène réservoir créée une fois, sources créées
-    /// puis mises à jour au 2e passage, source de l'utilisateur jamais modifiée.
     #[test]
-    fn publish_dock_sources_is_idempotent_against_fake_obs() {
-        use serde_json::{json, Value};
-        use std::sync::{Arc, Mutex};
-        use tungstenite::Message;
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let log: Arc<Mutex<Vec<Value>>> = Arc::default();
-        let log2 = log.clone();
-        let server = std::thread::spawn(move || {
-            let (mut scenes, mut inputs) = (vec!["Jeu".to_string()], vec!["Alertes".to_string()]);
-            for _ in 0..2 {
-                let (stream, _) = listener.accept().unwrap();
-                let mut ws = tungstenite::accept_hdr(stream, |_: &tungstenite::handshake::server::Request, mut resp: tungstenite::handshake::server::Response| {
-                    resp.headers_mut().insert("Sec-WebSocket-Protocol", "obswebsocket.json".parse().unwrap());
-                    Ok(resp)
-                })
-                .unwrap();
-                ws.send(Message::Text(json!({"op":0,"d":{"obsWebSocketVersion":"5.7.6","rpcVersion":1}}).to_string())).unwrap();
-                let _ = ws.read().unwrap();
-                ws.send(Message::Text(json!({"op":2,"d":{"negotiatedRpcVersion":1}}).to_string())).unwrap();
-                loop {
-                    let Ok(msg) = ws.read() else { break };
-                    let Ok(txt) = msg.into_text() else { break };
-                    let Ok(r) = serde_json::from_str::<Value>(&txt) else { break };
-                    let (ty, id, q) = (r["d"]["requestType"].as_str().unwrap().to_string(), r["d"]["requestId"].clone(), r["d"]["requestData"].clone());
-                    log2.lock().unwrap().push(json!({ "type": ty, "data": q }));
-                    let data = match ty.as_str() {
-                        "GetVersion" => json!({"obsVersion":"33.0.3"}),
-                        "GetSceneList" => json!({"scenes": scenes.iter().map(|s| json!({"sceneName": s})).collect::<Vec<_>>()}),
-                        "CreateScene" => { scenes.push(q["sceneName"].as_str().unwrap().into()); json!({}) }
-                        "GetInputList" => json!({"inputs": inputs.iter().map(|s| json!({"inputName": s})).collect::<Vec<_>>()}),
-                        "CreateInput" => { inputs.push(q["inputName"].as_str().unwrap().into()); json!({"sceneItemId": inputs.len()}) }
-                        _ => json!({}),
-                    };
-                    ws.send(Message::Text(json!({"op":7,"d":{"requestType":ty,"requestId":id,"requestStatus":{"result":true,"code":100},"responseData":data}}).to_string())).unwrap();
-                }
-            }
-        });
-        let items = vec![
-            DockSource { name: "9:16 · Alertes".into(), settings: json!({"local_file":"C:/o/alerts.html"}), width: 950, height: 288, x: 65.0, y: 211.0 },
-            DockSource { name: "9:16 · Chat".into(), settings: json!({"local_file":"C:/o/chat.html"}), width: 670, height: 317, x: 32.0, y: 1469.0 },
-        ];
-        for expected in [(2, 0), (0, 2)] {
-            let mut c = crate::obsws::ObsClient::connect(port, None, std::time::Duration::from_secs(2)).unwrap();
-            assert_eq!(publish_dock_sources(&mut c, &items).unwrap(), expected);
-        }
-        server.join().unwrap();
-        let log = log.lock().unwrap();
-        let count = |ty: &str| log.iter().filter(|e| e["type"] == ty).count();
-        assert_eq!(count("CreateScene"), 1, "scène réservoir créée une seule fois");
-        assert_eq!(count("CreateInput"), 2);
-        assert_eq!(count("SetInputSettings"), 2);
-        let ci = log.iter().find(|e| e["type"] == "CreateInput").unwrap();
-        assert_eq!((ci["data"]["sceneName"].as_str(), ci["data"]["inputKind"].as_str()), (Some(DOCK_SCENE), Some("browser_source")));
-        let tr = log.iter().find(|e| e["type"] == "SetSceneItemTransform").unwrap();
-        assert_eq!(tr["data"]["sceneItemTransform"]["positionY"], 211.0);
-        assert!(log.iter().all(|e| e["data"]["inputName"] != "Alertes"), "la source « Alertes » de l'utilisateur n'est jamais touchée");
-        assert!(log.iter().all(|e| !e["type"].as_str().unwrap().starts_with("Remove")), "rien n'est supprimé");
-    }
-
-    #[test]
-    fn dock_sources_copy_settings_and_positions_from_vertical_collection() {
-        let col = serde_json::json!({ "sources": [
-            { "id": "browser_source", "name": "Alertes", "settings": { "is_local_file": true, "local_file": "C:/o/alerts.html", "width": 950, "height": 288, "shutdown": false } },
-            { "id": "browser_source", "name": "Web", "settings": { "is_local_file": false, "url": "https://x" } },
-            { "id": "dshow_input", "name": "Webcam", "settings": {} },
-            { "id": "scene", "name": "Jeu", "settings": { "items": [ { "name": "Webcam", "pos": { "x": 1, "y": 2 } }, { "name": "Alertes", "pos": { "x": 65.0, "y": 211.0 } } ] } }
-        ]});
-        let v = dock_sources_from(&col);
-        assert_eq!(v.len(), 1, "seules les sources Navigateur locales de LiveSetup");
-        assert_eq!(v[0].name, "9:16 · Alertes");
-        assert_eq!((v[0].width, v[0].height, v[0].x, v[0].y), (950, 288, 65.0, 211.0));
-        assert_eq!(v[0].settings["local_file"], "C:/o/alerts.html");
+    fn vertical_scenes_are_seen_in_the_collection_file() {
+        let root = std::env::temp_dir().join(format!("ls-dual-{}", util::short_id()));
+        let obs = fake_obs(&root);
+        std::fs::create_dir_all(&obs.scenes_dir).unwrap();
+        assert!(!vertical_scenes_ready(&obs, "x"));
+        let mut v = serde_json::json!({ "sources": [{ "id": "scene", "name": "Jeu", "uuid": "a", "settings": { "items": [] } }], "groups": [] });
+        let side = v.clone();
+        crate::obs::vertical::merge(&mut v, &side, (1080, 1920));
+        std::fs::write(obs.scenes_dir.join("LiveSetup_x.json"), v.to_string()).unwrap();
+        assert!(vertical_scenes_ready(&obs, "x") && vertical_scenes_ready(&obs, "x-vertical"));
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

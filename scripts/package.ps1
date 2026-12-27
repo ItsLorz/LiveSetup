@@ -7,8 +7,10 @@
 #   -SkipBuild : reprend les programmes déjà compilés   -SkipTests : ne relance pas les tests
 #   -TargetDir : autre dossier de compilation
 #   -Dist : autre dossier de sortie (ex. dist\maj quand la version en place est en cours d'utilisation)
+#   -Signed : dossier des 4 programmes déjà signés, à empaqueter tels quels (rien n'est recompilé)
+#   -SignedSetup : installateur signé, à mettre à la place de celui de -Dist (refait seulement les empreintes)
 #   -TauriCli : tauri.js déjà présent sur le PC (sinon npx le télécharge depuis npm)
-param([switch]$SkipBuild, [switch]$SkipTests, [switch]$Installer, [string]$TargetDir = 'target', [string]$Dist = 'dist', [string]$TauriCli = '')
+param([switch]$SkipBuild, [switch]$SkipTests, [switch]$Installer, [string]$TargetDir = 'target', [string]$Dist = 'dist', [string]$TauriCli = '', [string]$Signed = '', [string]$SignedSetup = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -24,6 +26,39 @@ Write-Host "LiveSetup v$version" -ForegroundColor Cyan
 $tc = @()
 if (Get-Command rustup -ErrorAction SilentlyContinue) {
     if (rustup toolchain list | Where-Object { $_ -match '^stable-x86_64-pc-windows-msvc' }) { $tc = @('+stable-x86_64-pc-windows-msvc') }
+}
+
+function Assert-Signed($file) {
+    $s = Get-AuthenticodeSignature -LiteralPath $file
+    if (-not $s.SignerCertificate -or $s.Status -eq 'HashMismatch') { throw "$(Split-Path $file -Leaf) n'est pas signé, ou a changé après sa signature" }
+}
+# Fins de ligne LF : `sha256sum -c` refuse les autres.
+function Write-Sums($dir, $files) {
+    $sums = foreach ($a in $files) { "$((Get-FileHash -LiteralPath $a -Algorithm SHA256).Hash.ToLower())  $(Split-Path $a -Leaf)" }
+    [IO.File]::WriteAllText((Join-Path $dir 'SHA256SUMS.txt'), ($sums -join "`n") + "`n", (New-Object Text.ASCIIEncoding))
+    $sums | ForEach-Object { Write-Host $_ }
+}
+
+if ($SignedSetup) {
+    Assert-Signed $SignedSetup
+    $dir = Join-Path $root $Dist
+    $zip = Join-Path $dir "LiveSetup-v$version-windows-x64.zip"
+    if (-not (Test-Path $zip)) { throw "$zip introuvable" }
+    $setup = Join-Path $dir 'LiveSetup-Setup.exe'
+    Copy-Item -LiteralPath $SignedSetup $setup -Force
+    Write-Sums $dir @($zip, $setup)
+    exit 0
+}
+
+if ($Signed) {
+    $SkipBuild = $true
+    New-Item -ItemType Directory -Force "$TargetDir\release" | Out-Null
+    foreach ($exe in $exes) {
+        $f = Join-Path $Signed $exe
+        if (-not (Test-Path $f)) { throw "$exe manque dans $Signed" }
+        Assert-Signed $f
+        Copy-Item -LiteralPath $f "$TargetDir\release\$exe" -Force
+    }
 }
 
 if (-not $SkipBuild) {
@@ -99,10 +134,12 @@ if ($Installer) {
     if (Test-Path $made) { Remove-Item -LiteralPath $made -Recurse -Force }
     $target = $env:CARGO_TARGET_DIR
     $env:CARGO_TARGET_DIR = Join-Path $root $TargetDir
+    # Tauri inscrit le type de paquet dans LiveSetup.exe : sur un programme signé, cela casserait la signature.
+    $keep = if ($Signed) { @('--no-binary-patching') } else { @() }
     Push-Location crates\livesetup-ui
     try {
-        if ($TauriCli) { & node $TauriCli bundle --bundles nsis --config $extra --ci }
-        else { & npx --yes "@tauri-apps/cli@$TauriCliVersion" bundle --bundles nsis --config $extra --ci }
+        if ($TauriCli) { & node $TauriCli bundle --bundles nsis --config $extra --ci @keep }
+        else { & npx --yes "@tauri-apps/cli@$TauriCliVersion" bundle --bundles nsis --config $extra --ci @keep }
         if ($LASTEXITCODE -ne 0) { throw "création de l'installateur en échec" }
     } finally {
         Pop-Location
@@ -114,8 +151,5 @@ if ($Installer) {
     $assets += $setup
 }
 
-$sums = foreach ($a in $assets) { "$((Get-FileHash $a -Algorithm SHA256).Hash.ToLower())  $(Split-Path $a -Leaf)" }
-# Fins de ligne LF : `sha256sum -c` refuse les autres.
-[IO.File]::WriteAllText((Join-Path $distDir 'SHA256SUMS.txt'), ($sums -join "`n") + "`n", (New-Object Text.ASCIIEncoding))
 Write-Host "OK : $($assets -join ', ')" -ForegroundColor Green
-$sums | ForEach-Object { Write-Host $_ }
+Write-Sums $distDir $assets

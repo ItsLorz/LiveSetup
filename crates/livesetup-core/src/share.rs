@@ -257,7 +257,7 @@ mod tests {
         assert_eq!(got.cfg.destination, "both");
         assert_eq!(got.cfg.format, "horizontal");
         assert!(got.cfg.vod_safe);
-        assert_eq!(got.cfg.hotkeys.pause, "F9", "raccourcis transportés");
+        assert_eq!(got.cfg.hotkeys.camera, "F9", "raccourcis transportés");
         assert_eq!(got.cfg.hotkeys, src.hotkeys);
         let cut = txt.find(",\n  \"hotkeys\"").unwrap();
         let old_file = format!("{}\n}}", &txt[..cut]);
@@ -272,7 +272,7 @@ mod tests {
         // Fichier de la v1.0 : Pause et Micro seulement.
         let v1 = format!("{},\n  \"hotkeys\": {{ \"enabled\": true, \"pause\": \"F2\", \"mute\": \"F10\" }}\n}}", &txt[..cut]);
         let h = import(&v1, &mine, false).unwrap().cfg.hotkeys;
-        assert_eq!((h.starting.as_str(), h.game.as_str(), h.pause.as_str()), ("F1", "", "F2"));
+        assert_eq!((h.starting.as_str(), h.game.as_str(), h.camera.as_str()), ("F1", "", "F2"));
         assert_eq!(got.cfg.audio_mapping["mic"].id, "mon-micro", "le matériel local est conservé");
         assert!(got.cfg.calibrated);
 

@@ -12,6 +12,7 @@
 //!   livesetup-cli obs-shot "Chat" --out chat.png               # image d'une source telle qu'OBS la rend
 //!   livesetup-cli obs-overlay triggerAlert @alerte.json        # contrat des overlays dans OBS
 //!   livesetup-cli obs-scene "Starting Soon"                    # scène du programme
+//!   livesetup-cli obs-camera                                   # coupe / rétablit la caméra
 //!   livesetup-cli report                                       # rapport de support, sans secret
 //!
 //! Variables utiles : LIVESETUP_OBS_CONFIG (dossier obs-studio factice), LIVESETUP_HOME.
@@ -248,13 +249,6 @@ fn run(a: &Args) -> Result<()> {
             let opts = ApplyOptions { companion: true, relaunch: false, guard: ObsGuard::System, ..Default::default() };
             let rep = inject::apply(&plan, &obs, &app, None, &opts)?;
             println!("✔ 9:16 prêt : « {} » (thème {}). Snapshot de retour : {}", rep.profile_name, plan.theme, rep.snapshot_id);
-            let found = livesetup_core::obs::plugins::detect(det.obs.as_ref().map(|o| o.install_dir.as_path()), Some(&obs));
-            if livesetup_core::obs::plugins::find(&found, livesetup_core::obs::plugins::PluginKind::VerticalDock).is_some() {
-                let items = livesetup_core::dual::dock_sources(&obs, id)?;
-                let (n, m) = livesetup_core::dual::publish_dock_sources(&mut obs_client()?, &items)?;
-                println!("  dock Vertical : {n} source(s) créée(s), {m} mise(s) à jour dans « {} »", livesetup_core::dual::DOCK_SCENE);
-                return Ok(());
-            }
             let exe = std::env::current_exe().map_err(|e| Error::Other(e.to_string()))?.with_file_name("LiveSetup.exe");
             if exe.exists() {
                 println!("  lanceur : {}", livesetup_core::dual::write_launcher(&app, &exe, id)?.display());
@@ -351,6 +345,10 @@ fn run(a: &Args) -> Result<()> {
             obs_client()?.set_program_scene(s).map_err(|e| Error::Other(e.to_string()))?;
             println!("✔ scène « {s} »");
         }
+        "obs-camera" => {
+            let on = livesetup_core::camera::toggle(&AppPaths::detect()?, &mut obs_client()?).map_err(|e| Error::Other(e.to_string()))?;
+            println!("✔ caméra {}", if on { "affichée" } else { "coupée" });
+        }
         "report" => {
             // Sans `context` : le rapport doit sortir même si OBS est absent ou introuvable.
             let (det, app) = (detect::run(), AppPaths::detect()?);
@@ -368,7 +366,7 @@ fn run(a: &Args) -> Result<()> {
         }
         _ => {
             println!(
-                "livesetup-cli <commande>\n\n  detect [--json]                  détection matérielle / OBS (lecture seule)\n  presets                          liste des presets\n  plan <preset> [--json]           dry-run + pré-vol (n'écrit rien)\n  inject <preset> [--close-obs] [--no-launch]\n  report [--copier]                rapport de support à coller dans une issue (sans secret)\n  overlays <preset> [--out DIR]    génère les overlays (aperçu)\n  snapshot [libellé]               snapshot manuel\n  snapshots                        historique\n  rollback <id> [--close-obs]      restauration atomique\n  recover                          reprise après interruption\n\n  --format horizontal|vertical     (plan, inject, overlays) format imposé\n  --theme relax-deluxe|holo-topo|black-white   (plan, inject, overlays) thème imposé\n  obs <Requête> [json|@f]          diagnostic obs-websocket, lecture seule\n  obs-shot <source> --out f.png    image d'une source rendue par OBS\n  obs-overlay <méthode> [args]     contrat des overlays (setState, setTheme, setCountdown, triggerAlert, setGoal)\n  obs-scene <nom>                  change la scène du programme\n  dual-status [preset]             état du Dual-Preview 16:9 + 9:16\n  dual-prepare <preset>            prépare le 9:16 sans fermer OBS (snapshot avant)"
+                "livesetup-cli <commande>\n\n  detect [--json]                  détection matérielle / OBS (lecture seule)\n  presets                          liste des presets\n  plan <preset> [--json]           dry-run + pré-vol (n'écrit rien)\n  inject <preset> [--close-obs] [--no-launch]\n  report [--copier]                rapport de support à coller dans une issue (sans secret)\n  overlays <preset> [--out DIR]    génère les overlays (aperçu)\n  snapshot [libellé]               snapshot manuel\n  snapshots                        historique\n  rollback <id> [--close-obs]      restauration atomique\n  recover                          reprise après interruption\n\n  --format horizontal|vertical     (plan, inject, overlays) format imposé\n  --theme relax-deluxe|holo-topo|black-white   (plan, inject, overlays) thème imposé\n  obs <Requête> [json|@f]          diagnostic obs-websocket, lecture seule\n  obs-shot <source> --out f.png    image d'une source rendue par OBS\n  obs-overlay <méthode> [args]     contrat des overlays (setState, setTheme, setCountdown, triggerAlert, setGoal)\n  obs-scene <nom>                  change la scène du programme\n  obs-camera                       coupe / rétablit la caméra et son cadre\n  dual-status [preset]             état du Dual-Preview 16:9 + 9:16\n  dual-prepare <preset>            prépare le 9:16 sans fermer OBS (snapshot avant)"
             );
         }
     }

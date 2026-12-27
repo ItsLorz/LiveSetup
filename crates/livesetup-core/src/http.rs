@@ -27,7 +27,7 @@ struct Raw {
 const MAX_BODY: usize = 512 * 1024;
 
 /// `https://hôte[:port]/chemin` → (sécurisé, hôte, port, chemin).
-fn split(url: &str) -> Option<(bool, &str, u16, String)> {
+pub(crate) fn split(url: &str) -> Option<(bool, &str, u16, String)> {
     let (secure, rest) = match url.strip_prefix("https://") {
         Some(r) => (true, r),
         None => (false, url.strip_prefix("http://")?),

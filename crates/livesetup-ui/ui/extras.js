@@ -50,6 +50,7 @@
     if (AC.mode === null) AC.mode = AC.st.custom_alerts || AC.st.custom_chat ? 'custom' : 'auto';
     paint();
     Twitch.load();
+    loadTips();
   }
 
   // ── Alertes de follow : Twitch ne les donne qu'avec l'autorisation du streamer ──
@@ -60,7 +61,7 @@
     if (!f) { el.innerHTML = ''; return; }
     const line = (kind, html, buttons) => { el.innerHTML = `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span><span class="row start">${buttons}</span></div>`; };
     if (code) return line('info', `Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(code)}</b>, puis clique sur « Autoriser ».`, '<button type="button" class="btn small" data-x="tw-reopen">Rouvrir la page Twitch</button><button type="button" class="btn small ghost" data-x="tw-cancel">Annuler</button>');
-    if (!f.available) return line('info', '<b>Alertes de follow</b> : passe par StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Brancher StreamElements ou Streamlabs</button>');
+    if (!f.available) return line('info', '<b>Alertes de follow</b> : passe par un lien d\'alertes StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Coller mon lien</button>');
     if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord, sur son site.', '<button type="button" class="btn small soft" data-x="tw-connect">Lier mon compte Twitch</button>');
     if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small soft" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Délier</button>');
     const other = AC.st && AC.st.channel && AC.st.channel !== f.login.toLowerCase();
@@ -76,6 +77,57 @@
     paintFollows();
   });
 
+  // ── Alertes de dons : le jeton se copie sur le site, LiveSetup le reconnaît tout seul (tips.rs) ──
+  const TIP = { st: null, wait: '', paste: '', err: '' };
+  const TIP_COPY = {
+    streamelements: 'Connecte-toi, active <b>«&nbsp;Show secrets&nbsp;»</b>, puis copie le <b>«&nbsp;JWT&nbsp;Token&nbsp;»</b>.',
+    streamlabs: 'Connecte-toi, ouvre <b>«&nbsp;API Tokens&nbsp;»</b>, puis copie <b>« Your Socket API Token »</b>.',
+  };
+  async function loadTips() {
+    try { TIP.st = await invoke('tips_state'); } catch (e) { TIP.st = null; }
+    paintTips();
+  }
+  function paintTips() {
+    const el = $('#ac-tips'), T0 = TIP.st;
+    if (!el || !T0) return;
+    if (el.contains(document.activeElement) && document.activeElement.matches('input')) return; // saisie en cours
+    const line = (kind, html, buttons) => `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span><span class="row start">${buttons}</span></div>`;
+    const err = TIP.err ? `<p class="mini bad">${esc(TIP.err)}</p>` : '';
+    const s = T0.services.find((x) => x.id === (TIP.wait || TIP.paste));
+    if (TIP.wait) {
+      el.innerHTML = line('info', `<b>${esc(s.label)} s'est ouvert dans ton navigateur.</b> ${TIP_COPY[s.id]} LiveSetup le reconnaît dès que tu copies : reviens ici.`,
+        '<button type="button" class="btn small" data-x="tip-page">Rouvrir la page</button><button type="button" class="link" data-x="tip-paste">Le coller moi-même</button><button type="button" class="btn small ghost" data-x="tip-cancel">Annuler</button>');
+      return;
+    }
+    if (TIP.paste) {
+      el.innerHTML = `<label class="field"><span>Jeton ${esc(s.label)}</span><span class="key-row"><input type="password" id="tip-token" spellcheck="false" autocomplete="off" placeholder="Colle-le ici">
+        <button type="button" class="btn soft" data-x="tip-save">Connecter</button><button type="button" class="btn small ghost" data-x="tip-cancel">Annuler</button></span></label>${err}`;
+      return;
+    }
+    const on = T0.services.filter((x) => x.connected), off = T0.services.filter((x) => !x.connected);
+    const out = on.map((x) => (x.denied
+      ? line('warn', `<b>Dons ${esc(x.label)} en pause</b> : reconnecte ton compte.`, `<button type="button" class="btn small soft" data-x="tip-connect" data-s="${x.id}">Reconnecter</button><button type="button" class="link" data-x="tip-off" data-s="${x.id}">Déconnecter</button>`)
+      : line('ok', `<b>Dons ${esc(x.label)}</b> : ${x.watching ? 'actifs en ce moment.' : T0.daemon_running ? 'prêts, ils démarrent avec OBS.' : 'prêts, ils démarrent après « Préparer et lancer mon OBS ».'}`,
+        `<button type="button" class="btn small" data-x="tip-test">Tester un don</button><button type="button" class="link" data-x="tip-off" data-s="${x.id}">Déconnecter</button>`)));
+    if (off.length) {
+      out.push(line('info', on.length ? 'Tu reçois aussi des dons ailleurs ?' : '<b>Alertes de dons</b> : affiche-les avec ton look.',
+        off.map((x) => `<button type="button" class="btn small ${on.length ? 'ghost' : 'soft'}" data-x="tip-connect" data-s="${x.id}">Connecter ${esc(x.label)}</button>`).join('')));
+    }
+    el.innerHTML = out.join('') + err;
+  }
+  async function connectTips(id) {
+    Object.assign(TIP, { wait: id, paste: '', err: '' });
+    paintTips();
+    let ok = false;
+    try { ok = await invoke('tips_connect', { service: id }); } catch (e) { TIP.err = String(e); }
+    if (TIP.wait !== id) return; // annulé, ou remplacé par une saisie à la main
+    TIP.wait = '';
+    if (ok) toast(`Dons ${TIP.st.services.find((x) => x.id === id).label} connectés.`, 'good');
+    await loadTips();
+  }
+  // Pendant que la carte est affichée : « actifs en ce moment » suit la réalité.
+  setInterval(() => { if (S.step === 4 && !TIP.wait && !TIP.paste && document.visibilityState === 'visible' && $('#ac-tips')) loadTips(); }, 15e3);
+
   // Le vrai chat, lu par la même page que dans OBS : si un message s'affiche ici, il s'affichera là-bas.
   function liveChat() {
     const stage = $('#ac-stage');
@@ -90,13 +142,17 @@
     $('#ac-msg').textContent = `Écris un message sur twitch.tv/${AC.st.channel} : il doit apparaître ici. Les commandes « ! » et les bots (Nightbot, WizeBot…) sont masqués.`;
   }
 
+  const TIPS_BOX = '<div class="ac-tips" id="ac-tips" aria-live="polite"></div>';
   function paint() {
     const st = AC.st;
+    // Choix réservé au Mode Avancé, ou à qui l'utilise déjà.
+    $('#ac-mode').hidden = AC.mode !== 'custom';
     $$('#ac-mode button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === AC.mode); b.setAttribute('aria-checked', b.dataset.mode === AC.mode); });
     const body = $('#ac-body');
     if (AC.mode === 'auto') {
       if (S.dest === 'tiktok' && !st.channel) {
-        body.innerHTML = `<div class="ac-line ok">${CHECK_ICONS.info}<span>TikTok affiche déjà tes commentaires et tes cadeaux dans le live : rien à régler.</span></div>`;
+        body.innerHTML = `<div class="ac-line ok">${CHECK_ICONS.info}<span>TikTok affiche déjà tes commentaires et tes cadeaux dans le live : rien à régler.</span></div>${TIPS_BOX}<div class="ac-stage" id="ac-stage" hidden></div><p class="mini" id="ac-msg"></p>`;
+        paintTips();
         return;
       }
       if (st.channel) {
@@ -107,12 +163,14 @@
           <div class="ac-stage" id="ac-stage" hidden></div>
           <p class="mini" id="ac-msg"></p>
           <div class="ac-follow" id="ac-follow"></div>
+          ${TIPS_BOX}
           <details class="more"><summary>Plus d'options</summary><div class="row start">
             <button type="button" class="btn small ghost" data-x="copy-alerts">Copier le lien des alertes</button>
             <button type="button" class="btn small ghost" data-x="copy-chat">Copier le lien du chat</button>
             <button type="button" class="btn small ghost" data-x="change-channel">Changer de chaîne</button>
           </div></details>`;
         paintFollows();
+        paintTips();
       } else {
         const p = window.pseudoAsChannel ? pseudoAsChannel() : '';
         body.innerHTML = `
@@ -122,7 +180,9 @@
             <input id="ac-channel" maxlength="25" spellcheck="false" autocomplete="off" placeholder="tachaine" value="${esc(p)}" aria-label="Ta chaîne Twitch">
             <button type="button" class="btn small soft" data-x="use-channel">${p ? `Utiliser ${esc(p)}` : 'Utiliser'}</button>
           </div>
-          <p class="mini" id="ac-msg">${p ? 'Pré-rempli avec ton pseudo : corrige-le si ta chaîne a un autre nom.' : ''}</p>`;
+          <p class="mini" id="ac-msg">${p ? 'Pré-rempli avec ton pseudo : corrige-le si ta chaîne a un autre nom.' : ''}</p>
+          ${TIPS_BOX}`;
+        paintTips();
       }
       return;
     }
@@ -175,7 +235,7 @@
   }
 
   // Aperçu local d'une alerte (sans OBS) : même page que dans OBS, servie par l'app.
-  function localTest() {
+  function localTest(alert) {
     const stage = $('#ac-stage');
     if (!stage) return;
     stage.hidden = false;
@@ -186,7 +246,7 @@
     fitFrames(stage);
     const f = $('iframe', stage);
     f.addEventListener('load', () => setTimeout(() => {
-      f.contentWindow && f.contentWindow.postMessage({ livesetup: { method: 'triggerAlert', args: [DEMO_ALERTS[demoAlert++ % DEMO_ALERTS.length]] } }, '*');
+      f.contentWindow && f.contentWindow.postMessage({ livesetup: { method: 'triggerAlert', args: [alert || DEMO_ALERTS[demoAlert++ % DEMO_ALERTS.length]] } }, '*');
     }, 600), { once: true });
   }
 
@@ -226,6 +286,7 @@
 
   $('#ac-body').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'ac-channel') saveChannel(e.target.value);
+    if (e.key === 'Enter' && e.target.id === 'tip-token') $('[data-x="tip-save"]').click();
   });
 
   $('#ac-body').addEventListener('click', async (e) => {
@@ -250,6 +311,32 @@
         paint();
         $('#ac-channel').value = '';
         return $('#ac-channel').focus();
+      case 'tip-connect': return connectTips(b.dataset.s);
+      case 'tip-page': return invoke('tips_open_page', { service: TIP.wait }).catch((err) => toast(String(err), 'bad'));
+      case 'tip-cancel': Object.assign(TIP, { wait: '', paste: '', err: '' }); invoke('tips_cancel'); return paintTips();
+      case 'tip-paste': TIP.paste = TIP.wait; TIP.wait = ''; invoke('tips_cancel'); paintTips(); return $('#tip-token').focus();
+      case 'tip-save': {
+        b.disabled = true;
+        const i = $('#tip-token'), service = TIP.paste;
+        try { await invoke('tips_set_token', { service, token: i.value }); TIP.paste = TIP.err = ''; toast('Dons connectés.', 'good'); }
+        catch (err) { TIP.err = String(err); }
+        i.value = '';
+        i.blur();
+        return loadTips();
+      }
+      case 'tip-off': {
+        const s = TIP.st.services.find((q) => q.id === b.dataset.s);
+        if (!(await confirmBox(`Déconnecter ${s.label} ?`, 'Les dons ne s\'afficheront plus dans tes overlays. Ton compte n\'est pas modifié.', 'Déconnecter'))) return;
+        await invoke('tips_forget', { service: s.id }).catch((err) => toast(String(err), 'bad'));
+        return loadTips();
+      }
+      case 'tip-test': {
+        const don = { kind: 'tip', kicker: 'Nouveau don', name: 'Marco', detail: '5,00 € · Merci !', msg: 'Pour les croquettes !', test: true };
+        if (S.status && S.status.obs_running) {
+          try { await invoke('obs_overlay', { method: 'triggerAlert', args: [don] }); return toast('Don de test envoyé : regarde OBS.', 'good'); } catch (err) { /* aperçu local */ }
+        }
+        return localTest(don);
+      }
       case 'test':
         if (S.status && S.status.obs_running) {
           try {
@@ -305,6 +392,14 @@
       }
       case 'open': return invoke('easy_open_help', { which: b.dataset.h }).catch((err) => toast(String(err), 'bad'));
     }
+  });
+
+  $('#adv-links').addEventListener('click', () => {
+    AC.mode = 'custom';
+    paint();
+    const g = $('.ac-guide');
+    if (g) g.open = true;
+    $('#alerts-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
   // ── Partager / importer ma config (.livesetup) ─────────────────────────────

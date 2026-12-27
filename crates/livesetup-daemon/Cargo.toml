@@ -14,6 +14,9 @@ serde.workspace = true
 serde_json.workspace = true
 tray-icon = "0.27"
 
+[build-dependencies]
+tauri-winres.workspace = true
+
 [dev-dependencies]
 tungstenite.workspace = true
 

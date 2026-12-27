@@ -15,6 +15,7 @@ mod engine;
 mod follows;
 mod foreground;
 mod rules;
+mod tips;
 use livesetup_core::obsws as ws;
 
 use engine::{Engine, Event, State, Ui};
@@ -367,6 +368,7 @@ fn main() {
     })));
 
     foreground::install(tx.clone());
+    tips::spawn(&follow_app, &tx);
     follows::spawn(follow_app, tx.clone());
 
     let key_tx = tx.clone();

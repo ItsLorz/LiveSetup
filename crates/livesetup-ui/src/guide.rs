@@ -13,10 +13,10 @@ use livesetup_core::inject::{load_auto_context, AutoContextFile};
 use livesetup_core::obs::plugins::{self, PluginKind};
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::paths::{AppPaths, ObsPaths};
-use livesetup_core::{detect, process, secrets, util};
+use livesetup_core::{detect, process, secrets, tiktok_studio, util};
 use livesetup_multistream::target::{Config as MsConfig, Mode};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -169,7 +169,7 @@ fn upload_check(up: Option<u32>, need: u32) -> Check {
 }
 
 /// Contrôles qui demandent OBS ouvert.
-fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Destination, ms_mode: Mode, out: &mut Vec<Check>) -> Result<(), WsError> {
+fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Destination, ms_mode: Mode, studio: bool, out: &mut Vec<Check>) -> Result<(), WsError> {
     let deadline = std::time::Instant::now() + Duration::from_secs(8);
     let (profile, collection) = (c.current_profile(deadline)?, c.current_collection()?);
     if profile != ac.profile || collection != ac.collection {
@@ -187,10 +187,13 @@ fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Des
         let dir = secrets::dir(app);
         let load = |n: &str| secrets::load(&dir, n).ok().flatten();
         let (tw, srv, tk) = (load(easy::TWITCH_KEY), load(easy::TIKTOK_SERVER), load(easy::TIKTOK_KEY));
-        let service = c.stream_service()?;
-        out.push(service_check(dest, &service, tw.as_deref(), srv.as_deref().zip(tk.as_deref())));
+        // TikTok LIVE Studio seul : OBS ne diffuse rien lui-même, il n'a pas de clé à recevoir.
+        if dest != Destination::Tiktok || !studio {
+            let service = c.stream_service()?;
+            out.push(service_check(dest, &service, tw.as_deref(), srv.as_deref().zip(tk.as_deref())));
+        }
         // Le module vertical ne dit pas quelle clé il utilise : on signale au moins son absence ici.
-        if dest == Destination::Both && (srv.is_none() || tk.is_none()) {
+        if dest == Destination::Both && !studio && (srv.is_none() || tk.is_none()) {
             out.push(check("tiktok", Level::Warn, "Pas de clé TikTok enregistrée", "TikTok ne diffusera pas, sauf si tu l'as déjà collée dans le panneau « Vertical » d'OBS.", Some("connect_tiktok")));
         }
     } else {
@@ -204,13 +207,10 @@ fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Des
     }
 
     if dest == Destination::Both {
-        // ✅ requête `status` d'Aitum Vertical, lue dans son code source : { success, streaming, … }.
-        let st = c.request("CallVendorRequest", json!({ "vendorName": "aitum-vertical-canvas", "requestType": "status", "requestData": {} }));
-        out.push(match st {
-            Ok(v) if v["responseData"]["success"].as_bool() != Some(false) => check("vertical", Level::Ok, "Panneau vertical chargé par OBS", "", None),
-            Ok(_) => check("vertical", Level::Warn, "Le panneau vertical n'a pas de canevas", "Dans OBS : menu Docks → coche « Vertical ».", None),
-            Err(WsError::Request { .. }) => check("vertical", Level::Fail, "OBS n'a pas chargé le module vertical", "Ferme puis rouvre OBS. Si ça continue, réinstalle le module, ou passe en Twitch seul.", Some("install_vertical")),
-            Err(err) => return Err(err),
+        out.push(match crate::tiktok::scenes(c)? {
+            Some(l) if crate::tiktok::missing(&ac.scenes, &l) == 0 => check("vertical", Level::Ok, "Scènes verticales chargées et reliées", "", None),
+            Some(_) => check("vertical", Level::Fail, "Il manque des scènes verticales dans OBS", "Relance « Préparer et lancer mon OBS » : LiveSetup les recrée.", Some("goto_launch")),
+            None => check("vertical", Level::Fail, "OBS n'a pas chargé le module vertical", "Ferme puis rouvre OBS. Si ça continue, réinstalle le module, ou passe en Twitch seul.", Some("install_vertical")),
         });
     }
     if c.is_streaming()? {
@@ -238,6 +238,14 @@ fn run_checks(app: &AppPaths, dest: Destination, need_kbps: u32) -> R<GuideRepor
             out.push(check("vertical", Level::Fail, "Module vertical absent", "Il faut l'installer (1 clic guidé) pour diffuser aussi sur TikTok.", Some("install_vertical")));
         }
     }
+    let studio = dest != Destination::Twitch && UserConfig::load(&app.config_file()).unwrap_or_default().tiktok_studio;
+    if studio {
+        out.push(match (tiktok_studio::detect(), tiktok_studio::virtual_camera_installed()) {
+            (None, _) => check("studio", Level::Fail, "TikTok LIVE Studio n'est pas installé", "Télécharge-le sur le site officiel de TikTok, puis reteste.", Some("install_studio")),
+            (_, false) => check("studio", Level::Fail, "La caméra virtuelle d'OBS n'est pas installée", "Réinstalle OBS en laissant toutes les cases cochées.", Some("install_obs")),
+            _ => check("studio", Level::Ok, "TikTok LIVE Studio et caméra virtuelle prêts", "", None),
+        });
+    }
     out.push(upload_check(ms.upload_kbps, need_kbps));
 
     let ws = obs.websocket_config().filter(|w| w.enabled);
@@ -251,7 +259,7 @@ fn run_checks(app: &AppPaths, dest: Destination, need_kbps: u32) -> R<GuideRepor
             if ms.mode == Mode::Off && dest != Destination::Tiktok && !has(easy::TWITCH_KEY) {
                 out.push(check("service", Level::Warn, "Pas de clé Twitch enregistrée", "Colle-la à l'étape 4, sauf si elle est déjà dans OBS.", Some("connect_twitch")));
             }
-            if ms.mode == Mode::Off && dest != Destination::Twitch && !(has(easy::TIKTOK_KEY) && has(easy::TIKTOK_SERVER)) {
+            if ms.mode == Mode::Off && dest != Destination::Twitch && !studio && !(has(easy::TIKTOK_KEY) && has(easy::TIKTOK_SERVER)) {
                 out.push(check("service", Level::Warn, "Pas de clé TikTok enregistrée", "Colle l'URL et la clé de TikTok LIVE Producer à l'étape 4.", Some("connect_tiktok")));
             }
             out.push(check("running", Level::Warn, "OBS est fermé", "Ouvre-le pour vérifier la clé, les scènes et le micro.", act));
@@ -260,7 +268,7 @@ fn run_checks(app: &AppPaths, dest: Destination, need_kbps: u32) -> R<GuideRepor
         (_, None) => out.push(check("running", Level::Fail, "OBS n'est pas pilotable", "Relance « Préparer et lancer mon OBS » : LiveSetup active le pilotage.", Some("goto_launch"))),
         (Some(ac), Some(w)) => {
             let pw = if w.auth_required { w.password.as_deref() } else { None };
-            let res = ObsClient::connect(w.port, pw, Duration::from_secs(3)).and_then(|mut c| obs_checks(app, &mut c, ac, dest, ms.mode, &mut out));
+            let res = ObsClient::connect(w.port, pw, Duration::from_secs(3)).and_then(|mut c| obs_checks(app, &mut c, ac, dest, ms.mode, studio, &mut out));
             verified = res.is_ok();
             match res {
                 Ok(()) => {}
@@ -297,21 +305,22 @@ pub async fn guide_check(destination: String, need_kbps: u32) -> R<GuideReport> 
 /// Ouvre OBS (s'il est fermé) sur la configuration préparée par LiveSetup.
 #[tauri::command]
 pub async fn guide_open_obs() -> R<()> {
-    blocking(|| {
-        let app = app()?;
-        if !process::obs_pids().is_empty() {
-            return Ok(());
-        }
-        let ac = load_auto_context(&app).map_err(e)?.ok_or("Lance d'abord « Préparer et lancer mon OBS ».")?;
-        let install = detect::obs_install::detect().ok_or("OBS Studio est introuvable sur ce PC.")?;
-        process::launch_obs(&install.install_dir, &ac.profile, &ac.collection).map_err(e).map(|_| ())
-    })
-    .await
+    blocking(|| open_obs(&app()?)).await
+}
+
+pub(crate) fn open_obs(app: &AppPaths) -> R<()> {
+    if !process::obs_pids().is_empty() {
+        return Ok(());
+    }
+    let ac = load_auto_context(app).map_err(e)?.ok_or("Lance d'abord « Préparer et lancer mon OBS ».")?;
+    let install = detect::obs_install::detect().ok_or("OBS Studio est introuvable sur ce PC.")?;
+    process::launch_obs(&install.install_dir, &ac.profile, &ac.collection).map_err(e).map(|_| ())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn progress_is_bounded_and_survives_a_damaged_file() {

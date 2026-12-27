@@ -185,11 +185,11 @@ Préparation :
    - 🔶 Windows demande l'autorisation (UAC) : accepte, puis Suivant.
    - Le module est ensuite détecté.
 3. Saisis les deux clés, puis « Préparer et lancer ».
-   - OBS s'ouvre, les overlays 9:16 sont préparés (`dual_prepare`), puis les clés sont branchées.
+   - Les scènes 9:16 sont écrites avec les 16:9, OBS s'ouvre, elles sont vérifiées (`easy_vertical_check`), puis les clés sont branchées.
    - 🔶 La clé TikTok passe dans le dock par `CallVendorRequest` aitum-vertical-canvas `update_stream_server` / `update_stream_key`.
    - Si ça échoue, l'écran final affiche « Copier l'URL du serveur » et « Copier la clé ».
-4. Dans le dock « Vertical Sources », ajoute « 9:16 · Fond vertical » et « 9:16 · Alertes » (une seule fois).
-5. Relance la configuration (étape 4) : 🔶 la « Vertical Scene » du dock et son canvas doivent être conservés (ligne « Ta scène verticale du dock est conservée »).
+4. Sans clé TikTok : choisis « J'ai moins de 1 000 abonnés » à l'étape 1. LiveSetup démarre la caméra virtuelle et ouvre TikTok LIVE Studio. 🔶 TikTok bloque la caméra virtuelle des nouveaux comptes.
+5. Relance la configuration (étape 4) : tes propres scènes verticales et leur canvas doivent être conservés ; celles de LiveSetup sont remplacées.
 
 ### D. Retour arrière en 1 clic
 1. Après A, B ou C, clique sur « Revenir à mon ancien OBS », à l'étape 4 ou sur l'écran final.

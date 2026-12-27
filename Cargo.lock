@@ -1636,13 +1636,14 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "livesetup-core"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.22.1",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tauri-winres",
  "thiserror 2.0.21",
  "toml 0.8.2",
  "tungstenite",
@@ -1651,12 +1652,13 @@ dependencies = [
 
 [[package]]
 name = "livesetup-daemon"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "livesetup-core",
  "livesetup-multistream",
  "serde",
  "serde_json",
+ "tauri-winres",
  "tray-icon",
  "tungstenite",
  "windows 0.58.0",
@@ -1664,18 +1666,19 @@ dependencies = [
 
 [[package]]
 name = "livesetup-multistream"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "livesetup-core",
  "serde",
  "serde_json",
+ "tauri-winres",
  "toml 0.8.2",
  "windows 0.58.0",
 ]
 
 [[package]]
 name = "livesetup-ui"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "livesetup-core",
  "livesetup-multistream",

@@ -11,7 +11,7 @@
   const NAME = { twitch: 'Twitch', tiktok: 'TikTok', both: 'Twitch + TikTok' };
   const FIX = {
     connect_twitch: 'Ajouter ma clé Twitch', connect_tiktok: 'Ajouter ma clé TikTok', send_keys: 'Envoyer ma clé à OBS', goto_launch: 'Aller à l\'étape 4',
-    test_upload: 'Tester ma connexion', install_obs: 'Installer OBS', install_vertical: 'Installer le module', pick_devices: 'Choisir mon matériel',
+    test_upload: 'Tester ma connexion', install_obs: 'Installer OBS', install_vertical: 'Installer le module', install_studio: 'Télécharger LIVE Studio', pick_devices: 'Choisir mon matériel',
     unmute: 'Rétablir le micro', open_live: 'Ouvrir le Streamdeck', open_obs: 'Ouvrir OBS', start_background: 'Activer',
   };
   const mb = (k) => (k / 1000).toFixed(1).replace('.', ',') + ' Mb/s';
@@ -57,9 +57,8 @@
       ],
       d: [
         tw && { id: 'd-key-twitch', label: 'Clé Twitch enregistrée', auto: ready('twitch') },
-        tk && { id: 'd-key-tiktok', label: 'Clé TikTok enregistrée', auto: ready('tiktok') },
+        tk && { id: 'd-key-tiktok', label: S.cfg.tiktok_studio ? 'TikTok LIVE Studio installé' : 'Clé TikTok enregistrée', auto: ready('tiktok') },
         { id: 'd-prepared', label: `OBS préparé pour ${NAME[d]}`, auto: prepared() },
-        d === 'both' && { id: 'd-dock', label: 'Panneau « Vertical » en place dans OBS' },
       ],
       e: [
         { id: 'e-check', label: '« Tester ma config » sans point bloquant' },
@@ -97,7 +96,7 @@
           <small>${gpu ? esc(gpu) + ' · ' : ''}${d === 'both' ? '2 vidéos à fabriquer' : '1 vidéo à fabriquer'}</small></div>
       </div>
       ${light ? `<div class="alert ${light[0]}">${CHECK_ICONS[light[0]]}<div><b>${light[1]}</b>${r.reasons.length ? `<ul class="g-why">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>` : ''}
-      ${d !== 'twitch' ? `<div class="alert info">${CHECK_ICONS.info}<div><b>TikTok ne donne pas une clé de stream à tout le monde.</b><span>Vérifie d'abord que ton compte a accès à TikTok LIVE Producer sur ordinateur.</span></div></div>` : ''}`;
+      ${d !== 'twitch' ? `<div class="alert info">${CHECK_ICONS.info}<div><b>${S.cfg.tiktok_studio ? 'TikTok passera par TikTok LIVE Studio, sans clé.' : 'TikTok ne donne pas une clé de stream à tout le monde.'}</b><span>${S.cfg.tiktok_studio ? 'LiveSetup y envoie ton image. TikTok décide quels comptes peuvent passer en live.' : 'Moins de 1 000 abonnés ? Choisis TikTok LIVE Studio à l\'étape 1.'}</span></div></div>` : ''}`;
   }
 
   function stepB() {
@@ -123,18 +122,19 @@
   }
 
   function stepD() {
-    const d = S.dest, col = (t, list) => `<div class="g-box"><b>${t}</b><ul class="g-ticks">${list.map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
+    const d = S.dest, col = (t, list) => `<div class="g-box"><b>${t}</b><ul class="g-ticks">${list.filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
     const you = [];
     if (d !== 'tiktok') you.push('Copier ta <b>clé Twitch</b> et la coller à l\'étape 4 (une seule fois)');
-    if (d !== 'twitch') you.push('Copier l\'<b>URL et la clé TikTok</b> avant <b>chaque</b> live : TikTok les change');
-    if (d === 'both') you.push('Placer une fois le panneau <b>« Vertical »</b> dans OBS');
+    if (d !== 'twitch' && !S.cfg.tiktok_studio) you.push('Copier l\'<b>URL et la clé TikTok</b> avant <b>chaque</b> live : TikTok les change');
+    if (d !== 'twitch' && S.cfg.tiktok_studio) you.push('Dans <b>TikTok LIVE Studio</b> : ajouter la caméra « OBS Virtual Camera » (une fois), puis « Passer en LIVE »');
     const enc = S.det?.encoders?.[0];
     return `<div class="g-two">
-        ${col('LiveSetup le fait seul', ['Sauvegarde de ton OBS actuel', 'Profil et scènes à part, sans toucher aux tiens', enc && enc !== 'x264' ? `Vidéo encodée par ta carte graphique (${esc(ENCODERS[enc] ?? enc)})` : 'Qualité réglée pour ton PC', 'Débit adapté à ta connexion', 'Envoi de ta clé à OBS', 'Retour arrière en 1 clic'])}
+        ${col('LiveSetup le fait seul', ['Sauvegarde de ton OBS actuel', 'Profil et scènes à part, sans toucher aux tiens', enc && enc !== 'x264' ? `Vidéo encodée par ta carte graphique (${esc(ENCODERS[enc] ?? enc)})` : 'Qualité réglée pour ton PC', 'Débit adapté à ta connexion', d === 'both' && 'Scènes verticales créées et reliées aux autres', d === 'tiktok' && S.cfg.tiktok_studio ? 'Envoi de ton image à TikTok LIVE Studio' : 'Envoi de ta clé à OBS', 'Retour arrière en 1 clic'])}
         ${col('Toi, en 10 secondes', you)}
       </div>
       <div class="alert warn">${CHECK_ICONS.warn}<div><b>Ta clé est un mot de passe.</b><span>Ne la montre jamais en live. Ici, elle est chiffrée sur ce PC et n'est plus jamais affichée.</span></div></div>
-      ${d === 'both' ? fold('dock', 'Placer le panneau « Vertical » dans OBS', `<ol><li>OBS → menu <b>Docks</b> → coche <b>Vertical</b>, <b>Vertical Scènes</b> et <b>Vertical Sources</b>.</li><li>Fais glisser chaque panneau par son titre vers un bord d'OBS : une zone bleue apparaît, relâche.</li><li>Dans « Vertical Sources » : <b>+</b> → Navigateur web → « 9:16 · Fond vertical », puis « 9:16 · Alertes ».</li></ol>`) : ''}
+      ${d !== 'twitch' && S.cfg.tiktok_studio ? fold('studio', 'Dans TikTok LIVE Studio : les 2 gestes', Easy.studioGuide()) : ''}
+      ${d === 'both' ? fold('dock', 'Voir l\'image TikTok dans OBS (facultatif)', '<p>OBS → menu <b>Docks</b> → coche <b>Vertical</b>, puis glisse le panneau à droite de l\'aperçu. Le live marche aussi sans lui.</p>') : ''}
       <div class="row start">${btn('launch', prepared() ? 'Ouvrir l\'étape 4' : 'Aller coller ma clé et lancer', 'primary')}</div>`;
   }
 
@@ -148,10 +148,10 @@
         <p>LiveSetup regarde OBS, ta clé, ton micro, tes scènes et ta connexion. Rien n'est modifié ni diffusé.</p>
         <div class="row start">${checking ? '<button type="button" class="btn small primary" disabled>Vérification…</button>' : btn('check', report ? 'Tester à nouveau' : 'Tester ma config', 'primary')}${verdict}</div>
         <div class="g-checks" aria-live="polite">${list}</div></div>
-      <div class="g-line"><span><b>Lancer</b><small>${both ? 'Streamdeck → « Démarrer le live » pour Twitch, puis le bouton de diffusion du panneau « Vertical » d\'OBS pour TikTok.' : 'Streamdeck → « Démarrer le live ». Regarde ensuite ton live sur ton téléphone pour vérifier l\'image et le son.'}</small></span>${btn('live', 'Ouvrir le Streamdeck')}</div>
+      <div class="g-line"><span><b>Lancer</b><small>${S.dest === 'tiktok' && S.cfg.tiktok_studio ? 'Streamdeck → « Ouvrir TikTok LIVE Studio », puis là-bas « Passer en LIVE ».' : both ? `Streamdeck → « Démarrer le live »${S.cfg.tiktok_studio ? ' pour Twitch, puis « Passer en LIVE » dans TikTok LIVE Studio' : ' : Twitch et TikTok partent ensemble'}.` : 'Streamdeck → « Démarrer le live ». Regarde ensuite ton live sur ton téléphone pour vérifier l\'image et le son.'}</small></span>${btn('live', 'Ouvrir le Streamdeck')}</div>
       <h4>En cas de problème</h4>
       ${fold('drops', 'Le live saccade ou perd des images (dropped frames)', `<p>Le voyant du <b>Streamdeck</b> dit d'où ça vient :</p><ul><li><b>Connexion</b> : branche un câble réseau, coupe les téléchargements, puis refais le test. LiveSetup baisse la qualité si besoin (appliqué au prochain « Préparer et lancer »).</li><li><b>Carte graphique ou processeur</b> : limite les images par seconde de ton jeu, baisse ses réglages, ferme ce qui tourne à côté.</li></ul><div class="row start">${btn('live', 'Ouvrir le Streamdeck')}${btn('upload', 'Retester ma connexion', 'ghost')}</div>`)}
-      ${fold('cut', 'Une plateforme se coupe', `<ul><li><b>Twitch</b> : ne touche à rien, OBS se reconnecte tout seul. Après une minute, arrête puis relance le live.</li>${S.dest !== 'twitch' ? `<li><b>TikTok</b> : ${both ? 'relance la diffusion dans le panneau « Vertical ». Twitch continue pendant ce temps' : 'relance le live'}. Si TikTok refuse, sa clé a expiré : prends-en une nouvelle dans TikTok LIVE Producer.</li>` : ''}</ul>${S.dest !== 'twitch' ? `<div class="row start">${btn('fix', 'Changer ma clé TikTok', '', 'connect_tiktok')}</div>` : ''}`)}
+      ${fold('cut', 'Une plateforme se coupe', `<ul><li><b>Twitch</b> : ne touche à rien, OBS se reconnecte tout seul. Après une minute, arrête puis relance le live.</li>${S.dest !== 'twitch' ? (S.cfg.tiktok_studio ? '<li><b>TikTok</b> : relance-le dans TikTok LIVE Studio. Si l\'image est figée, rouvre-le depuis le Streamdeck.</li>' : `<li><b>TikTok</b> : ${both ? 'Streamdeck → « Relancer TikTok ». Twitch continue pendant ce temps' : 'relance le live'}. Si TikTok refuse, sa clé a expiré : prends-en une nouvelle dans TikTok LIVE Producer.</li>`) : ''}</ul>${S.dest !== 'twitch' && !S.cfg.tiktok_studio ? `<div class="row start">${btn('fix', 'Changer ma clé TikTok', '', 'connect_tiktok')}</div>` : ''}`)}
       ${fold('black', 'Image noire ou pas de son dans OBS', `<ul><li><b>Webcam noire</b> : ferme l'application qui l'utilise, puis double-clique sur « Webcam » dans OBS.</li><li><b>Mauvais écran</b> : choisis l'écran à capturer à l'étape 3, puis relance « Préparer et lancer ».</li><li><b>Pas de voix</b> : vérifie que le micro n'est pas coupé dans le Streamdeck.</li></ul>`)}
       <div class="g-line"><span><b>Tout remettre comme avant</b><small>${can ? 'OBS retrouve ta configuration d\'avant LiveSetup. L\'état actuel est lui aussi sauvegardé.' : 'Aucun lancement à annuler. Tes autres sauvegardes sont dans l\'Historique.'}</small></span>${can ? btn('rollback', 'Restaurer l\'ancienne config', 'danger') : btn('history', 'Voir l\'Historique', 'ghost')}</div>`;
   }
@@ -258,13 +258,14 @@
       case 'goto_launch': return go(4);
       case 'pick_devices': return go(3);
       case 'install_vertical': closeDrawer(); return Easy.openRepair();
+      case 'install_studio': return invoke('easy_open_help', { which: 'tiktok-studio' });
       case 'install_obs': return invoke('easy_open_help', { which: 'obs' });
       case 'open_live': return Live.open();
       case 'test_upload': await upload(); return check();
       case 'send_keys': {
         const r = await invoke('easy_apply_keys', { destination: S.dest });
-        const bad = [r.twitch, r.tiktok].find((x) => x && x !== 'ok');
-        toast(!bad ? 'Clé envoyée à OBS.' : bad === 'missing' ? 'Il manque une clé : étape 4.' : bad === 'manual' ? 'Colle la clé TikTok dans le panneau « Vertical » d\'OBS.' : bad, bad ? 'bad' : 'good');
+        const bad = [r.twitch, r.tiktok].find((x) => x && x !== 'ok' && x !== 'studio');
+        toast(!bad ? 'Clé envoyée à OBS.' : bad === 'missing' ? 'Il manque une clé : étape 4.' : bad === 'manual' ? 'Colle la clé TikTok dans OBS : menu Docks → « Vertical » → ⚙.' : bad, bad ? 'bad' : 'good');
         return check();
       }
       case 'unmute': toast((await invoke('live_toggle_mute')) ? 'Micro coupé.' : 'Micro rétabli.', 'good'); return check();

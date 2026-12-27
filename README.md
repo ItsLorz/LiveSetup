@@ -114,12 +114,12 @@ Chaque look habille toutes tes scènes, tes alertes et tes transitions, en 16:9 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/screenshots/streamdeck.webp" alt="Streamdeck : live, micro, pause, délai et scènes" width="100%">
+<img src="docs/screenshots/streamdeck.webp" alt="Streamdeck : live, micro, caméra, délai et scènes" width="100%">
 </td>
 <td width="50%" valign="top">
 <h4>Tout ton live sous la main, sans acheter de boîtier.</h4>
 <ul>
-<li><b>Live, micro et pause</b> en une touche, avec un voyant qui montre ce qui est actif</li>
+<li><b>Live, micro et caméra</b> en une touche, avec un voyant qui montre ce qui est actif. Couper la caméra retire aussi son cadre, sur Twitch comme sur TikTok</li>
 <li><b>Une touche par scène</b>, de F1 à F5 : tu peux prendre n'importe quelle autre touche (pavé numérique, F13 à F24, souris, touches macro)</li>
 <li><b>Délai anti stream-hack</b>, de 5 à 60 secondes</li>
 <li><b>Santé du stream</b> en clair : tu sais tout de suite si quelque chose ne va pas</li>
@@ -135,12 +135,13 @@ Les raccourcis marchent même en plein jeu.
 |---|---|
 | 🎬 **Scènes prêtes** | *Starting Soon*, *Jeu*, *Just Chatting*, *Pause* et *Fin du live*, avec leurs transitions |
 | ⚡ **Qualité automatique** | Débit, taille d'image et FPS choisis selon ta connexion et ta carte graphique |
-| 💬 **Chat et alertes Twitch** | Follows, subs, raids et bits sur toutes les scènes. StreamElements et Streamlabs marchent aussi |
+| 💬 **Chat et alertes Twitch** | Follows, subs, raids et bits sur toutes les scènes. Les dons StreamElements et Streamlabs s'affichent avec ton look |
 | 🎯 **Barre d'objectif** | Ton vrai nombre de followers Twitch, en direct. Un live TikTok a son propre nombre, à saisir à la main |
 | 🎙️ **Micro nettoyé** | Bruit de fond, souffle et volume réglés |
 | 💬 **Ton chat dans OBS** | Une fenêtre « Chat Twitch » s'ajoute toute seule à OBS, pour lire et répondre pendant le live |
 | 🎵 **Rediffusion sans musique** | Tes viewers entendent ta musique en direct, la rediffusion Twitch ne la garde pas |
-| 📱 **Twitch + TikTok ensemble** | 16:9 et 9:16 en même temps, avec les mêmes alertes |
+| 📱 **Twitch + TikTok ensemble** | 16:9 et 9:16 en même temps : les scènes verticales se créent toutes seules |
+| 🎥 **TikTok sans clé de stream** | Moins de 1 000 abonnés ? LiveSetup envoie ton image à l'application officielle TikTok LIVE Studio (TikTok peut bloquer la caméra virtuelle des nouveaux comptes) |
 | 🔀 **Scènes automatiques** | Passe sur *Jeu* quand tu lances une partie, sans remplacer une scène que tu as choisie |
 | 🌍 **Multistream** | Twitch, YouTube, Kick et d'autres avec un seul encodage ([en savoir plus](docs/MULTISTREAM.md)) |
 | ↩️ **Retour en arrière** | Ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic |
@@ -202,7 +203,8 @@ Tout reste sur ton PC : pas de compte LiveSetup, pas de publicité, pas de stati
 - **Ton OBS** : LiveSetup ne modifie jamais `global.ini`, ni un profil ou une scène qu'il n'a pas créés, sauf si tu demandes une restauration ou une réinitialisation.
 - **Jamais en plein live** : LiveSetup ne ferme pas OBS pendant un stream ou un enregistrement.
 - **Connexion Twitch** (facultative) : en lecture seule, pour ton pseudo, ta photo et tes followers, ton mot de passe n'est jamais vu par LiveSetup, et l'autorisation est chiffrée sur ton PC.
-- **Internet** ne sert qu'à lire le chat et, si tu l'as autorisé, ton profil et tes follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion (une fois Twitch en place : 13 Mo au plus de données aléatoires envoyées à Cloudflare) ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
+- **Dons** (facultatif) : ton jeton StreamElements ou Streamlabs est chiffré sur ton PC et envoyé seulement à ce service.
+- **Internet** ne sert qu'à lire le chat, recevoir tes dons si tu les as connectés et, si tu l'as autorisé, ton profil et tes follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion (une fois Twitch en place : 13 Mo au plus de données aléatoires envoyées à Cloudflare) ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
 
 Détails et risques restants : [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md). Signaler une faille : [SECURITY.md](SECURITY.md).
 

@@ -21,7 +21,7 @@ use crate::backup::{self, SnapshotStore};
 use crate::config::UserConfig;
 use crate::detect::{audio, video, Detection};
 use crate::error::{Error, IoCtx, Result};
-use crate::obs::{collection, docks, ids, profile, websocket};
+use crate::obs::{collection, docks, ids, plugins, profile, vertical, websocket};
 use crate::{layout, overlay, secrets, transition};
 use crate::paths::{AppPaths, ObsPaths};
 use crate::preflight::{self, Report};
@@ -106,12 +106,28 @@ pub struct Plan {
     /// une fois OBS fermé (il enregistre ses dernières modifications en fermant).
     #[serde(skip)]
     pub collection_base: String,
+    /// Twitch + TikTok : overlays 9:16 et sortie du module vertical.
+    #[serde(skip)]
+    pub vertical: Option<VerticalPlan>,
     /// Fenêtre « Chat Twitch » d'OBS.
     #[serde(skip)]
     pub chat_dock: docks::ChatDock,
     pub preflight: Report,
     /// Ce qui reste manuel (documenté, affiché à l'utilisateur).
     pub manual_steps: Vec<String>,
+}
+
+/// Partie 9:16 d'une configuration Twitch + TikTok : ses scènes sont dans la même collection (canevas
+/// d'Aitum Vertical), ses overlays dans leur propre dossier.
+#[derive(Debug, Clone)]
+pub struct VerticalPlan {
+    pub overlay_dir: PathBuf,
+    pub overlay_files: Vec<(String, String)>,
+    pub media: Vec<(String, Vec<u8>)>,
+    pub video_kbps: u32,
+    /// Diffusion par clé : le module a besoin d'une sortie. Inutile avec TikTok LIVE Studio.
+    pub needs_output: bool,
+    pub plugin_config: PathBuf,
 }
 
 pub struct PlanInput<'a> {
@@ -122,6 +138,33 @@ pub struct PlanInput<'a> {
     pub app: &'a AppPaths,
     /// Racine des ressources (`templates/`), `None` = templates embarqués.
     pub assets: Option<&'a Path>,
+}
+
+/// Scènes 9:16 pour le canevas d'Aitum Vertical : (collection 9:16, fichiers à écrire, taille).
+fn build_vertical(inp: &PlanInput, devices: &collection::ResolvedDevices, urls: &BTreeMap<String, String>, obs_version: u64) -> Result<(serde_json::Value, VerticalPlan, (u32, u32))> {
+    let format = layout::Format::Vertical;
+    let theme = inp.preset.overlay.as_ref().map(|o| overlay::pick_theme(&inp.cfg.branding.theme, &o.theme)).unwrap_or("");
+    let mut p = layout::adapt(inp.preset, format, theme);
+    if inp.cfg.branding.goal.enabled {
+        layout::add_goal(&mut p, format, theme);
+    }
+    let overlay_dir = inp.app.overlays_dir().join(format!("{}-9x16", inp.preset.meta.id));
+    let elements = p.overlay.as_ref().map(|o| o.elements.clone()).unwrap_or_default();
+    let mut overlay_files = overlay::render_set(theme, &elements, &inp.cfg.branding.for_format(format), inp.assets)?;
+    // Les alertes 16:9 et 9:16 s'affichent ensemble : une seule des deux sonne.
+    for (_, html) in overlay_files.iter_mut().filter(|(n, _)| n == "alerts.html") {
+        *html = html.replacen(r#"data-element="alerts""#, r#"data-element="alerts" data-mute="1""#, 1);
+    }
+    let plugin_config = vertical::plugin_config(inp.obs);
+    let canvas = vertical::canvas_size(&plugin_config);
+    let media = collection::cam_masks(&p, canvas, theme);
+    let files = overlay::file_map(&overlay_dir, &overlay_files);
+    let v = collection::build(
+        &p,
+        &collection::CollectionCtx { name: String::new(), canvas, obs_version, overlay_files: &files, overlay_urls: urls, devices, vod_safe: false, theme, mask_dir: &overlay_dir, transition: None },
+    )?;
+    let video_kbps = crate::autobitrate::effective(p.output.video_bitrate_kbps, inp.cfg.bitrate_kbps);
+    Ok((v, VerticalPlan { overlay_dir, overlay_files, media, video_kbps, needs_output: !inp.cfg.tiktok_studio, plugin_config }, canvas))
 }
 
 /// Application de musique capturée par défaut quand le style n'a pas de source « Musique ».
@@ -286,7 +329,11 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
     }
     if format == layout::Format::Vertical {
         r.info("format.vertical", "format vertical : webcam en haut, jeu au centre, chat en bas — profil séparé, ta version horizontale reste installée");
-        manual.push("TikTok : récupère l'URL du serveur et la clé dans TikTok LIVE Producer (si ton compte y a accès), puis colle-les dans OBS → Paramètres → Stream (Personnalisé). TikTok affiche déjà ses commentaires : masque la source « Chat » (icône œil) si tu ne streames que sur TikTok.".into());
+        manual.push(if inp.cfg.tiktok_studio {
+            "TikTok LIVE Studio : ajoute la caméra « OBS Virtual Camera », puis « Passer en LIVE ». TikTok affiche déjà ses commentaires : masque la source « Chat » (icône œil) si tu ne streames que sur TikTok.".into()
+        } else {
+            "TikTok : récupère l'URL du serveur et la clé dans TikTok LIVE Producer (si ton compte y a accès), puis colle-les dans OBS → Paramètres → Stream (Personnalisé). TikTok affiche déjà ses commentaires : masque la source « Chat » (icône œil) si tu ne streames que sur TikTok.".into()
+        });
     }
     if let Some(d) = primary {
         if d.refresh_hz > 0 && fps > d.refresh_hz {
@@ -508,9 +555,25 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
             transition: has_transition.then_some(stinger.as_path()),
         },
     );
+    // Twitch + TikTok : les scènes 9:16 vont dans le canevas du module vertical, sans rien à placer.
+    let dock = format == layout::Format::Horizontal
+        && inp.cfg.destination() == crate::destination::Destination::Both
+        && obs_version.is_none_or(|v| v >= crate::destination::VERTICAL_MIN_OBS)
+        && plugins::find(&plugins::detect(det.obs.as_ref().map(|o| o.install_dir.as_path()), Some(inp.obs)), plugins::PluginKind::VerticalDock).is_some();
+    let mut vertical_plan = None;
     let mut collection_base = String::new();
     let coll_json = match coll {
-        Ok(v) => {
+        Ok(mut v) => {
+            if dock {
+                match build_vertical(inp, &devices, &widget_urls, ids::obs_version_int(obs_version.unwrap_or((30, 0, 0)))) {
+                    Ok((side, plan, size)) => {
+                        let n = vertical::merge(&mut v, &side, size);
+                        r.ok("vertical.scenes", format!("{n} scènes 9:16 ajoutées au module vertical, reliées aux scènes 16:9"));
+                        vertical_plan = Some(plan);
+                    }
+                    Err(e) => r.fail("vertical.scenes", e.to_string(), None),
+                }
+            }
             collection_base = serde_json::to_string_pretty(&v)?;
             let (json, n) = with_foreign_canvases(&collection_file, &collection_base)?;
             if n > 0 {
@@ -569,6 +632,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         media,
         profile_files,
         collection_base,
+        vertical: vertical_plan,
         chat_dock,
         preflight: r,
         manual_steps: manual,
@@ -582,7 +646,7 @@ fn with_foreign_canvases(current: &Path, base: &str) -> Result<(String, usize)> 
     let Some(old) = old else { return Ok((base.to_string(), 0)) };
     let mut v: serde_json::Value = serde_json::from_str(base)?;
     let n = collection::carry_foreign_canvases(&old, &mut v);
-    Ok((if n > 0 { serde_json::to_string_pretty(&v)? } else { base.to_string() }, n))
+    Ok((serde_json::to_string_pretty(&v)?, n))
 }
 
 /// Contrôle « OBS fermé » : réel, ou neutralisé pour les tests sur dossier factice.
@@ -761,6 +825,10 @@ fn apply_steps(
             overlay::write_set_with(&plan.overlay_dir, &plan.overlay_files, &plan.media)?;
             written.push(plan.overlay_dir.clone());
         }
+        if let Some(v) = &plan.vertical {
+            overlay::write_set_with(&v.overlay_dir, &v.overlay_files, &v.media)?;
+            written.push(v.overlay_dir.clone());
+        }
         util::write_dir_atomic_keep(&plan.profile_dir, &plan.profile_files)?;
         written.push(plan.profile_dir.clone());
         let acp = app.auto_context_file();
@@ -782,6 +850,11 @@ fn apply_steps(
             let p = plan.overlay_dir.join(n);
             if !p.exists() {
                 return Err(Error::Integrity(format!("overlay manquant après écriture : {}", p.display())));
+            }
+        }
+        if let Some(v) = &plan.vertical {
+            if let Some((n, _)) = v.overlay_files.iter().find(|(n, _)| !v.overlay_dir.join(n).exists()) {
+                return Err(Error::Integrity(format!("overlay 9:16 manquant après écriture : {n}")));
             }
         }
         Ok(())
@@ -808,6 +881,14 @@ fn apply_steps(
             Ok(true) => written.push(obs.user_ini.clone()),
             Ok(false) => {}
             Err(e) => notes.push(format!("fenêtre du chat non ajoutée à OBS : {e}")),
+        }
+    }
+
+    // Sortie « TikTok » vide du module vertical, s'il n'en a aucune. Un échec se voit au moment d'envoyer
+    // la clé : l'interface propose alors la saisie dans le panneau.
+    if let Some(v) = plan.vertical.as_ref().filter(|v| v.needs_output && !opts.companion) {
+        if let Err(e) = opts.guard.check().and_then(|_| vertical::ensure_output(&v.plugin_config, v.video_kbps)) {
+            notes.push(format!("sortie TikTok du module vertical non préparée : {e}"));
         }
     }
 
@@ -1038,6 +1119,71 @@ mod tests {
         assert!(!obs.profiles_dir.join("LiveSetup_fps-competitif-vertical").exists());
         assert!(!obs.scenes_dir.join("LiveSetup_fps-competitif-vertical.json").exists());
         assert_eq!(read_all(), before);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// Twitch + TikTok avec le module vertical : scènes 9:16 dans la même collection, overlays à part,
+    /// alertes 9:16 muettes, sortie TikTok préparée ; une relance ne double rien.
+    #[test]
+    fn both_destinations_write_the_vertical_scenes_without_any_manual_step() {
+        std::thread::scope(|s| {
+            for p in preset::load_all(None).0 {
+                s.spawn(move || vertical_scenes_of(p));
+            }
+        });
+    }
+
+    fn vertical_scenes_of(p: Preset) {
+        let root = std::env::temp_dir().join(format!("ls-inj-{}", util::short_id()));
+        let obs = fake_obs(&root);
+        let app = AppPaths::at(&root.join("ls"));
+        let dll = obs.config_dir.join("plugins/vertical-canvas/bin/64bit");
+        fs::create_dir_all(&dll).unwrap();
+        fs::write(dll.join("vertical-canvas.dll"), b"MZ").unwrap();
+        let det = fake_detection();
+        {
+            for theme in overlay::THEMES {
+                let mut cfg = UserConfig { destination: "both".into(), ..UserConfig::default() };
+                cfg.branding.theme = theme.id.into();
+                let build = || build_plan(&PlanInput { preset: &p, cfg: &cfg, det: &det, obs: &obs, app: &app, assets: None }).unwrap();
+                let what = format!("{} / {}", p.meta.id, theme.id);
+                let (mut canvas, mut size) = (None, 0);
+                for round in 0..2 {
+                    let plan = build();
+                    assert!(plan.vertical.as_ref().unwrap().needs_output && plan.preflight.checks.iter().any(|c| c.id == "vertical.scenes" && c.level == crate::preflight::Level::Ok), "{what}");
+                    apply(&plan, &obs, &app, None, &opts()).unwrap();
+                    let v: serde_json::Value = serde_json::from_slice(&fs::read(&plan.collection_file).unwrap()).unwrap();
+                    let src = v["sources"].as_array().unwrap();
+                    let ours: Vec<_> = src.iter().filter(|s| vertical::is_ours(s)).collect();
+                    assert_eq!(ours.len(), plan.scenes.len(), "{what} : une scène 9:16 par scène");
+                    let c = vertical::canvas_uuid(&v).unwrap().to_string();
+                    if round == 1 {
+                        assert_eq!((canvas.as_ref(), size), (Some(&c), src.len()), "{what} : relance identique");
+                    }
+                    (canvas, size) = (Some(c), src.len());
+                    // Chaque élément pointe vers une source qui existe, chaque page locale vers un fichier écrit.
+                    let all: Vec<_> = src.iter().chain(v["groups"].as_array().unwrap()).collect();
+                    let ids: BTreeSet<_> = all.iter().map(|s| s["uuid"].as_str().unwrap()).collect();
+                    let names: BTreeSet<_> = all.iter().map(|s| s["name"].as_str().unwrap()).collect();
+                    assert_eq!((ids.len(), names.len()), (all.len(), all.len()), "{what} : noms et identifiants uniques");
+                    for it in all.iter().flat_map(|s| s["settings"]["items"].as_array().into_iter().flatten()) {
+                        assert!(ids.contains(it["source_uuid"].as_str().unwrap()), "{what} : {it}");
+                    }
+                    for f in all.iter().filter_map(|s| s["settings"]["local_file"].as_str()) {
+                        assert!(Path::new(f).is_file(), "{what} : {f}");
+                    }
+                    assert_eq!(all.iter().filter(|s| s["id"] == "dshow_input").count(), usize::from(p.sources.iter().any(|s| s.kind == "webcam")), "{what} : caméra ouverte une fois");
+                }
+                let read = |d: &str| fs::read_to_string(app.overlays_dir().join(format!("{}{d}", p.meta.id)).join("alerts.html")).unwrap();
+                assert!(read("-9x16").contains(r#"data-mute="1""#) && !read("").contains("data-mute"), "{what} : une seule alerte sonne");
+            }
+        }
+        let conf = fs::read_to_string(vertical::plugin_config(&obs)).unwrap();
+        assert!(conf.contains(r#""name": "TikTok""#));
+        // TikTok LIVE Studio : mêmes scènes, aucune sortie nécessaire. Twitch seul : rien de vertical.
+        let plan = |cfg: &UserConfig| build_plan(&PlanInput { preset: &p, cfg, det: &det, obs: &obs, app: &app, assets: None }).unwrap();
+        assert!(!plan(&UserConfig { destination: "both".into(), tiktok_studio: true, ..Default::default() }).vertical.unwrap().needs_output);
+        assert!(plan(&UserConfig::default()).vertical.is_none());
         fs::remove_dir_all(&root).unwrap();
     }
 

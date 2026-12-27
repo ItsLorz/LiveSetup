@@ -99,13 +99,13 @@ relais arrêté. `last_error` est masqué (`***` à la place de la clé).
 | | Dock vertical détecté | Aucun plugin (repli multi-instance) |
 |---|---|---|
 | Détection | DLL `vertical-canvas.dll` ✅ (buildspec du plugin) dans `%ProgramData%\obs-studio\plugins\vertical-canvas\` (à plat ou `bin\64bit`, 🔶 selon l'installateur), `<OBS>\obs-plugins\64bit` ou `<config OBS>\plugins` | — |
-| Automatisé | overlays 9:16 ; **sources « 9:16 · … » créées dans la scène « LiveSetup · Overlays 9:16 »** de l'OBS principal via obs-websocket (`CreateScene`, `CreateInput`, `SetSceneItemTransform`, `SetInputSettings` — idempotent, rien supprimé) ; sync des overlays | profil + collection 1080×1920 **sans fermer OBS**, lanceur `OBS Vertical.cmd`, garde VRAM/NVENC, sync des overlays, rétablissement de la sélection principale |
-| Manuel | afficher le dock « Vertical » et l'ancrer ; créer les scènes 9:16 ; y ajouter les sources existantes « 9:16 · … » aux positions du guide ; clé 9:16 dans le dock | placer la fenêtre OBS Vertical ; clé de stream 9:16 |
-| Pourquoi manuel | scènes d'Aitum = canevas OBS (`obs_frontend_add_canvas("Aitum Vertical")`, OBS ≥ 31) au format de sauvegarde non documenté ; aucune requête de création de scène dans son vendor obs-websocket `aitum-vertical-canvas` ; disposition des docks (`DockState`, binaire Qt) **jamais** écrite | — |
+| Automatisé | **scènes 9:16 complètes** écrites dans la collection, OBS fermé, sur le canevas « Aitum Vertical » (`obs/vertical.rs`) et reliées aux scènes 16:9 (`settings.canvas`) ; clé et serveur envoyés par le vendor obs-websocket ; départ et arrêt du live TikTok ; sync des overlays | profil + collection 1080×1920 **sans fermer OBS**, lanceur `OBS Vertical.cmd`, garde VRAM/NVENC, sync des overlays, rétablissement de la sélection principale |
+| Manuel | rien. Afficher le dock « Vertical » est facultatif (aperçu) | placer la fenêtre OBS Vertical ; clé de stream 9:16 |
+| Pourquoi manuel | aucune requête de création de scène dans le vendor `aitum-vertical-canvas`, d'où l'écriture dans la collection ; la disposition des docks d'Aitum (`DockState`, binaire Qt) n'est **jamais** écrite | — |
 
 Aitum Vertical, d'après son code source (dépôt Aitum/obs-vertical-canvas, v1.6.9 du 2026-12-08) :
 `plugin_config/vertical-canvas/config.json` contient les clés de stream du 9:16 (`stream_outputs`,
-`stream_key`) : LiveSetup ne le lit pas, ne le modifie pas et **ne le copie plus dans les snapshots**
+`stream_key`). Une seule exception à « jamais touché » : si aucune sortie n'existe, LiveSetup y ajoute une sortie **vide**, OBS fermé, avec une copie `.livesetup-bak` (sans elle, le plugin ignore la clé envoyée). Une sortie existante n'est jamais modifiée. LiveSetup **ne le copie plus dans les snapshots**
 (les entrées `plugin-*` des snapshots v0.5.0 sont ignorées au rollback, pour ne jamais supprimer une
 configuration installée après le snapshot). Le plugin refuse de se charger si « Aitum Stream Suite »
 est présent, et interroge `api.aitum.tv` au démarrage (vérification de mise à jour). Les scènes

@@ -51,14 +51,15 @@ Cet audit complète `AUDIT_V1.md` : seuls les défauts trouvés cette fois sont 
 | Capture dans l'interface | Une seule à la fois, 20 s au plus, annulée si la fenêtre perd le focus. | essai dans l'app |
 | Clavier endommagé | Lecture seule : aucune commande HID envoyée. | relu |
 
-## Connexion Twitch (v1.0.1)
+## Connexion Twitch (v2.0)
 
-- Facultative, une seule permission en lecture (`moderator:read:followers`). Autorisation par code : ni mot de passe, ni secret d'application.
+- Facultative, trois permissions : `moderator:read:followers` (total de followers), `channel:read:stream_key` (clé de stream) et `channel:manage:broadcast` (titre et catégorie, modifiés seulement sur « Enregistrer »). Autorisation par code : ni mot de passe, ni secret d'application.
+- La clé de stream reçue va droit au stockage chiffré (DPAPI). La page sait seulement qu'elle existe. Une clé collée à la main n'est jamais remplacée.
 - Jetons chiffrés (DPAPI), jamais dans `config.toml`, un preset, un fichier `.livesetup`, un journal ou la page de l'application.
 - Envoyés seulement à `id.twitch.tv` et `api.twitch.tv`, en HTTPS (WinHTTP), sans suivre de redirection.
 - Photo de profil Twitch : à la première liaison ou sur demande, téléchargée seulement depuis `https://static-cdn.jtvnw.net/`, 4 Mo au plus, puis redessinée par la page comme une photo choisie à la main.
 - Le total de followers est gardé dans `twitch-followers.json` avec l'identifiant du compte (donnée publique, aucun jeton). Il n'est pas exporté avec une config partagée.
-- « Délier » efface les jetons du PC et les révoque chez Twitch.
+- « Déconnecter » efface les jetons et la clé venue de Twitch de ce PC, et révoque l'autorisation chez Twitch.
 
 ## Alertes de dons
 

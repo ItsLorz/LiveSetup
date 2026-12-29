@@ -105,7 +105,7 @@ Dans OBS (`window.obsstudio`), chaque page s'abonne aussi à `ws://127.0.0.1:446
 
 `transition::KINDS` : « Neon Ribbon » (Relax Deluxe), « Holo Wave » (HOLO VIP), « Ink Slash » (Black and White), « NGP Brush Slash » (Team NGP) et « Paw Stamp & Bloom » (Girly). Un seul dessin par transition, `draw(ctx, w, h, t, couleurs)`, sert à l'aperçu et à OBS ; `load()`, facultatif, décode ses images avant la première.
 
-1. **Fabrication** : au clic sur « Préparer et lancer mon OBS », si le fichier n'existe pas encore pour ces couleurs et ce format, l'interface dessine chaque image (84 ou 72) et les encode en WebM VP9 transparent (WebCodecs dans un Worker, deux pistes : couleur et transparence). Quelques secondes, aucun outil externe, aucun réseau.
+1. **Fabrication** : au clic sur « Préparer mon OBS », si le fichier n'existe pas encore pour ces couleurs et ce format, l'interface dessine chaque image (84 ou 72) et les encode en WebM VP9 transparent (WebCodecs dans un Worker, deux pistes : couleur et transparence). Quelques secondes, aucun outil externe, aucun réseau.
 2. **Cache** : `%LOCALAPPDATA%\LiveSetup\transitions\<clé>.webm`. La clé dépend des couleurs, du format et du dessin ; les 8 derniers sont gardés.
 3. **OBS** : l'injection copie `transition.webm` à côté des overlays et déclare dans la collection un `obs_stinger_transition` nommé « LiveSetup - <transition> », choisi comme transition courante. OBS le joue à chaque changement de scène, quelle qu'en soit l'origine (clic, raccourci, Stream Deck, LiveSetup).
 4. **Synchronisation** (`tp_type` 0) : l'écran est entièrement couvert autour de la coupure, avec une marge qui absorbe un léger retard de lecture. `preload` garde le fichier en mémoire. Un test compare ces nombres au dessin.

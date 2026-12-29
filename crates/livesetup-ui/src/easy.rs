@@ -7,7 +7,7 @@
 //!   snapshot : le retour arrière les retire) ;
 //! - module vertical (Aitum Vertical) : installation guidée, binaire officiel épinglé (taille +
 //!   SHA-256), installeur lancé par Windows (UAC validé par l'utilisateur) ;
-//! - retour arrière en 1 clic : snapshot pris juste avant le dernier « Préparer et lancer ».
+//! - retour arrière en 1 clic : snapshot pris juste avant le dernier « Préparer mon OBS ».
 
 use crate::{blocking, e, find_preset, R};
 use livesetup_core::backup::SnapshotStore;
@@ -57,7 +57,7 @@ fn obs() -> R<(Option<PathBuf>, ObsPaths)> {
 }
 
 fn ws(o: &ObsPaths) -> R<ObsClient> {
-    let w = o.websocket_config().filter(|w| w.enabled).ok_or("OBS n'est pas encore pilotable : relance « Préparer et lancer mon OBS ».")?;
+    let w = o.websocket_config().filter(|w| w.enabled).ok_or("OBS n'est pas encore pilotable : ouvre LiveSetup, « Aide », puis « Préparer mon OBS ».")?;
     ObsClient::connect(w.port, w.password.as_deref(), Duration::from_secs(3)).map_err(|_| "OBS ne répond pas encore : attends qu'il soit ouvert, puis réessaie.".to_string())
 }
 
@@ -82,7 +82,7 @@ fn detection_within(age: Duration) -> Detection {
     d
 }
 
-fn has(app: &AppPaths, name: &str) -> bool {
+pub(crate) fn has(app: &AppPaths, name: &str) -> bool {
     secrets::dir(app).join(format!("{name}.dpapi")).exists()
 }
 
@@ -134,7 +134,7 @@ pub struct EasyState {
     /// Le test complet de la clé Twitch (débit) est disponible.
     upload_test: bool,
     obs_running: bool,
-    /// Un « Préparer et lancer » peut être annulé en 1 clic.
+    /// Un « Préparer mon OBS » peut être annulé en 1 clic.
     can_rollback: bool,
 }
 
@@ -171,7 +171,9 @@ pub async fn easy_set_key(platform: String, key: String, server: Option<String>)
         match platform.as_str() {
             "twitch" => {
                 destination::check_twitch_key(&key)?;
-                secrets::store(&dir, TWITCH_KEY, key.trim()).map_err(e)
+                secrets::store(&dir, TWITCH_KEY, key.trim()).map_err(e)?;
+                crate::twitch::key_is_manual(&app);
+                Ok(())
             }
             "tiktok" => {
                 let server = server.unwrap_or_default();
@@ -188,9 +190,13 @@ pub async fn easy_set_key(platform: String, key: String, server: Option<String>)
 #[tauri::command]
 pub async fn easy_forget_key(platform: String) -> R<()> {
     blocking(move || {
-        let dir = secrets::dir(&app()?);
+        let app = app()?;
+        let dir = secrets::dir(&app);
         let names: &[&str] = match platform.as_str() {
-            "twitch" => &[TWITCH_KEY],
+            "twitch" => {
+                crate::twitch::key_is_manual(&app);
+                &[TWITCH_KEY]
+            }
             "tiktok" => &[TIKTOK_KEY, TIKTOK_SERVER],
             _ => return Err("plateforme inconnue".into()),
         };
@@ -295,7 +301,7 @@ pub async fn easy_apply_keys(destination: String, auto: Option<bool>) -> R<KeysO
         let (_, o) = obs()?;
         let dest = Destination::parse(&destination);
         let dir = secrets::dir(&app);
-        let wanted = load_auto_context(&app).map_err(e)?.ok_or("Lance d'abord « Préparer et lancer mon OBS ».")?.profile;
+        let wanted = load_auto_context(&app).map_err(e)?.ok_or("Prépare d'abord OBS : « Aide », puis « Préparer mon OBS ».")?.profile;
         let mut c = ws(&o)?;
         let lost = |_: WsError| "OBS ne répond pas encore : attends qu'il soit complètement ouvert, puis réessaie.".to_string();
         let current = c.current_profile(Instant::now() + Duration::from_secs(15)).map_err(lost)?;
@@ -373,7 +379,7 @@ fn last_launch_snapshot(app: &AppPaths) -> Option<String> {
         .or_else(|| list.iter().find(|m| m.label.starts_with("avant injection") && !m.label.contains("-vertical")).map(|m| m.id.clone()))
 }
 
-/// Restaure OBS tel qu'il était avant le dernier « Préparer et lancer » (fermeture propre d'abord).
+/// Restaure OBS tel qu'il était avant le dernier « Préparer mon OBS » (fermeture propre d'abord).
 /// L'état actuel est lui-même sauvegardé : l'opération est réversible depuis l'historique.
 #[tauri::command]
 pub async fn easy_rollback() -> R<String> {

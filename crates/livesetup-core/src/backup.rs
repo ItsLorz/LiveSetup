@@ -597,7 +597,7 @@ impl SnapshotStore {
                 // Illisible (disque) : mis de côté, sinon plus aucune opération ne serait possible.
                 let aside = self.journal.with_file_name(format!("restore-journal.illisible-{}.json", util::utc_stamp(util::now_unix())));
                 util::rename(&self.journal, &aside).ctx(&self.journal)?;
-                return Ok(Some(format!("journal de restauration illisible, mis de côté ({}) : vérifie tes profils et tes scènes dans OBS, l'Historique permet de les restaurer", aside.display())));
+                return Ok(Some(format!("journal de restauration illisible, mis de côté ({}) : vérifie tes profils et tes scènes dans OBS, « Aide », puis « Revenir en arrière » permet de les restaurer", aside.display())));
             }
         };
         if journal.committed {

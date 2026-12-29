@@ -443,7 +443,7 @@ pub async fn dual_prepare(preset_id: String) -> R<ApplyReport> {
         let (o, app) = (obs_paths(&det)?, app()?);
         // Module vertical présent : le 9:16 est écrit avec le 16:9, il n'y a rien à préparer à part.
         if plugins::find(&plugins::detect(det.obs.as_ref().map(|x| x.install_dir.as_path()), Some(&o)), plugins::PluginKind::VerticalDock).is_some() {
-            return Err("Le format vertical se prépare tout seul : choisis « Twitch + TikTok » à l'étape 1, puis « Préparer et lancer mon OBS ».".into());
+            return Err("Le format vertical se prépare tout seul : choisis « Twitch + TikTok » à l'étape 1, puis « Préparer mon OBS ».".into());
         }
         let pid = current_preset(&app, &preset_id);
         let p = find_preset(&app, &pid)?;

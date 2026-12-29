@@ -1,4 +1,4 @@
-//! v1.0 · partie 1 : carte « Tes Alertes & Chatbox » (étape 4) et « Partager / Importer ma config ».
+//! v1.0 · partie 1 : carte « Dons, chat et alertes » (étape « Comptes ») et « Partager / Importer ma config ».
 //!
 //! - Les liens de widgets tiers restent chiffrés (DPAPI, `secrets::widget_urls`) : la page ne
 //!   reçoit que « enregistré : oui/non », jamais l'URL (elle contient un jeton).
@@ -75,7 +75,7 @@ pub async fn easy_overlay_link(preset_id: String, element: String) -> R<String> 
         }
         let p = app()?.overlays_dir().join(&preset_id).join(format!("{element}.html"));
         if !p.is_file() {
-            return Err("Le lien sera disponible après « Préparer et lancer mon OBS ».".into());
+            return Err("Le lien sera disponible une fois OBS préparé.".into());
         }
         Ok(file_url(&p))
     })

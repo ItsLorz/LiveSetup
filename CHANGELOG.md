@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.0.0 — 2026-12-29
+
+**Tu configures une fois, puis tu lances en un clic, tous les jours.**
+
+- **Un accueil pour tous les jours** : LiveSetup ne s'ouvre plus sur la configuration. Un grand bouton « Lancer mon live », un état clair (« Tout est prêt »), et quatre raccourcis : Mon look, Mes comptes, Mon matériel, Aide.
+- **Plus de clé Twitch à copier** : connecte ton compte, LiveSetup récupère ta clé, la chiffre et la garde à jour. Si tu en changes sur Twitch, le prochain live la reprend. Coller sa propre clé reste possible.
+- **Titre et catégorie depuis l'accueil** : ils partent tout de suite sur Twitch, avec une recherche de catégorie.
+- **Un parcours plus logique, une seule fois** : plateforme, comptes, look, vérification. Les réglages fins du look sont rangés dans « Personnaliser ».
+- **Ce qui manque se répare d'un bouton** : compte à reconnecter, micro ou webcam débranchés, LIVE Studio absent, module vertical manquant… Une phrase, un bouton.
+- **OBS se met à jour tout seul** : tu changes ton look ou ton micro, tu cliques sur « Lancer mon live », et OBS reçoit tes changements avant de démarrer.
+- **Vérification complète avant chaque live** : connexion, clé, scènes, micro et caméra. Les points à régler s'affichent avant « Passer en direct ».
+- **Le Streamdeck s'ouvre dès que tu es en live** : il prévient si ton micro est coupé et propose d'afficher ton jeu quand tes viewers voient encore l'écran d'attente. Si tu rouvres LiveSetup pendant un live, il s'ouvre directement.
+- **« Aide » remplace le Guide** : vérifier sa config, les pannes courantes, les essais dans OBS, les scènes automatiques et le retour en arrière au même endroit.
+- **Une seule fenêtre pour connecter Twitch**, partout dans l'application.
+
+**Tu avais déjà lié Twitch ?** L'accueil te demande une autorisation de plus, une seule fois, pour la clé et le titre. Rien ne s'arrête si tu ne le fais pas.
+
 ## v1.7.0 — 2026-12-27
 
 - **« Lancer mon live »** : un seul bouton, dès l'accueil. LiveSetup ouvre OBS, affiche ton écran d'attente, branche Twitch et TikTok, vérifie ton micro et ta caméra. Il te reste à cliquer sur « Passer en direct » : rien n'est diffusé avant.

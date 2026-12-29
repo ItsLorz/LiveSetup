@@ -123,7 +123,7 @@ pub fn guide(mode: DualMode, plugin: Option<&PluginInfo>, overlay_dir: &Path, ov
             s += &format!(
                 "Plugin détecté : **{name}**. Une seule instance d'OBS affiche les deux formats.\n\n\
                  ## Automatisé par LiveSetup\n\
-                 « Twitch + TikTok » (étape 1), puis « Préparer et lancer mon OBS » :\n\n\
+                 « Twitch + TikTok » (étape 1), puis « Préparer mon OBS » :\n\n\
                  - une scène **« {DOCK_PREFIX}… »** par scène 16:9 : fond, jeu, caméra découpée, chat, alertes, déjà placés ;\n\
                  - chaque scène 9:16 suit sa scène 16:9 : tu changes l'une, l'autre change aussi ;\n\
                  - ta clé TikTok envoyée au module, et le bouton « Démarrer le live » du Streamdeck lance les deux ;\n\
@@ -261,7 +261,7 @@ pub fn status(app: &AppPaths, obs: &ObsPaths, install_dir: Option<&Path>, preset
             let ready = vertical_scenes_ready(obs, preset_id);
             automated.push(it("Scènes 9:16 créées dans le module : fond, jeu, caméra, chat, alertes", ready));
             automated.push(it("Chaque scène 9:16 suit sa scène 16:9", ready));
-            if ready { vec![] } else { vec![it("Choisir « Twitch + TikTok » (étape 1), puis « Préparer et lancer mon OBS »", false)] }
+            if ready { vec![] } else { vec![it("Choisir « Twitch + TikTok » (étape 1), puis « Préparer mon OBS »", false)] }
         }
         DualMode::MultiInstance => {
             automated.push(it("Overlays 9:16 générés (fichiers locaux)", overlays_ok));

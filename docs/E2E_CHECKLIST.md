@@ -3,27 +3,29 @@
 À faire avant une publication, sur un vrai OBS 33.x. Durée : environ 25 minutes.
 Pour les essais de live, utilise une clé de test ou un compte secondaire.
 
-## 0. Accueil
-- [ ] Premier lancement : « Se connecter avec Twitch » (code, annulation, sans Internet), puis pseudo, photo et chaîne repris à l'étape 2. « Je n'ai pas de compte Twitch » ouvre l'appli sans pseudo.
-- [ ] Lancement suivant : « Ravi de te revoir » avec le pseudo ; un clic ou une touche passe l'animation ; le logo rejoint l'en-tête.
-- [ ] « Lancer mon live » : OBS fermé puis ouvert, micro coupé (bouton « Activer »), clé manquante, puis « Passer en direct » et « Afficher Jeu ».
+## 0. Première ouverture
+- [ ] « Bienvenue », « Commencer », puis les 4 étapes. Aucune connexion n'est imposée.
+- [ ] Plateforme : la question des 1 000 abonnés apparaît pour TikTok et Twitch + TikTok ; « Non » propose Twitch.
+- [ ] Comptes : « Se connecter avec Twitch » (code, annulation, sans Internet). Pseudo, photo, clé, chat et followers arrivent seuls. Sans compte ni pseudo, « Continuer » l'explique.
+- [ ] Look : Relax Deluxe, HOLO VIP, Black and White, Team NGP et Girly s'affichent, sans vignette noire. Ambiances et « Tester la transition » fonctionnent.
+- [ ] Vérification : voix normale → « on t'entend bien » ; chuchotement → « à peine » ; micro coupé → « on ne t'entend pas ». L'image de la webcam bouge ; cache fermé → « image noire ».
+- [ ] « Préparer mon OBS » : OBS se ferme, se rouvre sur le profil LiveSetup, la clé y est, l'accueil s'affiche.
+
+## 1. Accueil de tous les jours
+- [ ] Au lancement suivant, l'accueil s'ouvre directement. Le logo de l'en-tête y ramène de partout.
+- [ ] Titre et catégorie : la modification est visible sur ta page Twitch en moins d'une minute.
+- [ ] Compte lié avec une version 1.x : l'autorisation est proposée, sans bloquer le live.
+- [ ] Changer de look puis « Lancer mon live » : OBS se met à jour une seule fois, puis le lancement s'ouvre.
+- [ ] Débrancher la webcam ou le micro : l'accueil le dit en moins de 10 s après un retour sur la fenêtre.
+- [ ] « Lancer mon live » : OBS fermé puis ouvert, micro coupé (bouton « Activer »), clé manquante, puis « Passer en direct ». Le Streamdeck s'ouvre tout seul et propose « Afficher Jeu ».
+- [ ] Fermer puis rouvrir LiveSetup pendant le live : l'accueil dit « Tu es en direct », le Streamdeck est ouvert.
 - [ ] TikTok par clé : « Récupérer ma clé sur TikTok », copier l'URL puis la clé ; LiveSetup revient devant et OBS reçoit la clé. Copier autre chose entre-temps est sans effet.
-- [ ] Étape 3 : l'image de la webcam bouge ; cache fermé → message « image noire ».
+- [ ] Une clé collée à la main n'est jamais remplacée par celle de Twitch. « Déconnecter » efface la clé venue de Twitch.
 
-## 1. Parcours en 4 étapes
-- [ ] Étape 1 : chaque cible se sélectionne ; la note TikTok apparaît pour TikTok et Twitch + TikTok.
-- [ ] Étape 2 : Relax Deluxe, HOLO VIP, Black and White, Team NGP et Girly s'affichent, sans vignette noire. Relax Deluxe, Black and White, Team NGP et Girly : les 4 ambiances et « Tester la transition » fonctionnent.
-- [ ] Étape 3 : voix normale → « on t'entend bien » ; chuchotement → « à peine » ; micro coupé → « on ne t'entend pas ».
-- [ ] Étape 4 : clé collée → « Clé enregistrée », jamais réaffichée.
-- [ ] « Préparer et lancer mon OBS » : OBS se ferme, se rouvre sur le profil LiveSetup, la clé y est.
-
-## 2. Guide de lancement
-- [ ] Le bouton « Guide » de l'en-tête et le lien de l'étape 4 l'ouvrent ; Échap le ferme.
-- [ ] Les points « détectés » suivent l'état réel (clé ajoutée, débit testé, OBS préparé).
-- [ ] Coche un point, ferme LiveSetup, rouvre-le : le point est toujours coché.
-- [ ] « Réinitialiser le guide » efface les coches, pas les clés ni le look.
-- [ ] « Tester ma config » OBS fermé, puis ouvert, puis avec le micro coupé : le bon point change, son bouton répare.
-- [ ] « Restaurer l'ancienne config » : OBS retrouve ses anciens profils et scènes.
+## 2. Aide
+- [ ] « Vérifier maintenant » OBS fermé, puis ouvert, puis avec le micro coupé : le bon point change, son bouton répare.
+- [ ] « Revenir en arrière » : OBS retrouve ses anciens profils et scènes.
+- [ ] Essais dans OBS : alerte, compte à rebours, zones TikTok (elles s'effacent au bout de 10 s).
 
 ## 3. Scènes automatiques
 - [ ] Lancer un jeu → scène de jeu. Le quitter → scène prévue par le style.
@@ -50,10 +52,10 @@ Pour les essais de live, utilise une clé de test ou un compte secondaire.
 - [ ] Pendant un live : le test est refusé.
 
 ## 3 quater. Chat dans OBS
-- [ ] « Préparer et lancer mon OBS » : la fenêtre « Chat Twitch » est à droite, lisible, sur ta chaîne ; tes autres fenêtres sont toujours là.
+- [ ] « Préparer mon OBS » : la fenêtre « Chat Twitch » est à droite, lisible, sur ta chaîne ; tes autres fenêtres sont toujours là.
 - [ ] La déplacer ou la fermer, préparer à nouveau : elle reste comme tu l'as laissée.
 - [ ] Écrire dans le chat après connexion à Twitch dans la fenêtre ; relancer OBS : toujours connecté.
-- [ ] Option coupée à l'étape 3, préparer : la fenêtre disparaît.
+- [ ] Option coupée dans « Mon matériel », préparer : la fenêtre disparaît.
 
 ## 4. Streamdeck
 - [ ] Délai réglé OBS fermé, puis OBS ouvert : même valeur.
@@ -75,11 +77,11 @@ Avatar
 - [ ] `%APPDATA%\LiveSetup\profile` ne contient que `avatar.webp` (64 Ko au plus) et `profile.json`.
 - [ ] Un `.txt` renommé en `.png`, un SVG, une image de plus de 20 Mo : refusés, l'ancienne photo reste.
 - [ ] Effacer `avatar.webp` à la main, relancer : les initiales reviennent.
-- [ ] Nom choisi à la main, puis pseudo changé à l'étape 2 : le nom reste. « Le même que sur mon stream » : il suit.
+- [ ] Nom choisi à la main, puis pseudo changé : le nom reste. « Le même que sur mon stream » : il suit.
 
 Jour / Nuit
 - [ ] Le cercle part du bouton, dure moins d'une demi-seconde, sans saccade ni flash.
-- [ ] En Jour, puis en Nuit : 4 étapes, Guide, Streamdeck, Historique, Mode Avancé, galerie des looks, pied de page.
+- [ ] En Jour, puis en Nuit : accueil, 4 étapes, Aide, Streamdeck, retour en arrière, Mode Avancé, galerie des looks, pied de page.
 - [ ] Relance à froid, Windows en clair puis en sombre : la fenêtre s'ouvre directement dans le bon thème.
 - [ ] Windows → Accessibilité → Effets d'animation désactivés : changement immédiat.
 

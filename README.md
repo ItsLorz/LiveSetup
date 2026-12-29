@@ -4,9 +4,9 @@
 
 # LiveSetup
 
-### Ton OBS prêt à streamer en 4 étapes.
+### Tu configures une fois. Tu lances ton live en un clic, tous les jours.
 
-Overlays animés, chat, alertes et qualité vidéo : LiveSetup règle tout à ta place.<br>
+Clé Twitch, overlays animés, chat, alertes et qualité vidéo : LiveSetup règle tout à ta place.<br>
 **Gratuit, en français, sans inscription.**
 
 [![Télécharger pour Windows](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-pour%20Windows-8B6CFF?style=for-the-badge)](https://github.com/ItsLorz/LiveSetup/releases/latest/download/LiveSetup-Setup.exe)
@@ -31,9 +31,9 @@ A) Fichier .mp4 de 10 Mo ou moins (le plus simple : la vidéo se lit dans le REA
 B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquable)
    [![Voir la démo](docs/screenshots/accueil.webp)](https://www.youtube.com/watch?v=IDENTIFIANT)
 -->
-<img src="docs/screenshots/accueil.webp" alt="LiveSetup : le choix du look avec son aperçu en direct, et le Streamdeck" width="900">
+<img src="docs/screenshots/accueil.webp" alt="L'accueil de LiveSetup : un grand bouton « Lancer mon live », le titre du live et les réglages" width="900">
 
-[**Les 4 étapes**](#en-4-étapes) · [**Les looks**](#5-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
+[**Au quotidien**](#au-quotidien) · [**Les 4 étapes**](#la-première-fois--4-étapes) · [**Les looks**](#5-looks-animés) · [**Le Streamdeck**](#le-streamdeck) · [**Installer**](#installation) · [**Aide**](#besoin-daide-)
 
 *Développé par **Lorzkr***
 
@@ -45,31 +45,41 @@ B) Vidéo plus lourde : YouTube, ou fichier joint à une Release (image cliquabl
 
 OBS est puissant, mais le régler prend des heures. LiveSetup détecte ton PC, crée tes scènes, branche ton chat et choisit la bonne qualité. **Tu n'as rien à configurer dans OBS**, et ton ancien OBS revient en 1 clic si tu changes d'avis.
 
-## En 4 étapes
+## Au quotidien
+
+Tu ouvres LiveSetup, tu vois « Tout est prêt », tu cliques sur **« Lancer mon live »**.
+
+- **OBS s'ouvre tout seul** sur tes scènes, avec tes derniers réglages et ta clé à jour.
+- **Ton titre et ta catégorie Twitch** se changent depuis l'accueil, sans ouvrir Twitch.
+- **Tout est vérifié avant** : compte, connexion, micro, caméra et scènes. S'il manque quelque chose, une phrase le dit et un bouton le répare.
+- **Rien n'est diffusé** avant que tu cliques sur « Passer en direct ».
+- **Le Streamdeck s'ouvre** dès que tu es en live, et te prévient si ton micro est coupé.
+
+## La première fois : 4 étapes
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/screenshots/etape-1.webp" alt="Étape 1 : choisir Twitch, TikTok ou les deux, puis son genre de stream" width="100%">
-<h4>1. Destination</h4>
+<img src="docs/screenshots/etape-1.webp" alt="Étape 1 : choisir Twitch, TikTok ou les deux" width="100%">
+<h4>1. Plateforme</h4>
 Twitch, TikTok ou les deux, puis ton genre de stream : FPS Compétitif, Just Chatting, Let's Play ou Live IRL.
 </td>
 <td width="50%" valign="top">
-<img src="docs/screenshots/etape-2.webp" alt="Étape 2 : choisir son look avec un aperçu en direct" width="100%">
-<h4>2. Look</h4>
-Choisis un look, mets tes couleurs et tes réseaux. L'aperçu montre exactement ce que verront tes viewers.
+<img src="docs/screenshots/etape-2.webp" alt="Étape 2 : le compte Twitch connecté et les alertes de dons" width="100%">
+<h4>2. Comptes</h4>
+Connecte Twitch : ta clé, ton pseudo, ton chat, tes alertes et tes followers se règlent tout seuls. Streamlabs et StreamElements en option, pour les dons.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/screenshots/etape-3.webp" alt="Étape 3 : micro, son du jeu, webcam et écran détectés" width="100%">
-<h4>3. Matériel</h4>
-Micro, son du jeu, webcam et écran sont détectés. Une case retire ta musique de la rediffusion Twitch.
+<img src="docs/screenshots/etape-3.webp" alt="Étape 3 : choisir son look avec un aperçu en direct" width="100%">
+<h4>3. Look</h4>
+Choisis un look. L'aperçu montre exactement ce que verront tes viewers. Couleurs, textes et réseaux sont dans « Personnaliser ».
 </td>
 <td width="50%" valign="top">
-<img src="docs/screenshots/etape-4.webp" alt="Étape 4 : checklist, test de connexion et lancement" width="100%">
-<h4>4. Lancement</h4>
-Ajoute ta clé une seule fois. Ta connexion est testée, la qualité se règle toute seule, et OBS s'ouvre en un clic.
+<img src="docs/screenshots/etape-4.webp" alt="Étape 4 : micro, webcam, écran et connexion vérifiés" width="100%">
+<h4>4. Vérification</h4>
+Micro, webcam, son du jeu et écran sont détectés, ta connexion est testée. LiveSetup prépare OBS, et c'est fini.
 </td>
 </tr>
 </table>
@@ -142,8 +152,10 @@ Les raccourcis marchent même en plein jeu.
 | 🎵 **Rediffusion sans musique** | Tes viewers entendent ta musique en direct, la rediffusion Twitch ne la garde pas |
 | 📱 **Twitch + TikTok ensemble** | 16:9 et 9:16 en même temps : les scènes verticales se créent toutes seules |
 | 🔴 **Lancer mon live** | Un bouton ouvre OBS, branche tes plateformes, vérifie micro et caméra. Un deuxième te met en direct |
+| 🔑 **Clé Twitch automatique** | Tu connectes ton compte, LiveSetup récupère ta clé et la garde à jour. Tu peux aussi la coller toi-même |
+| ✏️ **Titre et catégorie** | Ils se changent depuis l'accueil et partent tout de suite sur Twitch |
 | 🎥 **TikTok sans clé de stream** | Ton live passe par l'application officielle TikTok LIVE Studio : tu t'y connectes une seule fois. TikTok demande 1 000 abonnés pour passer en LIVE |
-| 🔑 **Clé TikTok reconnue** | Tu préfères ta clé ? Clique sur « Copier » dans la page TikTok, LiveSetup la reconnaît : rien à coller |
+| 📋 **Clé TikTok reconnue** | Tu préfères ta clé ? Clique sur « Copier » dans la page TikTok, LiveSetup la reconnaît : rien à coller |
 | 🔀 **Scènes automatiques** | Passe sur *Jeu* quand tu lances une partie, sans remplacer une scène que tu as choisie |
 | 🌍 **Multistream** | Twitch, YouTube, Kick et d'autres avec un seul encodage ([en savoir plus](docs/MULTISTREAM.md)) |
 | ↩️ **Retour en arrière** | Ton OBS est sauvegardé avant chaque changement et se restaure en 1 clic |
@@ -154,7 +166,7 @@ Il te faut **Windows 10 ou 11** et **OBS Studio** (testé avec la version 33 ; 3
 
 1. **Installe OBS** depuis [obsproject.com](https://obsproject.com/fr/download), ouvre-le une fois, puis ferme-le. Tu peux annuler son assistant : LiveSetup fait les réglages.
 2. **Télécharge** [**LiveSetup-Setup.exe**](https://github.com/ItsLorz/LiveSetup/releases/latest/download/LiveSetup-Setup.exe) et ouvre-le. Aucun droit administrateur n'est demandé.
-3. **Lance LiveSetup**, suis les 4 étapes, puis clique sur « Préparer et lancer mon OBS ».
+3. **Lance LiveSetup**, suis les 4 étapes, puis clique sur « Préparer mon OBS ».
 
 > [!IMPORTANT]
 > **Windows affiche « Windows a protégé votre ordinateur » ?**
@@ -184,15 +196,15 @@ Prends le fichier `.zip` dans la [dernière Release](https://github.com/ItsLorz/
 <details>
 <summary><b>Mettre à jour ou désinstaller</b></summary>
 
-- **Mettre à jour** : clique sur « Vérifier les mises à jour », en bas de LiveSetup (à partir de la v1.0.1). Tu peux aussi lancer le nouveau `LiveSetup-Setup.exe` par-dessus. Tes réglages sont gardés. Clique ensuite sur « Préparer et lancer mon OBS » (étape 4) pour que les overlays d'OBS soient mis à jour eux aussi.
+- **Mettre à jour** : clique sur « Vérifier les mises à jour », en bas de LiveSetup (à partir de la v1.0.1). Tu peux aussi lancer le nouveau `LiveSetup-Setup.exe` par-dessus. Tes réglages sont gardés. Les overlays d'OBS suivent à ton prochain « Lancer mon live ».
 - **Désinstaller** : *Paramètres Windows → Applications → LiveSetup*. Le programme, les raccourcis et le démarrage automatique sont retirés. Tes réglages, tes clés et tes sauvegardes d'OBS restent sur ton PC, sauf si tu coches « Supprimer les données de l'application ».
-- **Retrouver ton ancien OBS** : fais-le **avant** de désinstaller, avec l'Historique (l'horloge en haut à droite).
+- **Retrouver ton ancien OBS** : fais-le **avant** de désinstaller, avec **Aide**, puis « Revenir en arrière ».
 
 </details>
 
 ## Besoin d'aide ?
 
-- Le bouton **Guide**, en haut de LiveSetup, t'accompagne pas à pas et contient un dépannage.
+- Le bouton **Aide**, en haut de LiveSetup, vérifie ta config, répare ce qui peut l'être et contient un dépannage.
 - Pose ta question sur le [**Discord**](https://discord.gg/p2cSqDW8uQ).
 - Un bug ? [Remplis le formulaire](https://github.com/ItsLorz/LiveSetup/issues/new/choose). **Ne montre jamais ta clé de stream**, même sur une capture d'écran.
 - Les nouveautés de chaque version sont dans le [CHANGELOG](CHANGELOG.md).
@@ -204,7 +216,7 @@ Tout reste sur ton PC : pas de compte LiveSetup, pas de publicité, pas de stati
 - **Tes clés de stream** sont chiffrées avec ton compte Windows, envoyées uniquement à OBS ou au service de stream, et jamais exportées.
 - **Ton OBS** : LiveSetup ne modifie jamais `global.ini`, ni un profil ou une scène qu'il n'a pas créés, sauf si tu demandes une restauration ou une réinitialisation.
 - **Jamais en plein live** : LiveSetup ne ferme pas OBS pendant un stream ou un enregistrement.
-- **Connexion Twitch** (facultative) : en lecture seule, pour ton pseudo, ta photo et tes followers, ton mot de passe n'est jamais vu par LiveSetup, et l'autorisation est chiffrée sur ton PC.
+- **Connexion Twitch** (facultative) : elle sert à lire ton pseudo, ta photo, tes followers et ta clé de stream, et à changer ton titre et ta catégorie quand tu le demandes. LiveSetup ne voit jamais ton mot de passe. L'autorisation et la clé sont chiffrées sur ton PC et s'effacent avec « Déconnecter ».
 - **Dons** (facultatif) : ton jeton StreamElements ou Streamlabs est chiffré sur ton PC et envoyé seulement à ce service.
 - **Internet** ne sert qu'à lire le chat, recevoir tes dons si tu les as connectés et, si tu l'as autorisé, ton profil et tes follows Twitch, vérifier les mises à jour quand tu cliques sur le bouton, tester ta connexion (une fois Twitch en place : 13 Mo au plus de données aléatoires envoyées à Cloudflare) ou ta clé, ouvrir une page d'aide et télécharger un outil que tu as demandé.
 

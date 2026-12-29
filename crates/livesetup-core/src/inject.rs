@@ -372,7 +372,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
         let (id, note) = video::choose(inp.cfg.devices.webcam_device_id.as_deref(), &det.webcams, &det.harvested.webcams);
         devices.webcam = id;
         if let Some(n) = note {
-            r.warn("video.webcam.saved", n, Some("Choisis la caméra dans l'étape Matériel."));
+            r.warn("video.webcam.saved", n, Some("Choisis la caméra dans « Mon matériel »."));
         }
         match &devices.webcam {
             Some(id) => {
@@ -444,7 +444,7 @@ pub fn build_plan(inp: &PlanInput) -> Result<Plan> {
                 media.push((transition::FILE.into(), bytes));
                 has_transition = true;
             }
-            None => r.info("transition", "transition animée fabriquée au moment de « Préparer et lancer » ; à défaut, OBS garde son fondu"),
+            None => r.info("transition", "transition animée fabriquée au moment de « Préparer mon OBS » ; à défaut, OBS garde son fondu"),
         }
     }
     let widget_urls = secrets::widget_urls(inp.app);
@@ -869,7 +869,7 @@ fn apply_steps(
         };
         return Err(Error::Other(match back {
             Ok(()) => format!("injection annulée, état d'origine restauré ({e})"),
-            Err(b) => format!("injection annulée ({e}), et le retour à l'état d'origine a échoué ({b}). Ferme OBS puis restaure la sauvegarde {} depuis l'Historique", snap.id),
+            Err(b) => format!("injection annulée ({e}), et le retour à l'état d'origine a échoué ({b}). Ferme OBS puis restaure la sauvegarde {} avec « Aide », puis « Revenir en arrière »", snap.id),
         }));
     }
     let _ = store.prune(opts.keep_snapshots);

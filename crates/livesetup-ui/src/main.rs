@@ -320,7 +320,7 @@ async fn verify_obs(profile: String, collection: String, timeout_s: u64) -> R<Ve
             match attempt() {
                 Ok(v) => return Ok(v),
                 Err(WsError::Auth) => {
-                    return Ok(Verify { message: "OBS a refusé la connexion de LiveSetup : ferme OBS, puis relance « Préparer et lancer mon OBS ».".into(), ..Default::default() })
+                    return Ok(Verify { message: "OBS a refusé la connexion de LiveSetup : ferme OBS, puis ouvre LiveSetup, « Aide », puis « Préparer mon OBS ».".into(), ..Default::default() })
                 }
                 Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(1500)),
                 Err(_) => {
@@ -411,7 +411,7 @@ async fn set_auto_scenes(enabled: bool) -> R<()> {
         let app = AppPaths::detect().map_err(e)?;
         app.ensure().map_err(e)?;
         livesetup_core::live::set_scenes_manual(&app, !enabled).map_err(e)?;
-        // OBS jamais préparé : rien à piloter, le programme de fond démarrera avec « Préparer et lancer ».
+        // OBS jamais préparé : rien à piloter, le programme de fond démarrera avec « Préparer mon OBS ».
         let installed = inject::load_auto_context(&app).ok().flatten().is_some();
         if enabled && installed && process::daemon_pids().is_empty() {
             let exe = daemon_exe().filter(|p| p.exists()).ok_or("livesetup-daemon.exe introuvable à côté de LiveSetup.exe")?;
@@ -646,9 +646,6 @@ fn main() {
             daemon,
             set_auto_scenes,
             set_autostart,
-            guide::guide_load,
-            guide::guide_save,
-            guide::guide_reset,
             guide::guide_check,
             guide::guide_open_obs,
             open_folder,
@@ -691,6 +688,10 @@ fn main() {
             twitch::twitch_reopen,
             twitch::twitch_cancel,
             twitch::twitch_disconnect,
+            twitch::twitch_key,
+            twitch::twitch_channel,
+            twitch::twitch_set_channel,
+            twitch::twitch_categories,
             extras::easy_alerts_state,
             extras::easy_overlay_link,
             extras::easy_export_config,
@@ -762,7 +763,7 @@ mod tests {
             .filter(|p| p.extension().is_some_and(|x| x == "js"))
             .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()))
             .collect();
-        assert!(list.iter().any(|(n, _)| n == "guide.js"));
+        assert!(list.iter().any(|(n, _)| n == "home.js"));
         list
     }
 

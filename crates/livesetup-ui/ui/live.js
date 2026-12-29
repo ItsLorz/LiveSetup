@@ -10,8 +10,8 @@
 
   const REASON = {
     obs_closed: ['OBS n\'est pas ouvert', 'Ouvre OBS : le Streamdeck s\'allume tout seul.'],
-    ws_off: ['OBS n\'est pas encore pilotable', 'Lance une fois « Préparer et lancer mon OBS » (étape 4) : LiveSetup active le pilotage.'],
-    auth: ['OBS a refusé la connexion', 'Le mot de passe du pilotage a changé dans OBS : relance « Préparer et lancer mon OBS ».'],
+    ws_off: ['OBS n\'est pas encore pilotable', 'Ouvre « Aide », puis clique sur « Préparer mon OBS » : LiveSetup active le pilotage.'],
+    auth: ['OBS a refusé la connexion', 'Le mot de passe du pilotage a changé dans OBS : ouvre « Aide », puis clique sur « Préparer mon OBS ».'],
     unreachable: ['OBS ne répond pas encore', 'Attends qu\'il soit complètement ouvert…'],
     error: ['LiveSetup n\'arrive pas à lire l\'état d\'OBS', 'Nouvel essai chaque seconde. Si ça dure, ferme puis rouvre LiveSetup.'],
   };
@@ -43,6 +43,7 @@
       <div class="lv-on" id="lv-on" hidden>
         <div class="lv-health" id="lv-health"><i class="dot"></i><div><b></b><small></small></div><span class="lv-meta" id="lv-meta"></span></div>
         <div class="alert" id="lv-vert" hidden></div>
+        <div class="alert" id="lv-coach" hidden></div>
         <div class="deck" role="group" aria-label="Commandes du live">
           <button class="key k-live" id="lv-stream"><i class="lv-rec"></i><span></span></button>
           <button class="key" id="lv-mic">${ico('M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zm7 9a7 7 0 0 1-6 6.900V21h-2v-3.100A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z')}<span></span><kbd data-hk="mute"></kbd></button>
@@ -84,7 +85,6 @@
     if (!body || !L) return;
     paintKbd();
     if (!L.connected) { paintOff(L.reason); paintDelay(); paintHotkeys(false); return; }
-    if (L.streaming && window.Guide) Guide.mark('e-live');
     $('#lv-off', body).hidden = true;
     $('#lv-on', body).hidden = $('#lv-on2', body).hidden = false;
 
@@ -109,6 +109,8 @@
       const html = `${CHECK_ICONS.warn}<div><b>${h2[0]}</b><span>${h2[1]}</span><button type="button" class="btn small" data-vert="${h2[2]}">${h2[3]}</button></div>`;
       if (vt.innerHTML !== html) vt.innerHTML = html;
     }
+
+    paintCoach();
 
     // Boutons principaux
     const sb = $('#lv-stream', body);
@@ -141,6 +143,20 @@
     $('#lv-coll', body).title = L.managed ? '' : 'Tu n\'es pas sur la collection créée par LiveSetup : les boutons pilotent quand même les scènes affichées.';
     paintDelay();
     paintHotkeys(true);
+  }
+
+  // En direct, le seul point qui compte maintenant : micro coupé, ou écran d'attente encore affiché.
+  function paintCoach() {
+    const el = $('#lv-coach', body), sc = (a) => L.hotkeys_view.find((r) => r.action === a);
+    const game = sc('game'), key = L.hotkeys.enabled && game?.key;
+    const tip = !L.streaming ? null
+      : L.mic && L.mic_muted ? ['warn', 'Ton micro est coupé', 'Tes viewers ne t\'entendent pas.', 'mic', 'Activer mon micro']
+      : game?.scene && L.current === sc('starting')?.scene ? ['info', 'Tes viewers voient ton écran d\'attente', `Quand tu veux, affiche ton jeu${key ? ` (touche ${key})` : ''}.`, 'game', `Afficher « ${game.scene} »`] : null;
+    el.hidden = !tip;
+    if (!tip) return;
+    el.className = 'alert ' + tip[0];
+    const html = `${CHECK_ICONS[tip[0]]}<div><b>${esc(tip[1])}</b><span>${esc(tip[2])}</span><button type="button" class="btn small primary" data-coach="${tip[3]}">${esc(tip[4])}</button></div>`;
+    if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
   }
 
   // Délai du stream. OBS ne le lit qu'au lancement du live : le texte distingue toujours ce qui est
@@ -341,8 +357,10 @@
         if (L) { L.current = name; paint(); } // la touche s'allume au clic ; un refus d'OBS la rétablit
         return act(() => invoke('live_scene', { name }));
       }
+      const co = t.closest('[data-coach]')?.dataset.coach;
+      if (co === 'game') return act(() => invoke('live_scene', { name: L.hotkeys_view.find((r) => r.action === 'game').scene }), 'Ton jeu est à l\'écran. Bon live !');
+      if (co === 'mic' || t.closest('#lv-mic')) return act(() => invoke('live_toggle_mute'), (m) => (m ? 'Micro coupé' : 'Micro activé'));
       if (t.closest('#lv-delay-key')) { delayOpen = !delayOpen; return paintDelay(); }
-      if (t.closest('#lv-mic')) return act(() => invoke('live_toggle_mute'), (m) => (m ? 'Micro coupé' : 'Micro activé'));
       if (t.closest('#lv-cam')) return act(() => invoke('live_camera'), (on) => (on ? 'Caméra activée' : 'Caméra coupée, cadre compris'));
       const dl = t.closest('[data-delay]');
       if (dl) {
@@ -372,7 +390,7 @@
         vb.disabled = true;
         if (vb.dataset.vert === 'camera') return act(() => Easy.sendToStudio(), 'Image renvoyée à TikTok LIVE Studio.');
         const on = vb.dataset.vert === 'on';
-        return act(async () => { if (!(await invoke('live_vertical', { start: on }))) throw on ? 'TikTok n\'a pas démarré : change ta clé TikTok à l\'étape 4, puis réessaie.' : 'TikTok ne s\'est pas arrêté : arrête-le dans OBS, menu Docks → « Vertical ».'; }, on ? 'TikTok diffuse.' : 'TikTok est arrêté.');
+        return act(async () => { if (!(await invoke('live_vertical', { start: on }))) throw on ? 'TikTok n\'a pas démarré : change ta clé TikTok dans « Mes comptes », puis réessaie.' : 'TikTok ne s\'est pas arrêté : arrête-le dans OBS, menu Docks → « Vertical ».'; }, on ? 'TikTok diffuse.' : 'TikTok est arrêté.');
       }
       const ed = t.closest('[data-hk-edit]');
       if (ed) return startCapture(ed.dataset.hkEdit);
@@ -425,7 +443,7 @@
   }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#pill-live, #done-live')) openLive();
+    if (e.target.closest('#pill-live')) openLive();
   });
 
   window.Live = { open: openLive };

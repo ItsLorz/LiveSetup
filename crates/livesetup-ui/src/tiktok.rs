@@ -30,12 +30,12 @@ fn app() -> R<AppPaths> {
 fn connect(limit: Instant) -> R<ObsClient> {
     let install = detect::obs_install::detect().map(|i| i.install_dir);
     let o = ObsPaths::detect(install.as_deref()).map_err(e)?;
-    let w = o.websocket_config().filter(|w| w.enabled).ok_or("OBS n'est pas encore pilotable : relance « Préparer et lancer mon OBS ».")?;
+    let w = o.websocket_config().filter(|w| w.enabled).ok_or("OBS n'est pas encore pilotable : ouvre LiveSetup, « Aide », puis « Préparer mon OBS ».")?;
     let pw = if w.auth_required { w.password.as_deref() } else { None };
     loop {
         match ObsClient::connect(w.port, pw, Duration::from_secs(3)) {
             Ok(c) => return Ok(c),
-            Err(WsError::Auth) => return Err("OBS a refusé la connexion : ferme-le, puis relance « Préparer et lancer mon OBS ».".into()),
+            Err(WsError::Auth) => return Err("OBS a refusé la connexion : ferme-le, puis ouvre LiveSetup, « Aide », puis « Préparer mon OBS ».".into()),
             Err(_) if Instant::now() < limit => std::thread::sleep(Duration::from_millis(1000)),
             Err(_) => return Err("OBS ne répond pas encore : attends qu'il soit complètement ouvert, puis réessaie.".into()),
         }
@@ -72,7 +72,7 @@ pub struct VerticalCheck {
 pub async fn easy_vertical_check() -> R<VerticalCheck> {
     blocking(|| {
         let limit = Instant::now() + Duration::from_secs(20);
-        let expected = load_auto_context(&app()?).map_err(e)?.ok_or("Lance d'abord « Préparer et lancer mon OBS ».")?.scenes;
+        let expected = load_auto_context(&app()?).map_err(e)?.ok_or("Prépare d'abord OBS : « Aide », puis « Préparer mon OBS ».")?.scenes;
         let mut c = connect(limit)?;
         loop {
             // Le module se charge après la collection : on lui laisse le temps.
@@ -89,7 +89,7 @@ pub async fn easy_vertical_check() -> R<VerticalCheck> {
             if Instant::now() >= limit {
                 let message = match left {
                     None => "OBS n'a pas chargé le module vertical : ferme puis rouvre OBS, et vérifie à nouveau.".to_string(),
-                    Some(n) => format!("{n} scène(s) verticale(s) manquent dans OBS : relance « Préparer et lancer mon OBS »."),
+                    Some(n) => format!("{n} scène(s) verticale(s) manquent dans OBS : ouvre LiveSetup, « Aide », puis « Préparer mon OBS »."),
                 };
                 return Ok(VerticalCheck { ok: false, scenes: 0, message });
             }
@@ -208,7 +208,7 @@ pub async fn studio_state() -> R<StudioState> {
 
 /// OBS ouvert sur notre configuration, prêt à répondre.
 pub(crate) fn obs_ready(app: &AppPaths) -> R<ObsClient> {
-    let ac = load_auto_context(app).map_err(e)?.ok_or("Clique d'abord sur « Préparer et lancer mon OBS » (étape 4).")?;
+    let ac = load_auto_context(app).map_err(e)?.ok_or("Prépare d'abord OBS : « Aide », puis « Préparer mon OBS ».")?;
     let closed = process::obs_pids().is_empty();
     if closed {
         crate::guide::open_obs(app)?;

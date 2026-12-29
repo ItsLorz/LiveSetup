@@ -60,7 +60,7 @@ fn run(app: &AppPaths, p: Provider, tx: &Sender<Event>) {
         let note = match end {
             Err(Fail::Denied) => {
                 tips::mark_denied(app, p);
-                Some(format!("{} refuse le jeton : reconnecte-le dans LiveSetup (étape 4)", p.label()))
+                Some(format!("{} refuse le jeton : reconnecte-le dans LiveSetup, « Mes comptes »", p.label()))
             }
             Err(Fail::Other(e)) => Some(format!("dons {} : {e}", p.label())),
             Ok(()) => None,

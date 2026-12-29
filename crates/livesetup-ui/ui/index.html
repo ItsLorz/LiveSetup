@@ -16,41 +16,48 @@
 
   <!-- ── En-tête ─────────────────────────────────────────────────────────── -->
   <header class="top">
-    <div class="brand">
+    <button type="button" class="brand" id="btn-home" title="Accueil">
       <img class="logo" src="logo/logo.webp" alt="" draggable="false">
-      <div class="brand-txt"><b>LiveSetup</b><span>Ton stream prêt en 2 minutes</span></div>
-    </div>
+      <span class="brand-txt"><b>LiveSetup</b><span>Ton live en un clic</span></span>
+    </button>
     <div class="pills">
-      <button class="pill" id="btn-guide" data-guide title="Guide de lancement : tout préparer et tester, étape par étape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5C10.200 4.200 7.500 3.500 4 3.500a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c3.500 0 6 .7 8 2 2-1.300 4.500-2 8-2a1 1 0 0 0 1-1v-13a1 1 0 0 0-1-1c-3.500 0-6.200.7-8 2zm-7 0c2.500.1 4.500.7 6 1.700v10.600c-1.700-.8-3.700-1.200-6-1.300zm14 0v11c-2.300.1-4.300.5-6 1.300V7.200c1.500-1 3.500-1.600 6-1.700z"/></svg><span>Guide</span><em></em></button>
-      <button class="pill live-pill" id="pill-live" title="Streamdeck : le live, le micro, les scènes et le délai en une touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm11 0h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm11 0h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"/></svg><span>Streamdeck</span></button>
-      <span class="pill" id="pill-obs" title="État d'OBS Studio"><i class="dot"></i><span>OBS…</span></span>
-      <button class="pill" id="pill-ac" title="Changement de scène automatique quand tu lances ou quittes un jeu"><i class="dot"></i><span>Scènes auto</span></button>
-      <button class="icon-btn" id="btn-history" title="Historique : revenir à une configuration précédente" aria-label="Historique">
-        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-8.5 6H6a7 7 0 1 0 1.6-3.3L10 8H3V1l2.2 2.2A9 9 0 0 1 12 3zm-1 4h2v5.2l3.8 2.3-1 1.7L11 13.4z"/></svg>
-      </button>
+      <button class="pill live-pill" id="pill-live" hidden title="Streamdeck : le live, le micro, les scènes et le délai en une touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm11 0h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm11 0h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"/></svg><span>Streamdeck</span></button>
+      <button class="pill" id="btn-help" title="Vérifier ma config, dépanner, revenir en arrière"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1 11h2v2h-2zm1-8.500a3.500 3.500 0 0 1 1.700 6.560c-.5.280-.7.500-.7.940h-2c0-1.500.9-2.200 1.700-2.670a1.500 1.500 0 1 0-2.200-1.330h-2A3.500 3.500 0 0 1 12 6.500z"/></svg><span>Aide</span></button>
       <button class="sp-btn" id="btn-space" title="Profil, thème, réinitialisation" aria-label="Mon espace : profil, thème, réinitialisation"></button>
     </div>
   </header>
 
   <!-- ── Étapes ──────────────────────────────────────────────────────────── -->
   <nav class="stepper" id="stepper" aria-label="Étapes">
-    <button data-step="1"><i>1</i><span>Destination</span></button>
+    <button data-step="1"><i>1</i><span>Plateforme</span></button>
     <b class="sep"></b>
-    <button data-step="2"><i>2</i><span>Look</span></button>
+    <button data-step="2"><i>2</i><span>Comptes</span></button>
     <b class="sep"></b>
-    <button data-step="3"><i>3</i><span>Matériel</span></button>
+    <button data-step="3"><i>3</i><span>Look</span></button>
     <b class="sep"></b>
-    <button data-step="4"><i>4</i><span>Lancement</span></button>
+    <button data-step="4"><i>4</i><span>Vérification</span></button>
   </nav>
 
   <main id="views">
 
-    <!-- 1. Style & destination ---------------------------------------------- -->
+    <!-- Accueil de tous les jours (home.js) -------------------------------- -->
+    <section class="view home" data-view="home">
+      <div class="hm">
+        <div class="hm-hero" id="hm-hero">
+          <div class="hm-art" id="hm-art" aria-hidden="true"></div>
+          <div class="hm-main" id="hm-main" aria-live="polite"></div>
+        </div>
+        <div class="hm-issues" id="hm-issues" aria-live="polite"></div>
+        <div class="chan panel" id="hm-chan" hidden></div>
+        <div class="hm-tiles" id="hm-tiles"></div>
+      </div>
+    </section>
+
+    <!-- 1. Plateforme ------------------------------------------------------- -->
     <section class="view" data-view="1">
-      <div class="banner" id="installed-banner" hidden></div>
       <div class="head compact">
         <h1>Où veux-tu streamer&nbsp;?</h1>
-        <p>Choisis, LiveSetup règle tout le reste.</p>
+        <p class="only-setup">Quatre étapes, une seule fois. Ensuite, un clic suffit.</p>
       </div>
       <div class="dests" id="dests" role="radiogroup" aria-label="Destination">
         <button type="button" class="dest" data-dest="twitch" role="radio">
@@ -78,27 +85,48 @@
       <div class="presets" id="presets"></div>
     </section>
 
-    <!-- 2. Look ------------------------------------------------------------- -->
-    <section class="view look-view" data-view="2">
+    <!-- 2. Comptes ---------------------------------------------------------- -->
+    <section class="view" data-view="2">
+      <div class="head compact">
+        <h1>Tes comptes</h1>
+        <p>Connecte-les une fois : LiveSetup branche tout à ta place.</p>
+      </div>
+      <div class="accounts">
+        <div class="keys" id="keys"><div class="skeleton tall"></div></div>
+        <div class="panel alerts-card" id="alerts-card">
+          <div class="ac-head">
+            <h3>Dons, chat et alertes <span class="badge">Facultatif</span></h3>
+            <div class="seg" id="ac-mode" role="radiogroup" aria-label="Alertes et chat" hidden>
+              <button type="button" data-mode="auto" class="on">Automatique</button>
+              <button type="button" data-mode="custom" title="StreamElements, Streamlabs…">Mes propres liens</button>
+            </div>
+          </div>
+          <div id="ac-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Look ------------------------------------------------------------- -->
+    <section class="view look-view" data-view="3">
       <div class="look2">
         <aside class="look-side">
           <h2 class="sub first">Choisis ton look</h2>
           <div class="themes" id="themes"></div>
           <button type="button" class="link gallery-open" id="open-gallery">Voir les looks en grand</button>
           <form class="panel form" id="brand-form" autocomplete="off">
-            <div class="field"><span><label for="b-pseudo">Ton pseudo</label> <button type="button" class="link" id="pseudo-twitch" hidden>reprendre celui de Twitch</button></span>
-              <input id="b-pseudo" maxlength="40" placeholder="TonPseudo" spellcheck="false">
-            </div>
             <div class="field" id="palette-field" hidden><span>Ambiance</span>
               <div class="palettes" id="palettes" role="radiogroup" aria-label="Ambiance de couleurs"></div>
+            </div>
+            <details class="more" id="look-more">
+              <summary>Personnaliser</summary>
+            <div class="field"><span><label for="b-pseudo">Ton pseudo</label> <button type="button" class="link" id="pseudo-twitch" hidden>reprendre celui de Twitch</button></span>
+              <input id="b-pseudo" maxlength="40" placeholder="TonPseudo" spellcheck="false">
             </div>
             <div class="field"><span>Tes réseaux <small>affichés en rotation</small></span>
               <div id="socials"></div>
               <button type="button" class="btn small ghost" id="add-social">+ Ajouter un réseau</button>
             </div>
             <div class="chat-status" id="chat-status"></div>
-            <details class="more">
-              <summary>Plus d'options</summary>
               <div class="deluxe" id="deluxe">
                 <div class="field"><span>Barre d'objectif</span>
                   <div class="txt-group">
@@ -196,11 +224,15 @@
       </div>
     </section>
 
-    <!-- 3. Matériel --------------------------------------------------------- -->
-    <section class="view" data-view="3">
-      <div class="head compact">
+    <!-- 4. Vérification ----------------------------------------------------- -->
+    <section class="view" data-view="4">
+      <div class="head compact only-setup">
+        <h1>Dernière vérification</h1>
+        <p>Tout est détecté. Teste ton micro, puis LiveSetup prépare OBS.</p>
+      </div>
+      <div class="head compact only-edit">
         <h1>Ton matériel</h1>
-        <p>Tout est détecté. Vérifie juste ton micro.</p>
+        <p>Micro, webcam, son du jeu et écran montré à tes viewers.</p>
       </div>
       <div class="warns" id="hw-warns"></div>
       <div class="hw-grid">
@@ -237,43 +269,21 @@
             <div class="hw" id="hw-summary"></div>
           </details>
         </div>
+        <div class="hw-side">
         <div class="panel tester" id="tester">
           <div class="cam-box"><video id="cam-pv" autoplay muted playsinline></video><span id="cam-empty">Aperçu de ta webcam</span></div>
           <div class="vu" aria-label="Niveau du micro"><i id="vu-bar"></i></div>
           <p class="mini" id="media-msg">Parle : la barre doit passer au vert.</p>
           <button type="button" class="btn soft" id="test-media">Tester mon micro &amp; ma webcam</button>
         </div>
-      </div>
-    </section>
-
-    <!-- 4. Lancement -------------------------------------------------------- -->
-    <section class="view" data-view="4">
-      <div class="head compact">
-        <h1>Prêt à lancer</h1>
-        <p>Ton OBS actuel est sauvegardé d'abord : retour en arrière en 1 clic. <button type="button" class="link" data-guide="d">Première fois ?</button></p>
-      </div>
-      <div class="launch2">
-        <div class="panel checklist">
-          <h3>Ta checklist</h3>
-          <div id="checklist"><div class="skeleton"></div></div>
-          <div id="alerts"></div>
-        </div>
-        <div class="panel keys" id="keys"></div>
-        <div class="panel net-panel"><div class="net-test nc" id="net-test" aria-live="polite"></div></div>
-        <div class="panel alerts-card" id="alerts-card">
-          <div class="ac-head">
-            <h3>Chat et alertes</h3>
-            <div class="seg" id="ac-mode" role="radiogroup" aria-label="Alertes et chat" hidden>
-              <button type="button" data-mode="auto" class="on">Automatique</button>
-              <button type="button" data-mode="custom" title="StreamElements, Streamlabs…">Mes propres liens</button>
-            </div>
+          <div class="panel net-panel"><div class="net-test nc" id="net-test" aria-live="polite"></div></div>
+          <div class="panel checklist only-setup" id="todo-card">
+            <div id="checklist"></div>
+            <div id="alerts"></div>
           </div>
-          <div id="ac-body"></div>
         </div>
       </div>
-      <div class="go-zone">
-        <button class="link discreet" id="easy-rollback" hidden>Revenir à mon ancien OBS</button>
-      </div>
+      <p class="mini go-note only-setup">Ton OBS actuel est sauvegardé d'abord, et tes propres scènes ne sont pas touchées.</p>
       <details class="advanced panel" id="advanced">
         <summary>Mode Avancé</summary>
         <div class="adv-body">
@@ -308,39 +318,9 @@
     <section class="view" data-view="run">
       <div class="run panel">
         <div class="spinner-lg"></div>
-        <h1>On prépare ton OBS…</h1>
+        <h1 id="run-title">On prépare ton OBS…</h1>
         <ol class="steps" id="run-steps"></ol>
         <p class="hint">Si OBS te demande de confirmer sa fermeture, réponds dans OBS.</p>
-      </div>
-    </section>
-
-    <!-- Terminé ------------------------------------------------------------- -->
-    <section class="view" data-view="done">
-      <div class="finish">
-        <div class="burst"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
-        <h1 id="done-title">Ton OBS est prêt&nbsp;!</h1>
-        <p id="done-sub"></p>
-        <button class="btn primary big" data-golive><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Lancer mon live</button>
-        <div class="panel next" id="done-todo">
-          <h3>Il ne te reste que ça</h3>
-          <ol id="done-next"></ol>
-        </div>
-        <details class="more done-more"><summary>Plus d'options</summary>
-        <div class="obs-test" id="obs-test" hidden>
-          <span>Tester dans OBS</span>
-          <button class="btn ghost" data-obs="alert">Envoyer une alerte test</button>
-          <button class="btn ghost" data-obs="countdown" title="Visible sur la scène « Starting Soon » (avant le live)">Relancer le compte à rebours</button>
-          <button class="btn ghost" data-obs="safe" aria-pressed="false" title="Montre les zones que l'interface de TikTok recouvre">Afficher les zones sûres</button>
-        </div>
-        <div class="row">
-          <button class="btn ghost" id="done-rollback">Revenir à mon ancien OBS</button>
-          <button class="btn ghost" id="restart">Modifier ma configuration</button>
-          <button class="btn ghost" id="done-live">Ouvrir le Streamdeck</button>
-        </div>
-        <p class="hint" id="done-snap"></p>
-        <button class="link discreet" data-guide="e">Vérifier ma config avant de lancer</button>
-        <button class="link discreet" id="done-ms">Mode Avancé</button>
-        </details>
       </div>
     </section>
 
@@ -378,9 +358,9 @@
     </div>
     <div class="nav-btns" id="nav-btns">
       <button class="btn ghost" id="prev">Retour</button>
-      <button class="btn ghost" id="express" title="Look, micro et caméra réglés tout seuls : tu arrives directement au lancement">Choisir pour moi</button>
       <button class="btn primary" id="next">Continuer<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-      <button class="btn primary go" id="go" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Préparer et lancer mon OBS</button>
+      <button class="btn primary go" id="go" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Préparer mon OBS</button>
+      <button class="btn primary" id="save" hidden>Enregistrer</button>
     </div>
   </footer>
 </div>
@@ -388,7 +368,7 @@
 <!-- Test de connexion en cours, puis son résultat (connection.js) -->
 <aside class="net-card" id="net-card" role="status" inert></aside>
 
-<!-- Panneau latéral (historique / Auto-Context / Mode Avancé) -->
+<!-- Panneau latéral (aide, Streamdeck, historique, scènes automatiques, mon espace, Mode Avancé) -->
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
   <div class="drawer-head"><h2 id="drawer-title"></h2><button class="icon-btn" id="drawer-close" aria-label="Fermer">✕</button></div>
@@ -419,7 +399,7 @@
 <div class="modal" id="reset" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" hidden><div class="modal-card panel" id="reset-card"></div></div>
 
 <div class="modal gallery-modal" id="gallery-modal" hidden><iframe title="Galerie des looks"></iframe></div>
-<!-- Accueil : connexion Twitch au premier lancement, puis animation de retour (welcome.js) -->
+<!-- Premier lancement (welcome.js) -->
 <div class="hello" id="hello" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="cam-shape.js"></script>
@@ -442,6 +422,7 @@
 <script src="live.js"></script>
 <script src="golive.js"></script>
 <script src="multistream.js"></script>
-<script src="guide.js"></script>
+<script src="home.js"></script>
+<script src="help.js"></script>
 </body>
 </html>

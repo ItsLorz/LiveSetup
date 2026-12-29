@@ -1,7 +1,8 @@
 /* LiveSetup — « Lancer mon live » : un seul écran, du clic jusqu'au direct.
    LiveSetup ouvre OBS, affiche l'écran d'attente, branche Twitch et TikTok, vérifie micro et caméra.
    Il ne reste qu'un bouton : « Passer en direct ». Rien n'est diffusé avant ce clic.
-   Contient aussi la reprise de la clé TikTok sans rien coller (easy.js s'en sert à l'étape 4).
+   Une fois en direct, la fenêtre laisse la place au Streamdeck.
+   Contient aussi la reprise de la clé TikTok sans rien coller (easy.js s'en sert à l'étape « Comptes »).
    Utilise les utilitaires d'app.js ($, invoke, esc, toast, S, Easy…) et Live (live.js). */
 (function () {
   'use strict';
@@ -69,7 +70,7 @@
   const ask = () => new Promise((r) => { answer = r; });
 
   async function open() {
-    if (preparedFor() !== S.dest) return toast('Prépare d\'abord OBS pour cette plateforme : étape 4, « Préparer et lancer mon OBS ».');
+    if (preparedFor() !== S.dest) return Home.launch(); // OBS d'abord réglé pour cette plateforme
     if (S.busy) return toast('OBS est en cours de préparation : un instant.');
     const me = ++run;
     const gone = () => me !== run;
@@ -79,6 +80,7 @@
     steps.push(['check', 'Je vérifie ton micro et ta caméra']);
     at = 0;
     live = null;
+    problems = [];
     onTiktok = false;
     box.hidden = false;
     $('.app').inert = true;
@@ -104,13 +106,19 @@
         working();
         const k = steps[at][0];
         if (k === 'keys') {
+          // Clé relue chez Twitch : elle a pu y être changée. Sans réponse, la dernière connue sert.
+          if (tw && Twitch.linked()) await invoke('twitch_key').catch(() => {});
           // Multistream (Mode Avancé) : OBS diffuse vers le relais, les clés sont gérées là-bas.
           const o = await invoke('easy_apply_keys', { destination: dest, auto: true }).catch((e) => { if (/Mode Avancé/.test(e)) return { twitch: 'ok', tiktok: 'ok' }; throw e; });
           if (gone()) return;
-          if (tw && o.twitch !== 'ok') return failed('Il manque ta clé Twitch', o.twitch === 'missing' ? 'Tu l\'ajoutes une seule fois : elle reste chiffrée sur ce PC.' : o.twitch, [['key-twitch', 'Ajouter ma clé Twitch']]);
-          if (tk && !studio && o.tiktok !== 'ok') return failed('OBS n\'a pas reçu ta clé TikTok', o.tiktok === 'missing' ? 'Récupère-la sur la page de TikTok, puis reviens ici.' : o.tiktok === 'manual' ? 'OBS n\'est pas encore préparé pour cette clé : va à l\'étape 4 et clique une fois sur « Préparer et lancer mon OBS ».' : o.tiktok, [['retry', 'Réessayer'], ['launch', 'Aller à l\'étape 4']]);
+          if (tw && o.twitch !== 'ok') return failed('Il manque ta clé Twitch', o.twitch === 'missing' ? 'Connecte ton compte une seule fois : LiveSetup la récupère pour toi.' : o.twitch, [['key-twitch', 'Connecter Twitch']]);
+          if (tk && !studio && o.tiktok !== 'ok') return failed('OBS n\'a pas reçu ta clé TikTok', o.tiktok === 'missing' ? 'Récupère-la sur la page de TikTok, puis reviens ici.' : o.tiktok === 'manual' ? 'OBS n\'est pas encore préparé pour cette clé.' : o.tiktok, o.tiktok === 'manual' ? [['launch', 'Préparer mon OBS']] : [['retry', 'Réessayer']]);
         }
-        if (k === 'check') live = await invoke('live_state');
+        if (k === 'check') {
+          const rep = Help.check().catch(() => null); // en plus : connexion, scènes, webcam débranchée…
+          live = await invoke('live_state');
+          problems = ((await rep)?.checks ?? []).filter((c) => (c.level === 'warn' || c.level === 'fail') && !['mic', 'running', 'live', 'ws_open'].includes(c.id));
+        }
         if (gone()) return;
       }
       working();
@@ -118,17 +126,25 @@
       if (!gone()) ready();
     } catch (err) {
       if (gone()) return;
-      failed('Il manque une petite chose', String(err), [['retry', 'Réessayer'], ['wizard', 'Refaire ma configuration']]);
+      failed('Il manque une petite chose', String(err), [['retry', 'Réessayer'], ['launch', 'Préparer mon OBS']]);
     }
   }
 
   // ── Tout est prêt ──
+  let problems = []; // points repérés par la vérification complète, chacun avec son bouton
+  const fixes = () => (problems.length ? `<div class="gl-fix">${problems.map(Help.line).join('')}</div>` : '');
+  function title() {
+    const c = Home.channel;
+    return c ? `<p class="gl-chan"><span><b>${esc(c.title || 'Pas encore de titre')}</b><small>${esc(c.category.name || 'Aucune catégorie')}</small></span><button type="button" class="btn small" data-gl="title">Modifier</button></p>` : '';
+  }
   const mark = (ok, label, fix) => `<li class="${ok ? 'ok' : 'warn'}">${CHECK_ICONS[ok ? 'ok' : 'warn']}<span>${label}</span>${fix || ''}</li>`;
+  // Webcam choisie puis débranchée : OBS la croit active, mais l'image est noire.
+  const camLost = () => { const id = S.cfg.devices.webcam_device_id; return !!id && !!S.det && !camFound(S.det.webcams ?? [], id); };
   function checks() {
     const l = live || {};
     return `<ul class="gl-checks">
       ${mark(l.mic && !l.mic_muted, !l.mic ? 'Aucun micro dans OBS' : l.mic_muted ? 'Ton micro est coupé' : 'Micro activé', l.mic && l.mic_muted ? '<button type="button" class="btn small" data-gl="mic">Activer</button>' : '')}
-      ${typeof l.webcam === 'boolean' ? mark(l.webcam, l.webcam ? 'Caméra activée' : 'Ta caméra est coupée', l.webcam ? '' : '<button type="button" class="btn small" data-gl="cam">Activer</button>') : ''}
+      ${typeof l.webcam === 'boolean' && camLost() ? mark(false, 'Ta webcam n\'est pas branchée') : typeof l.webcam === 'boolean' ? mark(l.webcam, l.webcam ? 'Caméra activée' : 'Ta caméra est coupée', l.webcam ? '' : '<button type="button" class="btn small" data-gl="cam">Activer</button>') : ''}
       ${S.dest !== 'tiktok' && twitchChannel() ? mark(true, `Chat de ${esc(twitchChannel())} branché`) : ''}
     </ul>`;
   }
@@ -138,7 +154,7 @@
   function ready() {
     if (onlyStudio()) return tiktok();
     const both = viaStudio() && Easy.access() !== 'non';
-    show(`${head('Tout est prêt', `Regarde ton image dans OBS, puis lance. Tes viewers verront d'abord ton écran d'attente${S.dest === 'both' && !viaStudio() ? ', sur Twitch et TikTok' : ''}.`)}${checks()}
+    show(`${head(problems.length ? 'Presque prêt' : 'Tout est prêt', `Regarde ton image dans OBS, puis lance. Tes viewers verront d'abord ton écran d'attente${S.dest === 'both' && !viaStudio() ? ', sur Twitch et TikTok' : ''}.`)}${title()}${checks()}${fixes()}
       <button type="button" class="gl-go" data-gl="go" data-main><i></i>${viaStudio() ? 'Passer en direct sur Twitch' : 'Passer en direct'}</button>
       ${both ? '<p class="mini gl-note">TikTok vient juste après.</p>' : ''}`, 'ready');
   }
@@ -207,7 +223,7 @@
       TtKey.fresh = false;
       onAir(me, all);
     } catch (err) {
-      if (me === run) failed('Le live n\'a pas démarré', String(err), [['retry', 'Réessayer'], ...(S.dest !== 'tiktok' ? [['key-twitch', 'Changer ma clé Twitch']] : [])]);
+      if (me === run) failed('Le live n\'a pas démarré', String(err), [['retry', 'Réessayer'], ...(S.dest !== 'tiktok' ? [['accounts', 'Voir mes comptes']] : [])]);
     } finally { busy = false; }
   }
 
@@ -215,15 +231,13 @@
   async function onAir(me, all = true) {
     if (!live) live = await invoke('live_state').catch(() => null);
     if (me !== run) return;
-    if (window.Guide) Guide.mark('e-live');
-    const row = (a) => live?.hotkeys_view.find((r) => r.action === a);
-    const next = row('game')?.scene, k = live?.hotkeys?.enabled && row('game')?.key;
     const more = viaStudio() && S.dest === 'both' && !onTiktok && Easy.access() !== 'non';
-    const title = more ? 'Tu es en live sur Twitch !' : 'Tu es en live !';
-    const sub = !all ? 'Twitch diffuse, mais pas TikTok : ouvre le Streamdeck pour le relancer.' : more ? 'Tes viewers voient ton écran d\'attente. On ajoute TikTok ?' : `Tes viewers voient ton écran d'attente. Dès que tu veux, affiche ton jeu${k ? ` (touche ${esc(k)})` : ''}.`;
-    const game = next && all, main = more ? btn('tk', 'Ajouter TikTok', true) : '';
-    show(`<div class="gl-air"><i></i>EN DIRECT</div>${head(title, sub)}
-      <div class="gl-acts">${main}${game ? `<button type="button" class="btn ${more ? 'ghost' : 'primary'}" data-gl="game" data-scene-name="${esc(next)}"${more ? '' : ' data-main'}>Afficher « ${esc(next)} »</button>` : ''}${more ? '' : btn('deck', 'Ouvrir le Streamdeck', !game)}</div>`, 'air');
+    const sub = !all ? 'Twitch diffuse, mais pas encore TikTok : tu peux le relancer dans le Streamdeck.' : more ? 'Tes viewers voient ton écran d\'attente. On ajoute TikTok ?' : 'Bon live ! Ton Streamdeck s\'ouvre.';
+    show(`<div class="gl-air"><i></i>EN DIRECT</div>${head(more ? 'Tu es en live sur Twitch !' : 'Tu es en live !', sub)}
+      ${more ? `<div class="gl-acts">${btn('tk', 'Ajouter TikTok', true)}${btn('deck', 'Plus tard')}</div>` : ''}`, 'air');
+    if (more) return;
+    await sleep(all ? 1900 : 3200); // le temps de lire
+    if (me === run) { close(); Live.open(); }
   }
 
   function close() {
@@ -250,9 +264,10 @@
     if (x === 'retry') return open();
     if (x === 'keep' || x === 'to-studio') { TtKey.stop(); const a = answer; answer = null; return a && a(x === 'keep' ? 'keep' : 'studio'); }
     if (x === 'go') return start();
-    if (x === 'wizard') { close(); return goStep(1, true); }
-    if (x === 'launch') { close(); return goStep(4, true); }
-    if (x === 'key-twitch') { close(); await goStep(4, true); return Easy.doAction('connect_twitch'); }
+    if (x === 'launch') { close(); if (await Easy.prepare()) open(); return; }
+    if (x === 'accounts') { close(); return editStep(STEP.accounts); }
+    if (x === 'key-twitch') { close(); await Easy.doAction('connect_twitch'); if (!S.step && Twitch.state?.key) open(); return; }
+    if (x === 'title') { close(); return Home.editChannel(); }
     if (x === 'get-studio') return invoke('easy_open_help', { which: 'tiktok-studio' }).catch((err) => toast(String(err), 'bad'));
     if (x === 'deck') { close(); return Live.open(); }
     if (x === 'acc-oui' || x === 'acc-non') { Easy.setAccess(x.slice(4)); return tiktok(); }
@@ -262,12 +277,11 @@
     if (x === 'tk-added') { try { localStorage.setItem(DONE_ONCE, '1'); } catch { /* remontré la prochaine fois */ } return lastClick(); }
     if (x === 'tk-live') { onTiktok = true; return onAir(run); }
     if (x === 'air') return onAir(run);
-    if (x === 'to-twitch') { close(); Easy.setDest('twitch'); return goStep(1, true); }
+    if (x === 'to-twitch') { close(); await Easy.setDest('twitch'); return Home.launch(); }
     b.disabled = true;
     try {
       if (x === 'mic') { await invoke('live_toggle_mute'); return refreshChecks(); }
       if (x === 'cam') { await invoke('live_camera'); return refreshChecks(); }
-      if (x === 'game') { await invoke('live_scene', { name: b.dataset.sceneName }); toast('Ton jeu est à l\'écran. Bon live !', 'good'); close(); return Live.open(); }
     } catch (err) { toast(String(err), 'bad'); } finally { b.disabled = false; }
   });
   addEventListener('keydown', (e) => {
@@ -275,7 +289,16 @@
     e.stopImmediatePropagation();
     close();
   }, true);
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-golive]')) open(); });
+  // Réparer un point sans quitter la fenêtre quand c'est possible ; sinon l'écran voulu s'ouvre à sa place.
+  box.addEventListener('click', async (e) => {
+    const act = e.target.closest('.gl-fix [data-act]')?.dataset.act;
+    if (!act) return;
+    const stay = ['send_keys', 'start_background', 'install_studio', 'install_obs'].includes(act);
+    if (!stay) close();
+    await Easy.doAction(act);
+    if (stay && !box.hidden && !busy) open();
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-golive]')) Home.launch(); });
 
   window.GoLive = { open };
 })();

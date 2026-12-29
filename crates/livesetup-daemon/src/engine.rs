@@ -657,7 +657,7 @@ impl<F: Fn(Ui)> Engine<F> {
                 if self.ctx.is_none() {
                     "LiveSetup — OBS pas encore préparé".into()
                 } else if self.auth_block.is_some() {
-                    "LiveSetup — OBS refuse la connexion : relance « Préparer et lancer mon OBS »".into()
+                    "LiveSetup — OBS refuse la connexion : ouvre LiveSetup, « Aide », puis « Préparer mon OBS »".into()
                 } else {
                     "LiveSetup — OBS non connecté".into()
                 },

@@ -43,9 +43,11 @@ const credit = (id, text) => (CREDITS[id] ? esc(text).replace(CREDITS[id], (n) =
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.16, 1, .3, 1)';
 
+// Les quatre étapes de la première configuration. Depuis l'accueil, chacune s'ouvre aussi seule (S.edit).
+const STEP = { dest: 1, accounts: 2, look: 3, check: 4 };
 const S = {
   info: null, status: null, det: null, cfg: null, presets: [], themes: [],
-  preset: null, step: 1, plan: null, busy: false, pvEl: 'scene', pvVer: 0, thumbVer: 0,
+  preset: null, step: 0, edit: false, plan: null, busy: false, pvEl: 'scene', pvVer: 0, thumbVer: 0,
   dest: 'twitch', pvFmt: 'horizontal', easy: null,
 };
 // Hooks du parcours débutant (easy.js).
@@ -105,7 +107,7 @@ document.addEventListener('keydown', (e) => {
 // Tab reste dans la fenêtre ouverte (sinon le focus part derrière le voile).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
-  const box = $$('.modal').find((m) => !m.hidden) ?? ($('#drawer').classList.contains('on') ? $('#drawer') : null);
+  const box = $$('.modal').findLast((m) => !m.hidden) ?? ($('#drawer').classList.contains('on') ? $('#drawer') : null);
   if (!box) return;
   const items = $$('button, input, select, textarea, summary, a[href]', box).filter((x) => !x.disabled && x.offsetParent);
   if (!items.length) return;
@@ -132,7 +134,7 @@ function frame(src, w, h, style = '') {
   return `<iframe sandbox="allow-scripts" tabindex="-1" aria-hidden="true" loading="lazy" src="${esc(src)}" data-w="${w}" data-h="${h}" style="${style}"></iframe>`;
 }
 
-// ── Statut (OBS, Auto-Context) ────────────────────────────────────────────
+// ── Statut (OBS, scènes automatiques) ────────────────────────────────────────────
 async function refreshStatus() {
   try { S.status = await invoke('status'); } catch (e) { return; }
   paintStatus();
@@ -145,26 +147,17 @@ function paintStatus() {
   const k = JSON.stringify([st, S.preset, S.step]);
   if (k === statusKey) return;
   statusKey = k;
-  const obs = $('#pill-obs');
-  if (!st.obs_installed) {
-    obs.innerHTML = '<i class="dot live"></i><span>OBS à installer</span>';
-  } else {
-    obs.innerHTML = `<i class="dot ${st.obs_running ? 'ok' : ''}"></i><span>OBS ${st.obs_running ? 'ouvert' : 'fermé'}</span>`;
-    obs.title = `OBS Studio ${st.obs_version ?? ''}`;
-  }
-  const [dot, , short] = AC_STATE[acState()];
-  $('#pill-ac').innerHTML = `<i class="dot ${dot}"></i><span>Scènes auto : ${short}</span>`;
+  $('#pill-live').hidden = !st.installed_preset;
   $('#opt-ac').checked = !st.scenes_manual;
   // Panneau ouvert et état changé ailleurs (icône de la barre des tâches) : il suit.
   if (acBody && acKey !== acKeyOf()) renderAutoContext(acBody);
-  renderInstalledBanner();
-  if (window.Guide && S.preset) Guide.sync();
+  if (S.preset) Home.paint();
 }
 // Trois états distincts : le programme de fond peut tourner avec les scènes automatiques en pause.
 const AC_STATE = {
-  on: ['ok', 'Scènes automatiques actives', 'actives'],
-  paused: ['warn', 'Scènes automatiques en pause', 'en pause'],
-  off: ['', 'Scènes automatiques arrêtées', 'arrêtées'],
+  on: ['ok', 'Scènes automatiques actives'],
+  paused: ['warn', 'Scènes automatiques en pause'],
+  off: ['', 'Scènes automatiques arrêtées'],
 };
 const acState = () => (!S.status?.daemon_running ? 'off' : S.status.scenes_manual ? 'paused' : 'on');
 let acBody = null, acKey = '';
@@ -182,12 +175,12 @@ setInterval(() => { if (document.visibilityState === 'visible' && !S.busy) refre
 window.addEventListener('focus', () => { if (!S.busy) refreshStatus(); });
 
 // ── Navigation ────────────────────────────────────────────────────────────
-// Hors des étapes 2 et 4, aucun aperçu ne tourne : les iframes (et leur rendu 3D) sont retirées.
+// Hors des écrans qui en montrent un, aucun aperçu ne tourne : les iframes (et leur rendu 3D) sont retirées.
 // Retirées une par image, après le glissement : détruites d'un bloc, elles le faisaient saccader.
 let relTimer = 0;
 function releasePreviews(id) {
   clearTimeout(relTimer);
-  if (id !== 2) {
+  if (id !== STEP.look) {
     thumbHover = null;
     S.thumbVer++; // arrête le chargement des vignettes encore en attente
     const step = () => {
@@ -198,12 +191,13 @@ function releasePreviews(id) {
     };
     relTimer = setTimeout(step, 560);
   }
+  if (id !== 'home') setTimeout(() => { const a = $('#hm-art'); if (a.firstChild && $('.view.on')?.dataset.view !== 'home') { ro.unobserve(a); a.innerHTML = ''; } }, 560);
   const st = $('#ac-stage');
-  if (id !== 4 && st) { ro.unobserve(st); st.innerHTML = ''; st.hidden = true; }
+  if (id !== STEP.accounts && st) { ro.unobserve(st); st.innerHTML = ''; st.hidden = true; }
 }
 
 // L'étape sortante s'efface d'un côté, la suivante arrive de l'autre. Rien ne bloque la page.
-const ORDER = ['1', '2', '3', '4', 'run', 'done'];
+const ORDER = ['home', '1', '2', '3', '4', 'run'];
 function slide(from, to) {
   if (CALM.matches) return;
   const dir = ORDER.indexOf(to.dataset.view) < ORDER.indexOf(from.dataset.view) ? -1 : 1;
@@ -219,50 +213,66 @@ function showView(id) {
   if (from && from !== to) slide(from, to);
   to.scrollTop = 0;
   const wizard = typeof id === 'number';
+  if (!wizard) S.edit = false;
+  S.step = wizard ? id : 0;
   $('#nav-btns').style.display = wizard ? '' : 'none';
-  $('#stepper').style.visibility = id === 'noobs' || id === 'error' ? 'hidden' : 'visible';
+  $('.app').classList.toggle('nosteps', !wizard || S.edit);
+  $('.app').classList.toggle('editing', S.edit);
   if (wizard) {
-    S.step = id;
     $$('#stepper button').forEach((b) => {
       const n = +b.dataset.step;
       b.classList.toggle('on', n === id);
       b.classList.toggle('done', n < id);
     });
     $$('#stepper .sep').forEach((s, i) => s.classList.toggle('done', i + 1 < id));
-    $('#prev').style.visibility = id > 1 ? 'visible' : 'hidden';
-    $('#next').hidden = id === 4;
-    $('#go').hidden = id !== 4;
-    $('#express').hidden = id !== 1;
+    $('#prev').hidden = S.edit || id === STEP.dest;
+    $('#next').hidden = S.edit || id === STEP.check;
+    $('#go').hidden = S.edit || id !== STEP.check;
+    $('#save').hidden = !S.edit;
   }
   $$('#stepper button').forEach((b) => { b.disabled = !wizard || S.busy; });
 }
 
-// `force` : réaffiche l'étape même si elle est déjà la dernière visitée (retour de l'écran final).
-async function goStep(n, force = false) {
-  if (S.busy || (n === S.step && !force)) return;
-  if (S.step === 3 && Easy.stopMedia) Easy.stopMedia();
-  if (S.step === 1 || S.step === 2 || S.step === 3) {
-    readBrand();
-    readDevices();
-    const linked = linkChannel();
-    if (!(await saveCfg())) return;
-    if (linked) toast(`Chat et alertes branchés sur twitch.tv/${linked}. Ta chaîne a un autre nom ? Change-la à l'étape 4.`, 'good');
-  }
+// Quitte l'étape affichée en enregistrant ses choix. `false` : il manque quelque chose, on y reste.
+async function leaveStep(forward) {
+  const from = S.step;
+  if (!from) return true;
+  if (from === STEP.check) Easy.stopMedia();
+  // Sans pseudo, le stream afficherait « MonPseudo ».
+  if (from === STEP.accounts && forward && !Easy.checkName()) return false;
+  readBrand();
+  if (from === STEP.check) readDevices();
+  const linked = from === STEP.dest ? '' : linkChannel();
+  if (!(await saveCfg())) return false;
+  if (linked) toast(`Chat et alertes branchés sur twitch.tv/${linked}.`, 'good');
+  return true;
+}
+async function goStep(n) {
+  if (S.busy || n === S.step || !(await leaveStep(n > S.step))) return;
   showView(n);
-  if (n === 1 && Easy.enterDest) Easy.enterDest();
-  if (n === 2) enterLook();
-  if (n === 3) { renderVod(); if (Date.now() - detectedAt > 5000) detectHardware(); }
-  if (n === 4 && Easy.enterLaunch) await Easy.enterLaunch();
+  if (n === STEP.dest) Easy.enterDest();
+  if (n === STEP.accounts) await Easy.enterAccounts();
+  if (n === STEP.look) enterLook();
+  if (n === STEP.check) {
+    renderVod();
+    if (Date.now() - detectedAt > 5000) detectHardware();
+    await Easy.enterCheck();
+  }
+}
+// Depuis l'accueil : une seule étape s'ouvre, « Enregistrer » y ramène.
+async function editStep(n) {
+  if (S.busy) return;
+  closeDrawer();
+  if (!S.status?.installed_preset) return goStep(n); // configuration pas encore faite : le parcours normal
+  if (S.step && !(await leaveStep(false))) return;
+  S.step = 0;
+  S.edit = true;
+  await goStep(n);
 }
 $('#next').addEventListener('click', () => goStep(S.step + 1));
-// Un seul clic depuis l'accueil : matériel, look et qualité sont déjà choisis, il ne reste que l'étape 4.
-$('#express').addEventListener('click', async (e) => {
-  const b = e.currentTarget;
-  b.disabled = true;
-  try { await detectHardware(); await goStep(4); } finally { b.disabled = false; }
-  if (S.step === 4) toast('Look, micro et caméra choisis pour toi. Tu peux tout changer aux étapes 2 et 3.', 'good');
-});
 $('#prev').addEventListener('click', () => goStep(S.step - 1));
+$('#save').addEventListener('click', async () => { if (!S.busy && (await leaveStep(true))) Home.show(); });
+$('#btn-home').addEventListener('click', async () => { if (S.status?.installed_preset && !S.busy && $('.view.on')?.dataset.view !== 'home' && (await leaveStep(false))) Home.show(); });
 $$('#stepper button').forEach((b) => b.addEventListener('click', () => goStep(+b.dataset.step)));
 
 async function saveCfg() {
@@ -289,9 +299,8 @@ $('#presets').addEventListener('click', (e) => {
   $$('.preset').forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b); });
   if (Easy.refresh) Easy.refresh(); // le débit dépend du style
 });
-$('#presets').addEventListener('dblclick', (e) => { if (e.target.closest('.preset')) goStep(2); });
 
-// Plateforme pour laquelle OBS a été préparé : notée à chaque « Préparer et lancer » (easy.js). Configuration
+// Plateforme pour laquelle OBS a été préparé : notée à chaque préparation (easy.js). Configuration
 // plus ancienne : le format dit si c'est TikTok seul, sinon c'est la destination enregistrée à l'ouverture.
 const PREPARED = 'livesetup.prepare-pour';
 function preparedFor(dest) {
@@ -303,28 +312,36 @@ function preparedFor(dest) {
   } catch { /* stockage indisponible */ }
   return vert ? 'tiktok' : S.openedFor === 'both' ? 'both' : 'twitch';
 }
-function renderInstalledBanner() {
-  const st = S.status, b = $('#installed-banner');
-  const p = st && S.presets.find((x) => x.id === baseId(st.installed_preset));
-  if (!p) { b.hidden = true; return; }
-  b.hidden = false;
-  b.classList.remove('hero');
-  const fmt = /-vertical$/.test(st.installed_preset) ? ' (vertical)' : '';
-  if (st.overlays_outdated) {
-    b.innerHTML = `${CHECK_ICONS.warn}<span><b>LiveSetup a été mis à jour.</b> Clique sur « Préparer et lancer mon OBS » à l'étape 4 pour mettre OBS à jour aussi.</span>`;
-    return;
-  }
-  // Déjà préparé pour cette destination : le live est à un clic, sans repasser par les étapes.
-  if (preparedFor() !== S.dest) {
-    b.innerHTML = `${CHECK_ICONS.ok}<span>OBS est prêt avec <b>${esc(p.name)}${fmt}</b>. Pour changer de plateforme, continue jusqu'à l'étape 4.</span>`;
-    return;
-  }
-  b.classList.add('hero');
-  const where = { twitch: 'Twitch', tiktok: 'TikTok', both: 'Twitch + TikTok' }[S.dest];
-  b.innerHTML = `<span><b>Ton stream est prêt</b><small>${esc(`${where} · ${p.name}`)}</small></span><button type="button" class="btn primary big" data-golive><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Lancer mon live</button>`;
+// Réglages écrits dans OBS à la dernière préparation. S'ils ont changé depuis, « Lancer mon live » les y
+// met d'abord. Les nombres de followers n'en font pas partie : ils suivent tout seuls.
+const WRITTEN = 'livesetup.dans-obs';
+function canon(v) {
+  if (Array.isArray(v)) return v.map(canon);
+  if (!v || typeof v !== 'object') return v ?? null;
+  return Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] != null && v[k] !== '').map((k) => [k, canon(v[k])]));
+}
+function written() {
+  const c = S.cfg, b = { ...c.branding, socials: c.branding.socials.filter((s) => s.handle.trim()), goal: { ...c.branding.goal, current: 0, tiktok_current: 0 } };
+  return JSON.stringify(canon([S.preset, b, c.audio_mapping, c.devices, c.vod_safe, c.hide_chat_dock, c.auto_quality, c.tiktok_studio]));
+}
+/** `true` : OBS vient d'être préparé ; `false` : à refaire ; `null` : on ne sait plus (retour en arrière). */
+function markWritten(ok) {
+  try { if (ok === null) localStorage.removeItem(WRITTEN); else localStorage.setItem(WRITTEN, ok ? written() : '-'); } catch { /* stockage indisponible */ }
+}
+/** Pourquoi OBS doit être préparé à nouveau : `update` | `dest` | `changes`, sinon ''. */
+function outdated() {
+  const st = S.status;
+  if (!st?.installed_preset) return 'first';
+  if (preparedFor() !== S.dest) return 'dest';
+  if (st.overlays_outdated) return 'update';
+  try {
+    const was = localStorage.getItem(WRITTEN);
+    if (was === null) { localStorage.setItem(WRITTEN, written()); return ''; } // configuration d'une version plus ancienne
+    return was === written() ? '' : 'changes';
+  } catch { return ''; }
 }
 
-// ── 2. Look ───────────────────────────────────────────────────────────────
+// ── 3. Look ───────────────────────────────────────────────────────────────
 const BRAND_TEXT = ['pseudo', 'starting_title', 'starting_subtitle', 'brb_title', 'brb_subtitle', 'ending_title', 'ending_subtitle', 'font'];
 const LOOK_TEXTS = BRAND_TEXT.slice(1, 7); // même ordre que ThemeInfo.texts
 const BRAND_COLORS = ['accent', 'accent2', 'background'];
@@ -424,7 +441,7 @@ function thumbPause(btn, paused) {
   if (f && f.contentWindow) f.contentWindow.postMessage({ livesetup: { method: 'setPaused', args: [paused] } }, '*');
 }
 function renderThemes() {
-  if (S.step !== 2) return; // rendu différé arrivé après un changement d'étape
+  if (S.step !== STEP.look) return; // rendu différé arrivé après un changement d'étape
   $$('.thumb').forEach((el) => ro.unobserve(el));
   S.thumbVer++;
   $('#themes').innerHTML = S.themes.map((t) => `
@@ -533,7 +550,7 @@ const HUD_GHOSTS = [['killfeed', [0.76, 0.04, 0.225, 0.13]]]
   .map(([n, r]) => `<i class="ghost" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%">${n}</i>`).join('');
 
 function renderPreview() {
-  if (S.step !== 2) return; // rendu différé arrivé après un changement d'étape
+  if (S.step !== STEP.look) return; // rendu différé arrivé après un changement d'étape
   const th = S.cfg.branding.theme, v = ++S.pvVer, c = $('#pv-canvas'), vert = vertical();
   const [cw, ch] = vert ? [1080, 1920] : [1920, 1080];
   const src = (f, demo) => `${OV}/${th}/${f}.html?v=${v}${demo ? '&demo' : ''}${vert ? '&fmt=v' : ''}`;
@@ -658,7 +675,7 @@ function noChannel(on) {
   return false;
 }
 // Sans chaîne, le chat et les alertes restent vides : le pseudo sert de chaîne par défaut dès qu'on
-// streame sur Twitch (visible et modifiable aux étapes 2 et 4). Renvoie la chaîne ajoutée, sinon ''.
+// streame sur Twitch (visible et modifiable dans « Mes comptes »). Renvoie la chaîne ajoutée, sinon ''.
 function linkChannel() {
   const other = S.cfg.branding.socials.some((x) => ['kick', 'youtube'].includes(x.network) && x.handle.trim());
   const p = pseudoAsChannel();
@@ -779,7 +796,7 @@ async function setFollowers(n) {
   g.current = n;
   $('#g-current').value = n;
   await saveCfg();
-  if (S.step === 2) pushPreview();
+  if (S.step === STEP.look) pushPreview();
 }
 // Followers TikTok : enregistrés, puis envoyés aux pages 9:16 déjà ouvertes dans OBS.
 async function setTiktok(n) {
@@ -791,7 +808,7 @@ async function setTiktok(n) {
   return true;
 }
 $('#g-tiktok_current').addEventListener('change', (e) => setTiktok(e.target.value));
-$('#g-hint').addEventListener('click', (e) => { if (e.target.closest('#g-link')) { Space.open(); Twitch.connect(); } });
+$('#g-hint').addEventListener('click', (e) => { if (e.target.closest('#g-link')) Twitch.dialog(); });
 
 $('#brand-form').addEventListener('submit', (e) => e.preventDefault());
 $('#brand-form').addEventListener('input', (e) => {
@@ -860,7 +877,7 @@ async function enterLook() {
   renderPreview();
 }
 
-// ── 3. Matériel ───────────────────────────────────────────────────────────
+// ── 4. Matériel ───────────────────────────────────────────────────────────
 function fillAudio(sel, devices, saved) {
   const def = devices.find((d) => d.is_default);
   // Appareil enregistré mais débranché : il reste choisi (OBS le reprendra tout seul une fois
@@ -870,6 +887,9 @@ function fillAudio(sel, devices, saved) {
     + (gone ? `<option value="${esc(saved.id)}" selected>${esc(saved.name || 'Appareil enregistré')} (débranché)</option>` : '')
     + devices.map((d) => `<option value="${esc(d.id)}" ${saved && saved.id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
 }
+// Même webcam : par identifiant, ou par nom (l'identifiant change avec la prise USB).
+const camName = (id) => (String(id).split(':')[0] || '').replace(/#3A/g, ':').replace(/#22/g, '#');
+const camFound = (cams, id) => cams.find((c) => c.obs_id.toLowerCase() === String(id).toLowerCase() || c.name === camName(id));
 function renderHardware() {
   const d = S.det;
   if (!d) return;
@@ -891,10 +911,9 @@ function renderHardware() {
 
   // Caméras branchées en ce moment (physiques d'abord) ; une caméra enregistrée mais
   // débranchée reste listée, marquée, pour ne pas perdre le choix de l'utilisateur.
-  const camName = (id) => (id.split(':')[0] || '').replace(/#3A/g, ':').replace(/#22/g, '#');
   const cams = d.webcams ?? [];
   const saved = S.cfg.devices.webcam_device_id;
-  const match = (id) => cams.find((c) => c.obs_id.toLowerCase() === String(id).toLowerCase() || c.name === camName(id));
+  const match = (id) => camFound(cams, id);
   const camSel = $('#map-webcam');
   const opts = cams.map((c) => [c.obs_id, c.name + (c.is_virtual ? ' (virtuelle)' : '')]);
   if (saved && !match(saved)) opts.push([saved, camName(saved) + ' (débranchée)']);
@@ -903,7 +922,8 @@ function renderHardware() {
     camSel.innerHTML = '<option value="">Je la choisirai dans OBS</option>'
       + opts.map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('');
     const physical = cams.find((c) => !c.is_virtual);
-    camSel.value = saved ? (match(saved)?.obs_id ?? saved) : (physical?.obs_id ?? '');
+    // Première fois : la caméra branchée est prise d'office. Ensuite, « Je la choisirai dans OBS » est respecté.
+    camSel.value = saved ? (match(saved)?.obs_id ?? saved) : S.cfg.calibrated ? '' : (physical?.obs_id ?? '');
     const n = cams.filter((c) => !c.is_virtual).length;
     $('#cam-hint').textContent = n
       ? (n > 1 ? `${n} caméras trouvées` : 'Trouvée')
@@ -915,7 +935,7 @@ function renderHardware() {
   }
   $('#hw-warns').innerHTML = d.warnings.map((w) => `<div class="warn-line">${esc(w)}</div>`).join('');
 }
-// Détection (≈ 1 s) : au démarrage, en revenant à l'étape 3, et quand un appareil est branché ou
+// Détection (≈ 1 s) : au démarrage, en revenant à l'étape 4, et quand un appareil est branché ou
 // débranché pendant qu'elle est affichée.
 let detecting = null, detectedAt = 0, plugTimer = 0;
 const hwKey = (d) => JSON.stringify([d.audio, d.webcams, d.displays, d.gpus, d.encoders, d.obs, d.warnings]);
@@ -923,7 +943,7 @@ function detectHardware() {
   if (detecting) return detecting;
   detecting = invoke('detect_all').then((d) => {
     if (S.det && hwKey(S.det) === hwKey(d)) return;
-    if (S.det && S.step === 3) readDevices(); // garde les choix en cours avant de réafficher
+    if (S.det && S.step === STEP.check) readDevices(); // garde les choix en cours avant de réafficher
     S.det = d;
     renderHardware();
   }).catch(() => {
@@ -936,7 +956,7 @@ $('#hw-warns').addEventListener('click', (e) => { if (e.target.closest('#hw-retr
 if (navigator.mediaDevices) {
   navigator.mediaDevices.addEventListener('devicechange', () => {
     clearTimeout(plugTimer);
-    plugTimer = setTimeout(() => { if (S.step === 3 && !S.busy) detectHardware(); }, 800);
+    plugTimer = setTimeout(() => { if (S.step === STEP.check && !S.busy) detectHardware(); }, 800);
   });
 }
 // Écrans de gauche à droite, numérotés comme Windows les dispose. Le choix est enregistré dans
@@ -1022,28 +1042,8 @@ async function buildTransition(vert, onStart) {
 }
 window.buildTransition = buildTransition;
 
-// ── 4. Lancement : voir easy.js (checklist, clés, « Préparer et lancer mon OBS », écran final) ──
-$('#obs-test').addEventListener('click', async (e) => {
-  const btn = e.target.closest('button');
-  const k = btn && btn.dataset.obs;
-  if (!k) return;
-  // Zones sûres : bascule (contrôle QA du 9:16), affichée sur les écrans plein cadre d'OBS.
-  const safe = k === 'safe' ? btn.getAttribute('aria-pressed') !== 'true' : null;
-  const [method, args] = k === 'alert'
-    ? ['triggerAlert', [DEMO_ALERTS[demoAlert++ % DEMO_ALERTS.length]]]
-    : k === 'safe' ? ['setSafeZones', [safe]]
-    : ['setCountdown', [Math.max(1, S.cfg.branding.countdown_minutes || 5) * 60]];
-  try {
-    await invoke('obs_overlay', { method, args });
-    if (k === 'safe') {
-      btn.setAttribute('aria-pressed', String(safe));
-      btn.textContent = safe ? 'Masquer les zones sûres' : 'Afficher les zones sûres';
-    }
-    toast(k === 'alert' ? 'Alerte envoyée : regarde OBS.'
-      : k === 'safe' ? (safe ? 'Zones sûres affichées sur les écrans plein cadre.' : 'Zones sûres masquées.')
-      : 'Compte à rebours relancé (scène « Starting Soon »).', 'good');
-  } catch (err) { toast(String(err), 'bad'); }
-});
+// Suite de l'étape 4 et préparation d'OBS : easy.js. Essais dans OBS et dépannage : help.js.
+
 // ── Historique ────────────────────────────────────────────────────────────
 function fmtDate(utc) {
   const d = new Date(utc);
@@ -1071,11 +1071,12 @@ async function renderHistory(body) {
       await invoke('rollback', { id, closeObs: true });
       toast('C\'est fait : OBS est revenu à cette sauvegarde. L\'état d\'avant est gardé dans la liste.', 'good');
       renderHistory(body);
+      markWritten(null);
       refreshStatus();
     } catch (err) { toast(String(err), 'bad'); e.target.disabled = false; }
   };
 }
-$('#btn-history').addEventListener('click', () => openDrawer('Historique', renderHistory));
+const openHistory = () => openDrawer('Revenir en arrière', renderHistory);
 
 // ── Auto-Context ──────────────────────────────────────────────────────────
 function renderAutoContext(body) {
@@ -1087,7 +1088,7 @@ function renderAutoContext(body) {
   body.innerHTML = `
     <div class="ac-state"><i class="dot ${dot}"></i>
       <span><b>${title}</b>
-      <small>${st.installed_profile ? 'Configuration : ' + esc(st.installed_profile) : 'Configure OBS d\'abord (étape 4)'}</small></span></div>
+      <small>${st.installed_profile ? 'Configuration : ' + esc(st.installed_profile) : 'Prépare OBS d\'abord'}</small></span></div>
     <p>LiveSetup passe sur ta scène de jeu quand tu lances une partie, et la quitte quand tu fermes le jeu. Si tu choisis toi-même une autre scène, il la garde. Il ne fait rien tant qu'OBS est fermé.</p>
     ${avail ? '' : '<div class="warn-line">Un fichier de LiveSetup manque : réinstalle LiveSetup pour activer les scènes automatiques.</div>'}
     <div class="row" style="justify-content:flex-start">
@@ -1116,10 +1117,10 @@ function renderAutoContext(body) {
     refreshStatus();
   };
 }
-$('#pill-ac').addEventListener('click', () => {
+function openAutoScenes() {
   openDrawer('Scènes automatiques', renderAutoContext);
   drawerClose = () => { acBody = null; };
-});
+}
 
 // ── Pied de page : Discord ────────────────────────────────────────────────
 // L'adresse est écrite en dur côté Rust (easy_open_help) : la page ne transmet qu'un nom, et le lien
@@ -1166,6 +1167,7 @@ async function boot() {
   const [info, presets, themes, cfg, status] = await Promise.all([invoke('app_info'), invoke('list_presets'), invoke('list_themes'), invoke('get_config'), invoke('status').catch(() => null), Space.load()]);
   Object.assign(S, { info, presets, themes, cfg, status });
   fillBrandForm(); // le formulaire est la source lue à chaque changement d'étape
+  readBrand();
   $('#ver').textContent = 'v' + info.version;
   Space.paint();
   paintStatus();
@@ -1178,18 +1180,15 @@ async function boot() {
   S.pvFmt = S.dest === 'tiktok' ? 'vertical' : 'horizontal';
   renderDeluxe();
   renderPresets();
-  renderInstalledBanner();
-  if (window.Guide) Guide.sync();
-  showView(1);
-  if (Easy.enterDest) Easy.enterDest();
-  if (info.open === 'multistream' && window.openMultistream) window.openMultistream();
-  if (info.open === 'live' && window.Live) Live.open();
+  if (status?.installed_preset) await Home.show(); else await goStep(STEP.dest);
+  if (info.open === 'multistream') window.openMultistream();
+  if (info.open === 'live') Live.open();
   // Ouvert sur un panneau précis (icône près de l'horloge) : on y va directement, sans accueil.
   if (!info.open) Welcome.start().catch((e) => { console.error(e); Opening.drop(); $('#hello').hidden = true; $('.app').inert = false; });
   if (info.notice) toast(info.notice, 'bad');
   Twitch.sync(); // vrai nombre de followers, sans retarder l'ouverture
-  // Détection matérielle en arrière-plan : l'étape 3 affiche un squelette d'ici là.
-  detectHardware();
+  detectHardware().then(() => Home.paint()); // en arrière-plan : l'étape 4 affiche une silhouette d'ici là
+  Home.resume();
 }
 async function start() {
   try { await boot(); } catch (e) {
@@ -1200,7 +1199,7 @@ async function start() {
 }
 $('#recheck').addEventListener('click', start);
 $('#boot-retry').addEventListener('click', start);
-// Les scripts suivants (space, easy, guide…) doivent être chargés avant : boot() s'en sert.
+// Les scripts suivants (space, easy, home…) doivent être chargés avant : boot() s'en sert.
 addEventListener('DOMContentLoaded', start, { once: true });
 // Première image réellement présentée : la fenêtre, voilée jusque-là, apparaît sans éclair.
 new PerformanceObserver((_, o) => { o.disconnect(); invoke('page_ready').catch(() => {}); }).observe({ type: 'paint', buffered: true });

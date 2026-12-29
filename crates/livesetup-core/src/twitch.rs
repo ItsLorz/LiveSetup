@@ -1,11 +1,14 @@
-//! Compte Twitch lié, **facultatif** : alertes de follow et vrai nombre de followers. Twitch n'annonce pas
-//! les follows sur le chat (IRC), il faut l'autorisation du streamer. Tout le reste (chat, subs, raids, bits) marche
-//! sans compte.
+//! Compte Twitch lié, **facultatif** : clé de stream, titre et catégorie du live, alertes de follow et vrai
+//! nombre de followers. Twitch n'annonce pas les follows sur le chat (IRC), il faut l'autorisation du
+//! streamer. Le chat, les subs, les raids et les bits marchent sans compte.
 //!
 //! - Autorisation par code (« Device Code Grant Flow », client public) : LiveSetup ne voit jamais le
 //!   mot de passe et n'a aucun secret d'application.
 //!   <https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow>
-//! - Une seule permission, en lecture : `moderator:read:followers`.
+//! - Trois permissions, rien d'autre ([`SCOPES`]) : lire les followers, lire la clé de stream, changer le
+//!   titre et la catégorie. Un compte lié avant la version 2.0 n'a que la première : tout ce qu'il faisait
+//!   continue, le reste attend une nouvelle autorisation ([`Session::can_manage`]).
+//! - La clé de stream va droit au stockage chiffré : ni page, ni journal.
 //! - Les jetons sont chiffrés (DPAPI, [`crate::secrets`]) : ni config.toml, ni preset, ni journal, ni page.
 //! - Le daemon relit la liste des derniers follows ([`Watch`]) et envoie l'alerte aux overlays. Quand il
 //!   ne surveille pas (OBS fermé), l'interface relit elle-même le total ([`refresh_total`]). Un jeton de
@@ -24,7 +27,9 @@ use std::collections::HashSet;
 /// Identifiant public de l'application (« Client ID »), créé sur dev.twitch.tv. Ce n'est pas un
 /// secret. Fichier vide : la connexion Twitch n'est pas proposée.
 const CLIENT_ID: &str = include_str!("../twitch-client-id.txt");
-const SCOPE: &str = "moderator:read:followers";
+pub const SCOPES: [&str; 3] = ["moderator:read:followers", READ_KEY, MANAGE];
+const READ_KEY: &str = "channel:read:stream_key";
+const MANAGE: &str = "channel:manage:broadcast";
 const SECRET: &str = "twitch-login";
 
 /// Adresses de l'API : fixes en usage réel, un faux serveur dans les tests.
@@ -49,9 +54,31 @@ pub struct Session {
     refresh: String,
     pub user_id: String,
     pub login: String,
+    /// Permissions accordées. Vide : compte lié avant la version 2.0.
+    #[serde(default)]
+    pub scopes: Vec<String>,
     /// Autorisation retirée ou périmée (30 jours sans utilisation) : il faut se reconnecter.
     #[serde(default)]
     pub expired: bool,
+}
+
+impl Session {
+    /// Clé de stream, titre et catégorie autorisés.
+    pub fn can_manage(&self) -> bool {
+        !self.expired && [READ_KEY, MANAGE].iter().all(|w| self.scopes.iter().any(|s| s == w))
+    }
+}
+
+/// Titre et catégorie du live, tels que Twitch les affiche.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Channel {
+    pub title: String,
+    pub category: Category,
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Category {
+    pub id: String,
+    pub name: String,
 }
 
 pub struct DeviceCode {
@@ -100,7 +127,7 @@ fn refused(r: &Response) -> Error {
 impl Api {
     /// Étape 1 : demande un code à saisir sur twitch.tv/activate.
     pub fn start(&self) -> Result<DeviceCode> {
-        let r = http::request("POST", &format!("{}/device", self.id), &[], Some(&[("client_id", &self.client_id), ("scopes", SCOPE)]))?;
+        let r = http::request("POST", &format!("{}/device", self.id), &[], Some(&[("client_id", &self.client_id), ("scopes", &SCOPES.join(" "))]))?;
         if r.status != 200 {
             return Err(refused(&r));
         }
@@ -120,7 +147,8 @@ impl Api {
 
     /// Étape 2 : l'utilisateur a-t-il accepté ?
     pub fn poll(&self, device_code: &str) -> Result<Poll> {
-        let form = [("client_id", self.client_id.as_str()), ("scopes", SCOPE), ("device_code", device_code), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code")];
+        let scopes = SCOPES.join(" ");
+        let form = [("client_id", self.client_id.as_str()), ("scopes", &scopes), ("device_code", device_code), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code")];
         let r = http::request("POST", &format!("{}/token", self.id), &[], Some(&form))?;
         if r.status == 400 && parse(&r)?["message"] == "authorization_pending" {
             return Ok(Poll::Pending);
@@ -129,22 +157,23 @@ impl Api {
             return Err(refused(&r));
         }
         let v = parse(&r)?;
-        let mut s = Session { client_id: self.client_id.clone(), access: text(&v, "access_token")?, refresh: text(&v, "refresh_token")?, user_id: String::new(), login: String::new(), expired: false };
-        (s.user_id, s.login) = self.validate(&s).map_err(|f| match f {
+        let mut s = Session { client_id: self.client_id.clone(), access: text(&v, "access_token")?, refresh: text(&v, "refresh_token")?, user_id: String::new(), login: String::new(), scopes: Vec::new(), expired: false };
+        (s.user_id, s.login, s.scopes) = self.validate(&s).map_err(|f| match f {
             Fail::Denied => Error::Other("Twitch n'a pas confirmé la connexion : réessaie.".into()),
             Fail::Other(e) => e,
         })?;
         Ok(Poll::Done(Box::new(s)))
     }
 
-    /// Jeton encore bon ? → (identifiant, nom de la chaîne). Twitch demande cette vérification au
+    /// Jeton encore bon ? → (identifiant, nom de la chaîne, permissions accordées). Twitch demande cette vérification au
     /// démarrage puis toutes les heures.
-    pub fn validate(&self, s: &Session) -> std::result::Result<(String, String), Fail> {
+    pub fn validate(&self, s: &Session) -> std::result::Result<(String, String, Vec<String>), Fail> {
         let r = http::request("GET", &format!("{}/validate", self.id), &[("Authorization", &format!("OAuth {}", s.access))], None)?;
         match r.status {
             200 => {
                 let v = parse(&r)?;
-                Ok((text(&v, "user_id")?, text(&v, "login")?))
+                let scopes = v["scopes"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                Ok((text(&v, "user_id")?, text(&v, "login")?, scopes))
             }
             401 => Err(Fail::Denied),
             _ => Err(refused(&r).into()),
@@ -186,6 +215,51 @@ impl Api {
         }
     }
 
+    /// Appel Helix au nom du compte. Seuls les codes de réussite passent.
+    fn helix(&self, method: &str, path: &str, s: &Session, body: Option<&Value>) -> std::result::Result<Value, Fail> {
+        let url = format!("{}{path}", self.helix);
+        let bearer = format!("Bearer {}", s.access);
+        let head = [("Authorization", bearer.as_str()), ("Client-Id", self.client_id.as_str())];
+        let r = match body {
+            Some(b) => http::request_json(method, &url, &head, b)?,
+            None => http::request(method, &url, &head, None)?,
+        };
+        match r.status {
+            200 => Ok(parse(&r)?),
+            204 => Ok(Value::Null),
+            401 => Err(Fail::Denied),
+            _ => Err(refused(&r).into()),
+        }
+    }
+
+    /// Clé de stream du compte lié (`channel:read:stream_key`).
+    /// <https://dev.twitch.tv/docs/api/reference/#get-stream-key>
+    pub fn stream_key(&self, s: &Session) -> std::result::Result<String, Fail> {
+        let v = self.helix("GET", &format!("/streams/key?broadcaster_id={}", encode(&s.user_id)), s, None)?;
+        Ok(text(&v["data"][0], "stream_key")?)
+    }
+
+    /// Titre et catégorie en place. <https://dev.twitch.tv/docs/api/reference/#get-channel-information>
+    pub fn channel(&self, s: &Session) -> std::result::Result<Channel, Fail> {
+        let v = self.helix("GET", &format!("/channels?broadcaster_id={}", encode(&s.user_id)), s, None)?;
+        let d = &v["data"][0];
+        let get = |k: &str| d[k].as_str().unwrap_or_default().to_string();
+        Ok(Channel { title: get("title"), category: Category { id: get("game_id"), name: get("game_name") } })
+    }
+
+    /// Change le titre et la catégorie. <https://dev.twitch.tv/docs/api/reference/#modify-channel-information>
+    pub fn set_channel(&self, s: &Session, title: &str, category: &str) -> std::result::Result<(), Fail> {
+        let body = serde_json::json!({ "title": title, "game_id": category });
+        self.helix("PATCH", &format!("/channels?broadcaster_id={}", encode(&s.user_id)), s, Some(&body)).map(|_| ())
+    }
+
+    /// Catégories dont le nom ressemble à `q`. <https://dev.twitch.tv/docs/api/reference/#search-categories>
+    pub fn categories(&self, s: &Session, q: &str) -> std::result::Result<Vec<Category>, Fail> {
+        let v = self.helix("GET", &format!("/search/categories?first=8&query={}", encode(q)), s, None)?;
+        let list = v["data"].as_array().cloned().unwrap_or_default();
+        Ok(list.iter().filter_map(|c| Some(Category { id: c["id"].as_str()?.into(), name: c["name"].as_str()?.into() })).collect())
+    }
+
     /// Nom affiché et adresse de la photo du compte lié. Aucune permission en plus.
     pub fn me(&self, s: &Session) -> std::result::Result<(String, String), Fail> {
         let r = http::request("GET", &format!("{}/users", self.helix), &[("Authorization", &format!("Bearer {}", s.access)), ("Client-Id", &self.client_id)], None)?;
@@ -223,6 +297,38 @@ fn lock(app: &AppPaths) -> Result<std::fs::File> {
     let f = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(&p).ctx(&p)?;
     f.lock().ctx(&p)?;
     Ok(f)
+}
+
+/// Renouvelle un jeton refusé et l'enregistre. `None` : autorisation perdue (notée comme telle), ou compte
+/// changé pendant l'appel. À appeler sous [`lock`].
+fn renew(app: &AppPaths, api: &Api, s: &Session) -> Result<Option<Session>> {
+    let next = match api.refresh(s) {
+        Ok(n) => n,
+        Err(Fail::Denied) => Session { expired: true, access: String::new(), refresh: String::new(), ..s.clone() },
+        Err(Fail::Other(e)) => return Err(e),
+    };
+    // Déconnecté ou reconnecté depuis l'interface pendant l'appel : ne pas écraser ce choix.
+    if load(app, &api.client_id).as_ref() != Some(s) {
+        return Ok(None);
+    }
+    save(app, &next)?;
+    Ok((!next.expired).then_some(next))
+}
+
+/// Appel au nom du compte lié qui demande les permissions de la version 2.0, jeton renouvelé au besoin.
+pub fn manage<T>(app: &AppPaths, api: &Api, call: impl Fn(&Session) -> std::result::Result<T, Fail>) -> Result<T> {
+    const AGAIN: &str = "Twitch demande de reconnecter ton compte.";
+    let _one = lock(app)?;
+    let mut s = load(app, &api.client_id).filter(Session::can_manage).ok_or_else(|| Error::Other(AGAIN.into()))?;
+    for last in [false, true] {
+        match call(&s) {
+            Ok(v) => return Ok(v),
+            Err(Fail::Other(e)) => return Err(e),
+            Err(Fail::Denied) if last => break,
+            Err(Fail::Denied) => s = renew(app, api, &s)?.ok_or_else(|| Error::Other(AGAIN.into()))?,
+        }
+    }
+    Err(Error::Other(AGAIN.into()))
 }
 
 /// Dernier total lu, avec le compte auquel il appartient. Pas un secret : il est affiché en live.
@@ -299,20 +405,10 @@ pub fn check(app: &AppPaths, api: &Api, watch: &mut Watch, force: bool) -> Resul
     let mut denied = force && matches!(api.validate(&s), Err(Fail::Denied));
     for _ in 0..2 {
         if denied {
-            let next = match api.refresh(&s) {
-                Ok(n) => n,
-                Err(Fail::Denied) => Session { expired: true, access: String::new(), refresh: String::new(), ..s.clone() },
-                Err(Fail::Other(e)) => return Err(e),
-            };
-            // Déconnecté ou reconnecté depuis l'interface pendant l'appel : ne pas écraser ce choix.
-            if load(app, &api.client_id).as_ref() != Some(&s) {
-                return Ok(None);
-            }
-            save(app, &next)?;
-            if next.expired {
+            let Some(next) = renew(app, api, &s)? else {
                 *watch = Watch::default();
                 return Ok(None);
-            }
+            };
             s = next;
         }
         match api.followers(&s) {
@@ -392,7 +488,7 @@ mod tests {
         serde_json::json!({ "total": 9, "data": d, "pagination": {} }).to_string()
     }
     const TOKEN: &str = r#"{"access_token":"acces1","refresh_token":"renouv1","expires_in":14400,"scope":["moderator:read:followers"],"token_type":"bearer"}"#;
-    const WHO: &str = r#"{"client_id":"x","login":"machaine","user_id":"42","scopes":["moderator:read:followers"],"expires_in":1}"#;
+    const WHO: &str = r#"{"client_id":"x","login":"machaine","user_id":"42","scopes":["moderator:read:followers","channel:read:stream_key","channel:manage:broadcast"],"expires_in":1}"#;
 
     #[test]
     fn device_flow_then_follow_alert_then_refresh() {
@@ -428,7 +524,7 @@ mod tests {
         assert!(script.lock().unwrap().is_empty(), "scénario entièrement joué");
 
         let seen = seen.lock().unwrap();
-        assert!(seen[0].contains("scopes=moderator%3Aread%3Afollowers"));
+        assert!(seen[0].contains("scopes=moderator%3Aread%3Afollowers%20channel%3Aread%3Astream_key%20channel%3Amanage%3Abroadcast"));
         assert!(seen[4].contains("Bearer acces1") && seen[4].contains("Client-Id: clientdetest0123456789"));
         assert!(seen[7].contains("refresh_token=renouv1") && seen[8].contains("Bearer acces2"));
         // Jamais en clair sur le disque.
@@ -440,11 +536,53 @@ mod tests {
         assert!(load(&app, "autreidentifiant0123").is_none());
     }
 
+    fn linked(scopes: &[&str]) -> Session {
+        Session { client_id: "clientdetest0123456789".into(), access: "a".into(), refresh: "r".into(), user_id: "42".into(), login: "moi".into(), scopes: scopes.iter().map(|s| s.to_string()).collect(), expired: false }
+    }
+
+    /// Clé, titre et catégorie : jeton périmé renouvelé en route, corps JSON, permissions gardées.
+    #[test]
+    fn key_title_and_category() {
+        let app = tmp();
+        let (api, script, seen) = fake(vec![
+            ("GET /streams/key?broadcaster_id=42", 401, "{}".into()),
+            ("POST /token", 200, TOKEN.into()),
+            ("GET /streams/key?broadcaster_id=42", 200, r#"{"data":[{"stream_key":"live_42_secrete"}]}"#.into()),
+            ("GET /channels?broadcaster_id=42", 200, r#"{"data":[{"title":"Ranked !","game_id":"516575","game_name":"VALORANT"}]}"#.into()),
+            ("GET /search/categories?first=8&query=l%C3%A9a%20%26", 200, r#"{"data":[{"id":"1","name":"Léa","box_art_url":"x"},{"id":"2"}]}"#.into()),
+            ("PATCH /channels?broadcaster_id=42", 204, String::new()),
+            ("PATCH /channels?broadcaster_id=42", 400, r#"{"message":"The title is invalid"}"#.into()),
+        ]);
+        save(&app, &linked(&SCOPES)).unwrap();
+        assert_eq!(manage(&app, &api, |s| api.stream_key(s)).unwrap(), "live_42_secrete");
+        assert!(load(&app, &api.client_id).unwrap().can_manage(), "permissions gardées après renouvellement");
+        assert_eq!(manage(&app, &api, |s| api.channel(s)).unwrap(), Channel { title: "Ranked !".into(), category: Category { id: "516575".into(), name: "VALORANT".into() } });
+        assert_eq!(manage(&app, &api, |s| api.categories(s, "léa &")).unwrap(), [Category { id: "1".into(), name: "Léa".into() }]);
+        manage(&app, &api, |s| api.set_channel(s, "Été \"ranked\" 🔥", "516575")).unwrap();
+        assert!(manage(&app, &api, |s| api.set_channel(s, "x", "")).unwrap_err().to_string().contains("400"));
+        assert!(script.lock().unwrap().is_empty());
+        let seen = seen.lock().unwrap();
+        let (head, body) = seen[5].split_once("\r\n\r\n").unwrap();
+        assert!(head.contains("Content-Type: application/json") && head.contains("Bearer acces1"));
+        assert_eq!(serde_json::from_str::<Value>(body).unwrap(), serde_json::json!({ "title": "Été \"ranked\" 🔥", "game_id": "516575" }));
+    }
+
+    /// Compte lié avant la 2.0 : ses alertes continuent, et rien n'est demandé sans la permission.
+    #[test]
+    fn older_link_keeps_working_without_the_new_permissions() {
+        let app = tmp();
+        let (api, ..) = fake(vec![("GET /channels/followers", 200, list(&[]))]);
+        let old = r#"{"client_id":"clientdetest0123456789","access":"a","refresh":"r","user_id":"42","login":"moi"}"#;
+        secrets::store(&secrets::dir(&app), SECRET, old).unwrap();
+        assert!(!load(&app, &api.client_id).unwrap().can_manage());
+        assert!(manage(&app, &api, |s| api.stream_key(s)).unwrap_err().to_string().contains("reconnecter"));
+        assert_eq!(refresh_total(&app, &api).unwrap(), Some(9));
+    }
+
     #[test]
     fn revoked_access_asks_to_reconnect_and_outage_does_not() {
         let app = tmp();
-        let s = Session { client_id: "clientdetest0123456789".into(), access: "a".into(), refresh: "r".into(), user_id: "42".into(), login: "moi".into(), expired: false };
-        save(&app, &s).unwrap();
+        save(&app, &linked(&[])).unwrap();
         let (api, ..) = fake(vec![
             ("GET /validate", 401, "{}".into()),
             ("POST /token", 503, "{}".into()),
@@ -465,7 +603,7 @@ mod tests {
     #[test]
     fn interface_refreshes_the_total_and_reads_the_profile() {
         let app = tmp();
-        let s = Session { client_id: "clientdetest0123456789".into(), access: "a".into(), refresh: "r".into(), user_id: "42".into(), login: "moi".into(), expired: false };
+        let s = linked(&[]);
         let (api, script, _) = fake(vec![
             ("GET /channels/followers", 401, "{}".into()),
             ("POST /token", 200, TOKEN.into()),
@@ -491,8 +629,9 @@ mod tests {
         let api = Api { id: "https://id.twitch.tv/oauth2".into(), helix: "https://api.twitch.tv/helix".into(), client_id: "identifiantinexistant00".into() };
         let err = api.start().err().unwrap().to_string();
         assert!(err.contains("400"), "{err}");
-        let s = Session { client_id: String::new(), access: "faux".into(), refresh: "faux".into(), user_id: "1".into(), login: "x".into(), expired: false };
+        let s = Session { access: "faux".into(), refresh: "faux".into(), ..linked(&SCOPES) };
         assert!(matches!(api.validate(&s), Err(Fail::Denied)) && matches!(api.followers(&s), Err(Fail::Denied)) && matches!(api.refresh(&s), Err(Fail::Denied)));
+        assert!(matches!(api.stream_key(&s), Err(Fail::Denied)) && matches!(api.channel(&s), Err(Fail::Denied)) && matches!(api.categories(&s, "a"), Err(Fail::Denied)) && matches!(api.set_channel(&s, "a", ""), Err(Fail::Denied)));
     }
 
     #[test]

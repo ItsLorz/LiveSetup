@@ -1,4 +1,4 @@
-/* LiveSetup v1.0 · partie 1 : carte « Tes Alertes & Chatbox » (étape 4), et « Partager / Importer
+/* LiveSetup — carte « Dons, chat et alertes » (étape « Comptes »), et « Partager / Importer
    ma config » (Mode Avancé).
    - Les liens personnalisés (StreamElements, Streamlabs…) contiennent un jeton : ils partent
      directement vers le stockage chiffré (set_widget_url) et ne reviennent jamais vers la page.
@@ -49,30 +49,27 @@
     }
     if (AC.mode === null) AC.mode = AC.st.custom_alerts || AC.st.custom_chat ? 'custom' : 'auto';
     paint();
-    Twitch.load();
     loadTips();
   }
 
   // ── Alertes de follow : Twitch ne les donne qu'avec l'autorisation du streamer ──
-  // Même compte que dans « Mon espace » (twitch.js) : le lier ici ou là-bas revient au même.
   function paintFollows() {
-    const el = $('#ac-follow'), f = Twitch.state, code = Twitch.code;
+    const el = $('#ac-follow'), f = Twitch.state;
     if (!el) return;
     if (!f) { el.innerHTML = ''; return; }
     const line = (kind, html, buttons) => { el.innerHTML = `<div class="ac-line ${kind}">${CHECK_ICONS[kind]}<span>${html}</span><span class="row start">${buttons}</span></div>`; };
-    if (code) return line('info', `Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(code)}</b>, puis clique sur « Autoriser ».`, '<button type="button" class="btn small" data-x="tw-reopen">Rouvrir la page Twitch</button><button type="button" class="btn small ghost" data-x="tw-cancel">Annuler</button>');
     if (!f.available) return line('info', '<b>Alertes de follow</b> : passe par un lien d\'alertes StreamElements ou Streamlabs (gratuit).', '<button type="button" class="btn small" data-x="tw-links">Coller mon lien</button>');
-    if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord, sur son site.', '<button type="button" class="btn small soft" data-x="tw-connect">Lier mon compte Twitch</button>');
-    if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small soft" data-x="tw-connect">Reconnecter Twitch</button><button type="button" class="link" data-x="tw-off">Délier</button>');
+    if (!f.login) return line('info', '<b>Alertes de follow</b> : Twitch demande ton accord, sur son site.', '<button type="button" class="btn small soft" data-x="tw-connect">Connecter Twitch</button>');
+    if (f.expired) return line('warn', `<b>Alertes de follow en pause</b> : Twitch demande de reconnecter ${esc(f.login)}.`, '<button type="button" class="btn small soft" data-x="tw-connect">Reconnecter Twitch</button>');
     const other = AC.st && AC.st.channel && AC.st.channel !== f.login.toLowerCase();
-    const how = f.watching ? 'actives en ce moment.' : f.daemon_running ? 'prêtes, elles démarrent avec OBS.' : 'prêtes, elles démarrent après « Préparer et lancer mon OBS ».';
-    line(other ? 'warn' : 'ok', `<b>Alertes de follow</b> : ${how}${other ? ' Attention, ton chat est réglé sur une autre chaîne.' : ''}`, '<button type="button" class="link" data-x="tw-off">Délier Twitch</button>');
+    const how = f.watching ? 'actives en ce moment.' : f.daemon_running ? 'prêtes, elles démarrent avec OBS.' : 'prêtes, elles démarrent avec ton premier live.';
+    line(other ? 'warn' : 'ok', `<b>Alertes de follow</b> : ${how}${other ? ' Attention, ton chat est réglé sur une autre chaîne.' : ''}`, '');
   }
   // Compte lié pendant que la carte est ouverte : la chaîne a pu changer.
   let shownFor = null;
   Twitch.watch(() => {
     const now = Twitch.linked() ? Twitch.state.login : '';
-    if (shownFor !== null && now && now !== shownFor && $('#ac-follow')) { shownFor = now; renderAlertsCard(); return; }
+    if (shownFor !== null && now !== shownFor && S.step === STEP.accounts) { shownFor = now; renderAlertsCard(); return; }
     shownFor = now;
     paintFollows();
   });
@@ -107,7 +104,7 @@
     const on = T0.services.filter((x) => x.connected), off = T0.services.filter((x) => !x.connected);
     const out = on.map((x) => (x.denied
       ? line('warn', `<b>Dons ${esc(x.label)} en pause</b> : reconnecte ton compte.`, `<button type="button" class="btn small soft" data-x="tip-connect" data-s="${x.id}">Reconnecter</button><button type="button" class="link" data-x="tip-off" data-s="${x.id}">Déconnecter</button>`)
-      : line('ok', `<b>Dons ${esc(x.label)}</b> : ${x.watching ? 'actifs en ce moment.' : T0.daemon_running ? 'prêts, ils démarrent avec OBS.' : 'prêts, ils démarrent après « Préparer et lancer mon OBS ».'}`,
+      : line('ok', `<b>Dons ${esc(x.label)}</b> : ${x.watching ? 'actifs en ce moment.' : T0.daemon_running ? 'prêts, ils démarrent avec OBS.' : 'prêts, ils démarrent avec ton premier live.'}`,
         `<button type="button" class="btn small" data-x="tip-test">Tester un don</button><button type="button" class="link" data-x="tip-off" data-s="${x.id}">Déconnecter</button>`)));
     if (off.length) {
       out.push(line('info', on.length ? 'Tu reçois aussi des dons ailleurs ?' : '<b>Alertes de dons</b> : affiche-les avec ton look.',
@@ -126,7 +123,7 @@
     await loadTips();
   }
   // Pendant que la carte est affichée : « actifs en ce moment » suit la réalité.
-  setInterval(() => { if (S.step === 4 && !TIP.wait && !TIP.paste && document.visibilityState === 'visible' && $('#ac-tips')) loadTips(); }, 15e3);
+  setInterval(() => { if (S.step === STEP.accounts && !TIP.wait && !TIP.paste && document.visibilityState === 'visible' && $('#ac-tips')) loadTips(); }, 15e3);
 
   // Le vrai chat, lu par la même page que dans OBS : si un message s'affiche ici, il s'affichera là-bas.
   function liveChat() {
@@ -173,6 +170,12 @@
         paintTips();
       } else {
         const p = window.pseudoAsChannel ? pseudoAsChannel() : '';
+        // Rien à remplir tant que le compte Twitch peut encore s'en charger.
+        if (Twitch.state?.available && !Twitch.linked() && !AC.byHand) {
+          body.innerHTML = `<div class="ac-line info">${CHECK_ICONS.info}<span>Ton chat et tes alertes se branchent tout seuls quand tu connectes Twitch.</span><span class="row start"><button type="button" class="link" data-x="by-hand">Indiquer ma chaîne</button></span></div>${TIPS_BOX}`;
+          paintTips();
+          return;
+        }
         body.innerHTML = `
           <div class="ac-line warn">${CHECK_ICONS.warn}<span>Indique ta chaîne Twitch pour afficher ton chat et tes alertes en direct.</span></div>
           <div class="ac-channel">
@@ -300,11 +303,9 @@
     const x = b.dataset.x, box = b.closest('.ac-url');
     switch (x) {
       case 'live-chat': return liveChat();
-      case 'tw-connect': b.disabled = true; return Twitch.connect();
-      case 'tw-reopen': return Twitch.reopen();
-      case 'tw-cancel': return Twitch.stop();
+      case 'tw-connect': return Twitch.dialog();
+      case 'by-hand': AC.byHand = true; paint(); return $('#ac-channel')?.focus();
       case 'tw-links': AC.mode = 'custom'; paint(); { const g = $('.ac-guide'); if (g) g.open = true; } return;
-      case 'tw-off': return Twitch.unlink();
       case 'use-channel': return saveChannel($('#ac-channel').value);
       case 'change-channel':
         AC.st.channel = null;
@@ -373,7 +374,7 @@
         b.disabled = true;
         try {
           await invoke('set_widget_url', { element: el, url });
-          toast(`${EL_LABEL[el]} enregistré (chiffré) : il sera dans OBS au prochain « Préparer et lancer ».`, 'good');
+          toast(`${EL_LABEL[el]} enregistré (chiffré) : il sera dans OBS à ton prochain live.`, 'good');
           await renderAlertsCard();
         } catch (err) {
           b.disabled = false;
@@ -422,7 +423,7 @@
     const ok = await confirmBox(`Importer « ${file.name} » ?`,
       'Le style, le look, les couleurs et les textes remplacent les tiens'
       + (keepIdentity ? ' (ton pseudo et tes réseaux sont gardés)' : '')
-      + '. Ton matériel et tes clés ne changent pas. OBS n\'est modifié qu\'au prochain « Préparer et lancer ».', 'Importer');
+      + '. Ton matériel et tes clés ne changent pas. OBS n\'est modifié qu\'à ton prochain live.', 'Importer');
     if (!ok) return;
     try {
       const text = await file.text();
@@ -432,7 +433,7 @@
       S.dest = out.cfg.destination || 'twitch';
       S.pvFmt = S.dest === 'tiktok' ? 'vertical' : 'horizontal';
       renderPresets();
-      toast('Config importée : voici le look. Relance « Préparer et lancer » pour l\'appliquer à OBS.', 'good');
+      toast('Config importée : voici le look. Il sera dans OBS à ton prochain live.', 'good');
       goStep(2);
     } catch (err) { toast(String(err), 'bad'); }
   });

@@ -185,8 +185,8 @@ fn with_conn<T>(f: impl FnOnce(&mut Conn) -> Result<T, WsError>) -> R<T> {
     let mut g = CONN.lock().unwrap_or_else(|p| p.into_inner());
     ensure(&mut g).map_err(|r| match r {
         "obs_closed" => "OBS n'est pas ouvert.".to_string(),
-        "ws_off" => "OBS n'est pas encore pilotable : lance « Préparer et lancer mon OBS » une fois.".to_string(),
-        "auth" => "OBS a refusé la connexion (mot de passe du pilotage changé ?) : relance « Préparer et lancer mon OBS ».".to_string(),
+        "ws_off" => "OBS n'est pas encore pilotable : ouvre LiveSetup, « Aide », puis « Préparer mon OBS ».".to_string(),
+        "auth" => "OBS a refusé la connexion (mot de passe du pilotage changé ?) : ouvre LiveSetup, « Aide », puis « Préparer mon OBS ».".to_string(),
         _ => "OBS ne répond pas : attends qu'il soit complètement ouvert.".to_string(),
     })?;
     let conn = g.as_mut().expect("connexion ouverte");
@@ -421,14 +421,14 @@ fn offline_delay(app: &AppPaths, cfg: &UserConfig, locked: bool) -> DelayView {
 }
 
 fn set_delay_offline(app: &AppPaths, sec: u32) -> R<()> {
-    // Même verrou que « Préparer et lancer » : jamais deux écritures à la fois.
+    // Même verrou que « Préparer mon OBS » : jamais deux écritures à la fois.
     let _lock = livesetup_core::backup::OpLock::acquire(app).map_err(e)?;
     if !process::obs_pids().is_empty() {
         return Err("OBS vient de s'ouvrir : réessaie dans quelques secondes.".into());
     }
     match our_profile(app) {
         Some(p) => delay::write_profile(&p, sec).map_err(e),
-        None => Ok(()), // OBS pas encore préparé : écrit par « Préparer et lancer »
+        None => Ok(()), // OBS pas encore préparé : écrit par « Préparer mon OBS »
     }
 }
 
@@ -654,7 +654,7 @@ pub struct Connection {
 pub struct UploadTest {
     #[serde(flatten)]
     conn: Connection,
-    /// Déjà écrit dans le profil OBS de LiveSetup (sinon : au prochain « Préparer et lancer »).
+    /// Déjà écrit dans le profil OBS de LiveSetup (sinon : au prochain « Préparer mon OBS »).
     applied: bool,
     seconds: f64,
 }
@@ -707,7 +707,7 @@ pub(crate) fn store_upload(app: &AppPaths, upload: u32) -> R<bool> {
 }
 
 /// OBS fermé : règle le profil déjà créé par LiveSetup. OBS ouvert (il réécrit son profil en se
-/// fermant), pas encore de profil ou opération en cours : rien n'est touché, « Préparer et lancer »
+/// fermant), pas encore de profil ou opération en cours : rien n'est touché, « Préparer mon OBS »
 /// l'écrira.
 fn tune_profile(app: &AppPaths, cfg: &UserConfig) -> R<bool> {
     let _lock = livesetup_core::backup::OpLock::acquire(app).map_err(e)?;
@@ -763,7 +763,7 @@ pub async fn easy_upload_test(preset_id: String) -> R<UploadTest> {
     .await
 }
 
-/// Dernier résultat connu (sans nouvelle mesure) pour l'affichage à l'étape 4.
+/// Dernier résultat connu (sans nouvelle mesure) pour l'affichage à l'étape « Vérification ».
 #[tauri::command]
 pub async fn easy_upload_known(preset_id: String) -> R<Option<Connection>> {
     blocking(move || {

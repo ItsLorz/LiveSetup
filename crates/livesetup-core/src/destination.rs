@@ -26,7 +26,7 @@
 use crate::preflight::{Check, Level};
 use serde::{Deserialize, Serialize};
 
-/// Choix de l'utilisateur à l'étape 1.
+/// Choix de l'utilisateur à l'étape « Plateforme ».
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Destination {
@@ -110,7 +110,7 @@ pub struct Facts {
     /// Clés enregistrées (chiffrées) : Twitch, TikTok (serveur + clé).
     pub twitch_key: bool,
     pub tiktok_key: bool,
-    /// TikTok sans clé, par TikTok LIVE Studio (choix de l'étape 1) ; application installée ?
+    /// TikTok sans clé, par TikTok LIVE Studio (choix de l'étape « Plateforme ») ; application installée ?
     pub tiktok_studio: bool,
     pub studio_installed: bool,
 }
@@ -149,7 +149,7 @@ pub enum Action {
     Retry,
 }
 
-/// Ligne de la checklist de l'étape 4.
+/// Ligne de la checklist (étape « Vérification », accueil).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Todo {
     pub id: &'static str,
@@ -446,7 +446,7 @@ pub fn humanize_error(err: &str) -> (String, Option<Action>) {
             return (msg.to_string(), *act);
         }
     }
-    ("Quelque chose s'est mal passé. Ta configuration d'avant est sauvegardée : tu peux la remettre depuis l'Historique.".into(), Some(Action::Retry))
+    ("Quelque chose s'est mal passé. Ta configuration d'avant est sauvegardée : tu peux la remettre avec « Aide », puis « Revenir en arrière ».".into(), Some(Action::Retry))
 }
 
 /// Contrôle rapide du format des clés saisies (aucun appel réseau, jamais journalisé).
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn errors_and_keys() {
         assert_eq!(humanize_error("OBS ne s'est pas fermé (stream/enregistrement en cours ?)").1, Some(Action::CloseObs));
-        assert!(humanize_error("bizarre").0.contains("Historique"), "aucune promesse invérifiable");
+        assert!(humanize_error("bizarre").0.contains("Revenir en arrière"), "aucune promesse invérifiable");
         assert!(humanize_error("OBS enregistre : arrête l'enregistrement").0.contains("enregistre"));
         assert!(humanize_error("impossible de savoir si OBS est en direct").0.contains("ferme OBS toi-même"));
         assert!(humanize_error("E/S « C:\\x\\scenes » : (os error 32)").0.contains("autre programme"));

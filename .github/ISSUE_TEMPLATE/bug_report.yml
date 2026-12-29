@@ -23,7 +23,7 @@ body:
       placeholder: |
         1. J'ouvre LiveSetup
         2. Je choisis Twitch, puis FPS Compétitif
-        3. Je clique sur « Préparer et lancer mon OBS »
+        3. Je clique sur « Préparer mon OBS »
     validations:
       required: true
   - type: input

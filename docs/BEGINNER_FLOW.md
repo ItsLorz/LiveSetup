@@ -1,6 +1,9 @@
-# Parcours « Débutant Zéro-Stress » (v0.6)
+# Parcours de LiveSetup (v2.0)
 
-Objectif : un débutant configure un stream **Twitch seul**, **TikTok seul** ou **Twitch + TikTok** en moins de 2 minutes, sans jargon et sans écran cassé.
+Objectif : un débutant configure un stream **Twitch seul**, **TikTok seul** ou **Twitch + TikTok** une seule fois, puis le lance en un clic tous les jours.
+
+- **Première fois** : quatre étapes (plateforme, comptes, look, vérification), puis « Préparer mon OBS ».
+- **Ensuite** : l'accueil. « Lancer mon live » met OBS à jour s'il le faut (`outdated()` dans `app.js`), puis ouvre le lancement. Chaque réglage s'ouvre seul depuis l'accueil (`editStep`), « Enregistrer » y ramène.
 
 Zéro régression, ce qui est conservé :
 - la détection du matériel (GPU/NVENC/écrans/audio) ;
@@ -16,8 +19,12 @@ Zéro régression, ce qui est conservé :
 | `crates/livesetup-core/src/destination.rs` | Machine à états, feux vert/orange/rouge, checklist, table de traduction, validation des clés |
 | `crates/livesetup-core/src/obs/collection.rs` | `carry_foreign_canvases` : la scène « Vertical Scene » du dock Aitum survit à une nouvelle injection |
 | `crates/livesetup-ui/src/easy.rs` | Commandes `easy_*` : état, clés, test de débit, branchement des clés dans OBS, retour arrière, installation guidée |
-| `crates/livesetup-ui/ui/easy.js` | Étapes 1, 3 et 4, écran final, fenêtre de réparation |
-| `crates/livesetup-ui/ui/app.js` | Étape 2 (look + aperçu), navigation, Auto-Context |
+| `crates/livesetup-ui/ui/home.js` | Accueil : état, points à réparer, titre et catégorie Twitch, `launch()` |
+| `crates/livesetup-ui/ui/easy.js` | Étapes 1 (plateforme), 2 (comptes) et 4 (vérification), préparation d'OBS (`prepare`), actions de réparation (`doAction`) |
+| `crates/livesetup-ui/ui/golive.js` | « Lancer mon live » : OBS, clés, vérification, direct |
+| `crates/livesetup-ui/ui/help.js` | « Aide » : `guide_check`, pannes courantes, essais dans OBS |
+| `crates/livesetup-ui/ui/twitch.js`, `src/twitch.rs` | Compte Twitch : clé, titre, catégorie, followers. Fenêtre de connexion unique |
+| `crates/livesetup-ui/ui/app.js` | Étape 3 (look + aperçu), navigation, scènes automatiques |
 | `crates/livesetup-ui/ui/multistream.js` | Mode Avancé · Multistream & Dual-Preview (inchangé sur le fond) |
 | `templates/overlays/**` | Mode vignette `?thumb`, pause (`setPaused`), repli si contexte WebGL perdu |
 
@@ -130,9 +137,9 @@ Correspondance avec les textes de l'ancienne interface :
 | 0/8 clés chiffrées (DPAPI) | Twitch : à connecter · TikTok : à connecter (checklist) |
 | mediamtx.exe / ffmpeg.exe manquant | Module de double-diffusion requis → Installer (guidé) |
 | Aitum Vertical non détecté | Module vertical à installer (guidé, 1 clic), ou « Format vertical synchronisé : prêt » |
-| Pastille « Multistream » dans l'en-tête | Supprimée : Mode Avancé (étape 4, replié) et lien sur l'écran final |
+| Pastille « Multistream » dans l'en-tête | Supprimée : Mode Avancé (« Mon matériel », replié, ou « Aide ») |
 
-## 4. Correctif des aperçus de l'étape 2
+## 4. Correctif des aperçus du look
 
 Causes réelles :
 1. **Surcharge GPU et contextes WebGL.** Chaque vignette 3D Studio exécutait un rendu Three.js complet (1920×1080, densité de pixels jusqu'à 2, anticrénelage, 60 i/s). Avec les contextes de l'aperçu principal et un jeu en cours, WebView2 atteint sa limite de contextes WebGL et perd le plus ancien : le canvas devient noir, sans aucun repli.
@@ -152,57 +159,53 @@ Correctifs :
 ## 5. Plan de test sur un OBS 33.0.3 neuf
 
 Préparation :
-1. Installe OBS 33.0.3.
-2. Ouvre-le une fois, puis ferme-le.
-3. Ferme toute ancienne fenêtre de LiveSetup avant de lancer la nouvelle version.
+1. Installe OBS 33.0.3, ouvre-le une fois, puis ferme-le.
+2. Ferme toute ancienne fenêtre de LiveSetup avant de lancer la nouvelle version.
 
 ### A. Twitch seul
-1. Étape 1 : choisis Twitch et FPS Compétitif.
-2. Étape 2 : vérifie que les 3 vignettes s'affichent, puis se figent après environ 3 s. Le survol en anime une seule. L'aperçu 16:9 est entier sans défilement.
-3. Étape 3 : « Tester mon micro & ma webcam ».
-   - 🔶 WebView2 demande l'autorisation : accepte.
-   - La barre bouge quand tu parles. L'image de la webcam apparaît, sauf si OBS l'utilise : un message le dit.
-4. Étape 4 :
-   - colle une clé Twitch invalide → message clair ;
-   - colle la vraie clé → « Twitch : clé enregistrée » ;
-   - « Tester » → test de débit d'environ 10 s (rien n'est diffusé) et message humain.
-5. « Préparer et lancer mon OBS » : OBS s'ouvre sur le profil « LiveSetup - FPS Competitif » et ses 4 scènes.
-6. Dans OBS, ouvre Paramètres → Stream : 🔶 Service « Twitch », serveur « Auto », clé remplie.
+1. « Commencer », puis Twitch et FPS Compétitif.
+2. Comptes : « Se connecter avec Twitch ». 🔶 Twitch liste trois autorisations (clé, titre et catégorie, followers) ; la carte affiche ensuite quatre coches.
+   - Sans compte : « Continuer sans connecter Twitch », pseudo, puis clé collée. Une clé invalide donne un message clair.
+3. Look : l'aperçu 16:9 est entier sans défilement. Une seule vignette s'anime, au survol.
+4. Vérification : la barre du micro passe au vert, l'image de la webcam apparaît, la connexion est testée.
+5. « Préparer mon OBS » : OBS s'ouvre sur le profil « LiveSetup - FPS Competitif », puis l'accueil s'affiche.
+6. Accueil : change le titre et la catégorie. 🔶 Ils sont visibles sur ta page Twitch.
+7. Dans OBS, Paramètres → Stream : 🔶 service « Twitch », serveur « Auto », clé remplie.
 
 ### B. TikTok seul
-1. Étape 1 : choisis TikTok. L'aperçu de l'étape 2 est en 9:16, zones TikTok activables.
-2. Étape 4 : saisis l'URL du serveur et la clé de TikTok LIVE Producer.
+1. Plateforme : TikTok. L'aperçu du look est en 9:16, zones TikTok activables.
+2. Comptes, par clé : saisis l'URL du serveur et la clé de TikTok LIVE Producer.
    - 🔶 L'accès dépend de ton compte TikTok.
    - 🔶 L'URL et la clé changent à chaque live.
 3. Lance. Dans OBS, Paramètres → Stream doit afficher « Personnalisé », avec l'URL et la clé. La sortie doit être en 1080×1920.
 
 ### C. Twitch + TikTok
-1. Étape 1 : choisis Twitch + TikTok.
+1. Plateforme : Twitch + TikTok.
    - Vérifie la pastille et la note : vert, orange (avec saisie du débit) ou rouge (avec boutons « Twitch seul / TikTok seul »).
 2. Sans Aitum Vertical :
    - la checklist affiche « Module vertical à installer (guidé, 1 clic) » et le lancement est bloqué ;
    - « Installer (guidé) » télécharge le module, vérifie sa taille et son SHA-256, ferme OBS proprement, puis lance l'installeur.
    - 🔶 Windows demande l'autorisation (UAC) : accepte, puis Suivant.
    - Le module est ensuite détecté.
-3. Saisis les deux clés, puis « Préparer et lancer ».
+3. Saisis les deux clés, puis « Préparer mon OBS ».
    - Les scènes 9:16 sont écrites avec les 16:9, OBS s'ouvre, elles sont vérifiées (`easy_vertical_check`), puis les clés sont branchées.
    - 🔶 La clé TikTok passe dans le dock par `CallVendorRequest` aitum-vertical-canvas `update_stream_server` / `update_stream_key`.
-   - Si ça échoue, l'écran final affiche « Copier l'URL du serveur » et « Copier la clé ».
-4. Sans clé TikTok (choix par défaut tant qu'aucune clé n'est enregistrée) : l'étape 1 demande si le compte a 1 000 abonnés (exigé par TikTok). La préparation n'ouvre plus LIVE Studio : c'est « Lancer mon live » qui le fait.
+   - Si ça échoue, l'accueil affiche « Copier l'URL du serveur » et « Copier la clé ».
+4. Sans clé TikTok (choix par défaut tant qu'aucune clé n'est enregistrée) : l'étape « Plateforme » demande si le compte a 1 000 abonnés (exigé par TikTok). La préparation n'ouvre plus LIVE Studio : c'est « Lancer mon live » qui le fait.
    - Avec une clé : « J'ai une clé de stream », puis « Récupérer ma clé sur TikTok » (`tiktok_key_wait`). Le presse-papiers n'est lu que pendant cette attente ; seules une adresse `rtmp(s)://` et une clé `stream-…` sont reconnues. 🔶 Forme de la clé à confirmer avec un vrai compte ; sinon, « Coller à la main ».
-5. Relance la configuration (étape 4) : tes propres scènes verticales et leur canvas doivent être conservés ; celles de LiveSetup sont remplacées.
+5. Relance « Préparer mon OBS » (Aide) : tes propres scènes verticales et leur canvas doivent être conservés ; celles de LiveSetup sont remplacées.
 
 ### Lancer mon live
-1. À l'accueil, ou sur l'écran final : « Lancer mon live » (`ui/golive.js`). OBS s'ouvre sur la configuration de LiveSetup et l'écran d'attente s'affiche (`golive_prepare`).
-2. Les clés sont envoyées, puis micro et caméra sont vérifiés. Rien n'est diffusé.
-3. « Passer en direct » lance le live. « EN DIRECT » ne s'affiche que si OBS confirme la diffusion dans les 10 secondes.
+1. À l'accueil : « Lancer mon live » (`ui/golive.js`). OBS est mis à jour si tes réglages ont changé, puis s'ouvre sur la configuration de LiveSetup et l'écran d'attente s'affiche (`golive_prepare`).
+2. Les clés sont envoyées, puis tout est vérifié (`guide_check`) : ce qui manque s'affiche avec un bouton. Rien n'est diffusé.
+3. « Passer en direct » lance le live. « EN DIRECT » ne s'affiche que si OBS confirme la diffusion dans les 10 secondes. Le Streamdeck s'ouvre ensuite tout seul.
 4. TikTok par LIVE Studio : après Twitch, « Ajouter TikTok ». La fenêtre « Image pour TikTok » (`tiktok_image.rs`) s'ajoute par « Capture de fenêtre ». 🔶 Son ajout dans LIVE Studio reste à confirmer.
    - L'ordre compte : la caméra du module vertical, allumée avant toute autre sortie, empêche le live de démarrer (`pause_camera` dans `tiktok.rs`).
 
 ### D. Retour arrière en 1 clic
-1. Après A, B ou C, clique sur « Revenir à mon ancien OBS », à l'étape 4 ou sur l'écran final.
+1. Après A, B ou C, ouvre « Aide », puis « Revenir en arrière ».
 2. OBS est fermé proprement s'il est ouvert. Il refuse s'il est en live ou en enregistrement.
-3. La sauvegarde « avant injection » est restaurée. L'état courant est lui-même sauvegardé dans l'Historique.
+3. La sauvegarde « avant injection » est restaurée. L'état courant est lui-même sauvegardé.
 4. Rouvre OBS : profil et scènes d'origine, `global.ini` intact.
 
 ## 6. 🔶 Points à vérifier en conditions réelles

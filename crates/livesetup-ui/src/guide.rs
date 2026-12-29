@@ -1,10 +1,6 @@
-//! « Guide de lancement » : progression enregistrée et bouton « Tester ma config ».
-//!
-//! - Progression (`state\guide.json`) : étape ouverte et points cochés par l'utilisateur ou par un test
-//!   réussi. Les points déduits des faits (clé enregistrée, OBS préparé…) ne sont **pas** enregistrés :
-//!   l'interface les recalcule, une coche ne peut donc pas survivre à ce qu'elle décrit.
-//! - Test : lecture seule. Rien n'est écrit dans OBS, rien n'est diffusé, aucune clé n'est renvoyée
-//!   (elles sont comparées ici, la page ne reçoit que des phrases).
+//! « Vérifier ma config » (panneau « Aide » et « Lancer mon live ») : lecture seule. Rien n'est écrit dans
+//! OBS, rien n'est diffusé, aucune clé n'est renvoyée (elles sont comparées ici, la page ne reçoit que des
+//! phrases).
 
 use crate::{blocking, e, easy, R};
 use livesetup_core::config::UserConfig;
@@ -13,48 +9,11 @@ use livesetup_core::inject::{load_auto_context, AutoContextFile};
 use livesetup_core::obs::plugins::{self, PluginKind};
 use livesetup_core::obsws::{ObsClient, WsError};
 use livesetup_core::paths::{AppPaths, ObsPaths};
-use livesetup_core::{detect, process, secrets, tiktok_studio, util};
+use livesetup_core::{detect, process, secrets, tiktok_studio};
 use livesetup_multistream::target::{Config as MsConfig, Mode};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
-use std::collections::BTreeSet;
-use std::path::PathBuf;
 use std::time::Duration;
-
-// ── Progression ─────────────────────────────────────────────────────────────
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Progress {
-    /// Étape ouverte (`a` à `e`).
-    step: String,
-    done: BTreeSet<String>,
-}
-
-impl Progress {
-    /// Ne garde que ce que l'interface peut écrire (petits identifiants, nombre borné).
-    fn clean(mut self) -> Self {
-        let id = |s: &str| !s.is_empty() && s.len() <= 32 && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-        if !matches!(self.step.as_str(), "a" | "b" | "c" | "d" | "e") {
-            self.step = "a".into();
-        }
-        self.done = self.done.into_iter().filter(|s| id(s)).take(64).collect();
-        self
-    }
-
-    fn file(app: &AppPaths) -> PathBuf {
-        app.state_dir.join("guide.json")
-    }
-
-    /// Absent ou illisible : guide neuf (rien d'important ne s'y trouve).
-    fn load(app: &AppPaths) -> Self {
-        std::fs::read(Self::file(app)).ok().and_then(|b| serde_json::from_slice::<Self>(&b).ok()).unwrap_or_default().clean()
-    }
-
-    fn save(&self, app: &AppPaths) -> R<()> {
-        util::write_atomic(&Self::file(app), &serde_json::to_vec(self).map_err(e)?).map_err(e)
-    }
-}
 
 fn app() -> R<AppPaths> {
     let a = AppPaths::detect().map_err(e)?;
@@ -62,28 +21,7 @@ fn app() -> R<AppPaths> {
     Ok(a)
 }
 
-#[tauri::command]
-pub async fn guide_load() -> R<Progress> {
-    blocking(|| Ok(Progress::load(&app()?))).await
-}
-
-#[tauri::command]
-pub async fn guide_save(progress: Progress) -> R<()> {
-    blocking(move || progress.clean().save(&app()?)).await
-}
-
-/// « Réinitialiser le guide » : oublie la progression, ne touche à aucun autre réglage.
-#[tauri::command]
-pub async fn guide_reset() -> R<Progress> {
-    blocking(|| {
-        let p = Progress::default().clean();
-        p.save(&app()?)?;
-        Ok(p)
-    })
-    .await
-}
-
-// ── « Tester ma config » ──────────────────────────────────────────────────────
+// ── « Vérifier ma config » ──────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -126,7 +64,7 @@ fn service_check(dest: Destination, v: &Value, twitch: Option<&str>, tiktok: Opt
     let name = if dest == Destination::Tiktok { "TikTok" } else { "Twitch" };
     let connect = if dest == Destination::Tiktok { "connect_tiktok" } else { "connect_twitch" };
     if key.is_empty() {
-        return check("service", Level::Fail, format!("OBS n'a pas encore de clé {name}"), "Enregistre ta clé à l'étape 4 : LiveSetup l'envoie à OBS.", Some(connect));
+        return check("service", Level::Fail, format!("OBS n'a pas encore de clé {name}"), "Connecte ton compte : LiveSetup l'envoie à OBS.", Some(connect));
     }
     let right_service = match dest {
         Destination::Tiktok => kind == "rtmp_custom",
@@ -150,9 +88,9 @@ fn service_check(dest: Destination, v: &Value, twitch: Option<&str>, tiktok: Opt
 /// Le profil préparé par LiveSetup convient-il à la destination choisie ?
 fn prepared_check(dest: Destination, ac: Option<&AutoContextFile>) -> Check {
     match ac {
-        None => check("prepared", Level::Fail, "OBS n'est pas encore préparé", "Clique sur « Préparer et lancer mon OBS » (étape 4).", Some("goto_launch")),
+        None => check("prepared", Level::Fail, "OBS n'est pas encore préparé", "LiveSetup s'en occupe en une minute.", Some("prepare")),
         Some(a) if a.preset_id.ends_with("-vertical") != (dest == Destination::Tiktok) => {
-            check("prepared", Level::Fail, "OBS est préparé pour une autre plateforme", "Tu as changé de cible depuis : relance « Préparer et lancer mon OBS » (étape 4).", Some("goto_launch"))
+            check("prepared", Level::Fail, "OBS est préparé pour une autre plateforme", "Tu as changé de plateforme depuis la dernière fois.", Some("prepare"))
         }
         Some(_) => check("prepared", Level::Ok, "Scènes, qualité et overlays préparés", "", None),
     }
@@ -178,7 +116,7 @@ fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Des
     }
     let scenes = c.scene_names()?;
     out.push(if scenes.is_empty() {
-        check("selection", Level::Fail, "Aucune scène dans OBS", "Relance « Préparer et lancer mon OBS ».", Some("goto_launch"))
+        check("selection", Level::Fail, "Aucune scène dans OBS", "LiveSetup peut les remettre.", Some("prepare"))
     } else {
         check("selection", Level::Ok, format!("OBS est sur ta configuration ({} scènes)", scenes.len()), "", None)
     });
@@ -201,7 +139,7 @@ fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Des
     }
 
     match c.mic_input()? {
-        None => out.push(check("mic", Level::Warn, "OBS n'a pas de micro", "Choisis ton micro à l'étape 3, puis relance « Préparer et lancer ».", Some("pick_devices"))),
+        None => out.push(check("mic", Level::Warn, "OBS n'a pas de micro", "Choisis ton micro, puis relance ton live.", Some("pick_devices"))),
         Some(m) if c.input_muted(&m)? => out.push(check("mic", Level::Warn, "Ton micro est coupé dans OBS", "Tes viewers ne t'entendront pas.", Some("unmute"))),
         Some(_) => out.push(check("mic", Level::Ok, "Micro branché et ouvert", "", None)),
     }
@@ -209,7 +147,7 @@ fn obs_checks(app: &AppPaths, c: &mut ObsClient, ac: &AutoContextFile, dest: Des
     if dest == Destination::Both {
         out.push(match crate::tiktok::scenes(c)? {
             Some(l) if crate::tiktok::missing(&ac.scenes, &l) == 0 => check("vertical", Level::Ok, "Scènes verticales chargées et reliées", "", None),
-            Some(_) => check("vertical", Level::Fail, "Il manque des scènes verticales dans OBS", "Relance « Préparer et lancer mon OBS » : LiveSetup les recrée.", Some("goto_launch")),
+            Some(_) => check("vertical", Level::Fail, "Il manque des scènes verticales dans OBS", "LiveSetup peut les recréer.", Some("prepare")),
             None => check("vertical", Level::Fail, "OBS n'a pas chargé le module vertical", "Ferme puis rouvre OBS. Si ça continue, réinstalle le module, ou passe en Twitch seul.", Some("install_vertical")),
         });
     }
@@ -257,22 +195,22 @@ fn run_checks(app: &AppPaths, dest: Destination, need_kbps: u32) -> R<GuideRepor
             let dir = secrets::dir(app);
             let has = |n: &str| dir.join(format!("{n}.dpapi")).exists();
             if ms.mode == Mode::Off && dest != Destination::Tiktok && !has(easy::TWITCH_KEY) {
-                out.push(check("service", Level::Warn, "Pas de clé Twitch enregistrée", "Colle-la à l'étape 4, sauf si elle est déjà dans OBS.", Some("connect_twitch")));
+                out.push(check("service", Level::Warn, "Pas de clé Twitch enregistrée", "Connecte ton compte, sauf si elle est déjà dans OBS.", Some("connect_twitch")));
             }
             if ms.mode == Mode::Off && dest != Destination::Twitch && !studio && !(has(easy::TIKTOK_KEY) && has(easy::TIKTOK_SERVER)) {
-                out.push(check("service", Level::Warn, "Pas de clé TikTok enregistrée", "Colle l'URL et la clé de TikTok LIVE Producer à l'étape 4.", Some("connect_tiktok")));
+                out.push(check("service", Level::Warn, "Pas de clé TikTok enregistrée", "LiveSetup la reconnaît quand tu la copies sur la page de TikTok.", Some("connect_tiktok")));
             }
             out.push(check("running", Level::Warn, "OBS est fermé", "Ouvre-le pour vérifier la clé, les scènes et le micro.", act));
         }
         (None, _) => {}
-        (_, None) => out.push(check("running", Level::Fail, "OBS n'est pas pilotable", "Relance « Préparer et lancer mon OBS » : LiveSetup active le pilotage.", Some("goto_launch"))),
+        (_, None) => out.push(check("running", Level::Fail, "OBS n'est pas pilotable", "LiveSetup active le pilotage en préparant OBS.", Some("prepare"))),
         (Some(ac), Some(w)) => {
             let pw = if w.auth_required { w.password.as_deref() } else { None };
             let res = ObsClient::connect(w.port, pw, Duration::from_secs(3)).and_then(|mut c| obs_checks(app, &mut c, ac, dest, ms.mode, studio, &mut out));
             verified = res.is_ok();
             match res {
                 Ok(()) => {}
-                Err(WsError::Auth) => out.push(check("running", Level::Fail, "OBS a refusé la connexion", "Ferme OBS, puis relance « Préparer et lancer mon OBS ».", Some("goto_launch"))),
+                Err(WsError::Auth) => out.push(check("running", Level::Fail, "OBS a refusé la connexion", "Son mot de passe de pilotage a changé : LiveSetup le remet en préparant OBS.", Some("prepare"))),
                 Err(_) => out.push(check("running", Level::Warn, "OBS ne répond pas encore", "Attends qu'il soit complètement ouvert (une fenêtre y attend peut-être une réponse), puis reteste.", None)),
             }
         }
@@ -284,7 +222,7 @@ fn run_checks(app: &AppPaths, dest: Destination, need_kbps: u32) -> R<GuideRepor
     if let Some(id) = &cfg.devices.webcam_device_id {
         let name = id.split(':').next().unwrap_or_default();
         let here = detect::run().webcams.iter().any(|c| c.obs_id.eq_ignore_ascii_case(id) || c.name == name.replace("#3A", ":").replace("#22", "#"));
-        out.push(if here { check("webcam", Level::Ok, "Webcam branchée", "", None) } else { check("webcam", Level::Warn, "Ta webcam n'est pas branchée", "Branche-la, ou choisis-en une autre à l'étape 3.", Some("pick_devices")) });
+        out.push(if here { check("webcam", Level::Ok, "Webcam branchée", "", None) } else { check("webcam", Level::Warn, "Ta webcam n'est pas branchée", "Branche-la, ou choisis-en une autre.", Some("pick_devices")) });
     }
     out.push(if process::daemon_pids().is_empty() {
         check("background", Level::Warn, "Scènes automatiques et raccourcis arrêtés", "Ils marchent quand LiveSetup tourne en arrière-plan.", Some("start_background"))
@@ -312,7 +250,7 @@ pub(crate) fn open_obs(app: &AppPaths) -> R<()> {
     if !process::obs_pids().is_empty() {
         return Ok(());
     }
-    let ac = load_auto_context(app).map_err(e)?.ok_or("Lance d'abord « Préparer et lancer mon OBS ».")?;
+    let ac = load_auto_context(app).map_err(e)?.ok_or("OBS n'est pas encore préparé par LiveSetup.")?;
     let install = detect::obs_install::detect().ok_or("OBS Studio est introuvable sur ce PC.")?;
     process::launch_obs(&install.install_dir, &ac.profile, &ac.collection).map_err(e).map(|_| ())
 }
@@ -321,22 +259,6 @@ pub(crate) fn open_obs(app: &AppPaths) -> R<()> {
 mod tests {
     use super::*;
     use serde_json::json;
-
-    #[test]
-    fn progress_is_bounded_and_survives_a_damaged_file() {
-        let app = AppPaths::at(&std::env::temp_dir().join(format!("ls-guide-{}", util::short_id())));
-        app.ensure().unwrap();
-        assert_eq!(Progress::load(&app), Progress { step: "a".into(), ..Default::default() });
-        let mut p = Progress { step: "d".into(), done: ["b-alert".to_string(), "<img>".into(), "x".repeat(99)].into() }.clean();
-        assert_eq!(p.done, ["b-alert".to_string()].into());
-        p.save(&app).unwrap();
-        assert_eq!(Progress::load(&app), p);
-        std::fs::write(Progress::file(&app), "{ coupé").unwrap();
-        assert_eq!(Progress::load(&app).step, "a");
-        p.step = "../x".into();
-        assert_eq!(p.clean().step, "a");
-        std::fs::remove_dir_all(app.data_dir.parent().unwrap()).unwrap();
-    }
 
     fn service(kind: &str, s: Value) -> Value {
         json!({ "streamServiceType": kind, "streamServiceSettings": s })

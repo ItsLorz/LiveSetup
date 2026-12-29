@@ -31,7 +31,7 @@ window.Space = (() => {
       $('.sp-face', panel).innerHTML = face();
       $('.sp-id b', panel).textContent = name() || 'Sans nom';
       $('#sp-del', panel).hidden = !P.avatar;
-      $('#sp-follow-txt', panel).textContent = pseudo() ? nb(`Suit ton pseudo « ${pseudo()} » s'il change.`) : 'Suivra ton pseudo dès que tu en auras mis un à l\'étape 2.';
+      $('#sp-follow-txt', panel).textContent = pseudo() ? nb(`Suit ton pseudo « ${pseudo()} » s'il change.`) : 'Suivra ton pseudo dès que tu en auras choisi un.';
       $('#sp-photo-info', panel).textContent = P.avatar ? `256 × 256, ${kb(P.avatar_bytes)}. Position et autres infos cachées retirées.` : 'PNG, JPG ou WEBP. Recadrée et allégée automatiquement.';
     }
   }
@@ -95,7 +95,7 @@ window.Space = (() => {
   }
 
   // ── Compte Twitch ───────────────────────────────────────────────────────
-  const TW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M5.36 1.5H22v13l-5 5h-4l-3 3H7v-3H2V6.14zM6 3.5v12h3v3l3-3h5l3-3v-9zM11 6.5h2v5h-2zM16 6.5h2v5h-2z"/></svg>';
+  const TW = Twitch.ICON;
   function paintTwitch() {
     const el = panel && $('#sp-tw', panel), t = Twitch.state;
     if (!el) return;
@@ -103,22 +103,19 @@ window.Space = (() => {
     $('#sp-tw-sec', panel).hidden = !t || !t.available;
     if (!t) return;
     const btn = (act, label, cls = '') => `<button type="button" class="${cls.includes('link') ? cls : 'btn small ' + cls}" data-tw="${act}">${label}</button>`;
-    if (Twitch.code) {
-      el.innerHTML = `<p>Une page Twitch s'est ouverte dans ton navigateur. Vérifie qu'elle affiche le code <b class="ac-code">${esc(Twitch.code)}</b>, puis clique sur « Autoriser ».</p>
-        <div class="row">${btn('reopen', 'Rouvrir la page Twitch')}${btn('stop', 'Annuler', 'ghost')}</div>`;
-    } else if (!t.login) {
-      el.innerHTML = `<p>Lie ton compte : ton <b>vrai nombre de followers</b> s'affiche sur ton stream et suit chaque nouveau follow. Ton chat et tes alertes se règlent sur ta chaîne.</p>
-        <div class="row">${btn('connect', 'Lier mon compte Twitch', 'primary')}</div>
-        <p class="mini">Tu acceptes sur le site de Twitch. LiveSetup voit seulement la liste de tes followers, jamais ton mot de passe.</p>`;
+    if (!t.login) {
+      el.innerHTML = `<p>Ta clé, ton titre, ton chat, tes alertes et ton <b>vrai nombre de followers</b> se règlent tout seuls.</p>
+        <div class="row">${btn('connect', 'Se connecter avec Twitch', 'primary')}</div>
+        <p class="mini">Tu acceptes sur le site de Twitch. LiveSetup ne voit jamais ton mot de passe.</p>`;
     } else if (t.expired) {
       el.innerHTML = `<p>Twitch demande de reconnecter <b>twitch.tv/${esc(t.login)}</b>. En attendant, ton nombre de followers ne bouge plus.</p>
-        <div class="row">${btn('connect', 'Reconnecter', 'primary')}${btn('unlink', 'Délier', 'link')}</div>`;
+        <div class="row">${btn('connect', 'Reconnecter', 'primary')}${btn('unlink', 'Déconnecter', 'link')}</div>`;
     } else {
       const n = t.followers;
       el.innerHTML = `<div class="tw-card">${TW}<span><b>twitch.tv/${esc(t.login)}</b><small>${t.watching ? 'Followers suivis en direct' : 'Followers suivis dès que tu ouvres OBS'}</small></span>
           ${n == null ? '' : `<span class="tw-count">${n.toLocaleString('fr-FR')}<small>follower${n > 1 ? 's' : ''}</small></span>`}</div>
         <label class="switch"><input type="checkbox" id="sp-boot" ${S.status?.autostart ? 'checked' : ''}><i></i><span><b>Même si j'ouvre OBS sans LiveSetup</b><small>LiveSetup démarre avec Windows, près de l'horloge : followers, alertes et raccourcis marchent toujours.</small></span></label>
-        <div class="row">${btn('photo', 'Prendre ma photo Twitch')}${btn('unlink', 'Délier mon compte', 'link')}</div>`;
+        <div class="row">${btn('photo', 'Prendre ma photo Twitch')}${btn('unlink', 'Déconnecter', 'link')}</div>`;
       $('#sp-boot', el).onchange = async (e) => {
         try {
           const on = await invoke('set_autostart', { enabled: e.target.checked });
@@ -175,8 +172,7 @@ window.Space = (() => {
     $('#sp-tw', body).onclick = (e) => {
       const b = e.target.closest('[data-tw]');
       if (!b) return;
-      if (b.dataset.tw === 'connect') b.disabled = true; // demande déjà en route
-      ({ connect: Twitch.connect, reopen: Twitch.reopen, stop: Twitch.stop, unlink: Twitch.unlink, photo: Twitch.usePhoto })[b.dataset.tw]();
+      ({ connect: () => Twitch.dialog(), unlink: Twitch.unlink, photo: Twitch.usePhoto })[b.dataset.tw]();
     };
 
     const file = $('#sp-file', body);
@@ -344,9 +340,9 @@ window.Space = (() => {
       return;
     }
     $('#reset-card').innerHTML = `<h3 id="reset-title">OBS est remis à zéro</h3>${left}${notes}
-      <p>${r.removed ? 'Les profils et les scènes de LiveSetup ne sont plus dans OBS.' : 'Les fichiers préparés pour OBS ont été retirés.'} Pour les récupérer : Historique, puis «\u00A0Restaurer\u00A0». Pour repartir de zéro : l'étape 4 les recrée.</p>
+      <p>${r.removed ? 'Les profils et les scènes de LiveSetup ne sont plus dans OBS.' : 'Les fichiers préparés pour OBS ont été retirés.'} Pour les récupérer : « Aide », puis «\u00A0Revenir en arrière\u00A0».</p>
       <div class="row"><button type="button" class="btn primary" id="rs-ok">Terminé</button></div>`;
-    $('#rs-ok').onclick = async () => { shut(); closeDrawer(); await refreshStatus(); };
+    $('#rs-ok').onclick = async () => { shut(); closeDrawer(); markWritten(null); await refreshStatus(); goStep(STEP.dest); };
     $('#rs-ok').focus();
     refreshStatus();
   }
@@ -364,7 +360,7 @@ window.Space = (() => {
   }, true);
 
   return {
-    load, paint, open, name, custom: () => P.display_name, hasPhoto: () => !!P.avatar,
+    load, paint, open, name, face, hasPhoto: () => !!P.avatar,
     /** Photo venue d'ailleurs que du disque (compte Twitch) : mêmes contrôles, même recadrage. */
     usePhoto: async (blob, done) => change('profile_set_avatar', { webp: await shrink(blob) }, done),
   };

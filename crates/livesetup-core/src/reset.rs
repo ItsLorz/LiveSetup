@@ -465,7 +465,7 @@ pub fn reset_obs(obs: &ObsPaths, app: &AppPaths, guard: &dyn Fn() -> Result<()>)
         return Err(Error::Other(if back {
             format!("OBS n'a pas été réinitialisé, tout a été remis en place. Ferme les programmes qui utilisent OBS, puis réessaie ({e})")
         } else {
-            format!("réinitialisation d'OBS interrompue ({e}). Restaure la sauvegarde {} depuis l'Historique", snap.id)
+            format!("réinitialisation d'OBS interrompue ({e}). Restaure la sauvegarde {} avec « Aide », puis « Revenir en arrière »", snap.id)
         }));
     }
     out.locked = aside.erase();

@@ -112,11 +112,11 @@ LiveSetup v$version - par Lorzkr
 ================================
 
 1. Lance LiveSetup.exe (aucune installation : garde tous les fichiers .exe dans le même dossier).
-2. Suis les 4 étapes : Destination, Look, Matériel, Lancement. Besoin d'aide : bouton Guide, en haut.
+2. Suis les 4 étapes : Plateforme, Comptes, Look, Vérification. Ensuite, un seul bouton : Lancer mon live.
 3. OBS se relance tout seul, configuré.
 
 Prérequis : Windows 10/11 (WebView2, déjà présent sur Windows 11) et OBS Studio 30 ou plus.
-Annuler : bouton Historique (horloge) en haut à droite de LiveSetup.
+Un souci, ou revenir à ton ancien OBS : bouton Aide, en haut à droite de LiveSetup.
 "@ | Out-File -Encoding utf8 (Join-Path $out 'LISEZ-MOI.txt')
 
 $zip = Join-Path $distDir "$name.zip"

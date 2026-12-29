@@ -48,7 +48,21 @@ pub fn encode(v: &str) -> String {
 }
 
 pub fn request(method: &str, url: &str, headers: &[(&str, &str)], form: Option<&[(&str, &str)]>) -> Result<Response> {
-    let r = send(method, url, headers, form, MAX_BODY, &mut |_, _| {})?;
+    let body = form.map(|f| (FORM, f.iter().map(|(k, v)| format!("{k}={}", encode(v))).collect::<Vec<_>>().join("&")));
+    text(method, url, headers, body)
+}
+
+/// Même chose avec un corps JSON.
+pub fn request_json(method: &str, url: &str, headers: &[(&str, &str)], body: &serde_json::Value) -> Result<Response> {
+    text(method, url, headers, Some(("application/json", body.to_string())))
+}
+
+const FORM: &str = "application/x-www-form-urlencoded";
+/// Type de contenu et corps d'une requête.
+type Body = Option<(&'static str, String)>;
+
+fn text(method: &str, url: &str, headers: &[(&str, &str)], body: Body) -> Result<Response> {
+    let r = send(method, url, headers, body, MAX_BODY, &mut |_, _| {})?;
     Ok(Response { status: r.status, body: String::from_utf8_lossy(&r.bytes).into_owned(), location: r.location })
 }
 
@@ -70,7 +84,7 @@ pub fn download(url: &str, max: usize, trusted: &dyn Fn(&str) -> bool, progress:
 }
 
 #[cfg(windows)]
-fn send(method: &str, url: &str, headers: &[(&str, &str)], form: Option<&[(&str, &str)]>, max: usize, progress: Progress) -> Result<Raw> {
+fn send(method: &str, url: &str, headers: &[(&str, &str)], body: Body, max: usize, progress: Progress) -> Result<Raw> {
     use std::ffi::c_void;
     use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::Networking::WinHttp::*;
@@ -98,10 +112,10 @@ fn send(method: &str, url: &str, headers: &[(&str, &str)], form: Option<&[(&str,
         }
         head.push_str(&format!("{k}: {v}\r\n"));
     }
-    let body = form.map(|f| f.iter().map(|(k, v)| format!("{k}={}", encode(v))).collect::<Vec<_>>().join("&")).unwrap_or_default();
-    if form.is_some() {
-        head.push_str("Content-Type: application/x-www-form-urlencoded\r\n");
+    if let Some((kind, _)) = &body {
+        head.push_str(&format!("Content-Type: {kind}\r\n"));
     }
+    let body = body.map(|(_, b)| b).unwrap_or_default();
     let head: Vec<u16> = head.encode_utf16().collect();
 
     // SAFETY : appels WinHTTP synchrones ; les tampons vivent plus longtemps que les appels, et les
@@ -151,7 +165,7 @@ fn send(method: &str, url: &str, headers: &[(&str, &str)], form: Option<&[(&str,
 }
 
 #[cfg(not(windows))]
-fn send(_: &str, _: &str, _: &[(&str, &str)], _: Option<&[(&str, &str)]>, _: usize, _: Progress) -> Result<Raw> {
+fn send(_: &str, _: &str, _: &[(&str, &str)], _: Body, _: usize, _: Progress) -> Result<Raw> {
     Err(Error::Other("réseau indisponible hors Windows".into()))
 }
 
